@@ -1,0 +1,20 @@
+# sekrety
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# node / next
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+# różne
+.DS_Store
+backup/

@@ -1,0 +1,18 @@
+# abroad-jobs – instrukcje dla Claude Code
+
+Właściciel pracuje **wyłącznie z telefonu**. Każda zmiana: branch → PR → podgląd Vercel → merge.
+
+## Struktura
+- `engine/` – Python 3.12, silnik (CLI: `python -m app <cmd>`). Testy: `cd engine && pytest -q`, lint: `ruff check . && ruff format --check .`
+- `web/` – Next.js (App Router) panel admina, mobile-first PWA. `cd web && npm run lint && npm run typecheck && npm test && npm run build`
+- `supabase/migrations/` – migracje SQL (nazwa `YYYYMMDDHHMMSS_opis.sql`). Test: patrz job `migrations` w `.github/workflows/ci.yml`.
+- Dokumenty: `PLAN.md`, `DECISIONS.md`, `sources/README.md`, `LEGAL_NOTES.md`, `SETUP_PRZED_WYJAZDEM.md`.
+
+## Twarde zasady
+- Nigdy nie scalaj PR z czerwonym CI. Nigdy sekretów w repo.
+- LLM nie dopisuje stawek/zakwaterowania/wymagań, których nie ma w źródle (null + „brak informacji”).
+- Liczby w treściach marketingowych tylko z istniejącej oferty (`content_items.job_id`).
+- Nie scrapujemy LinkedIn/Indeed/Facebook/Instagram ani portali, których regulamin tego zabrania.
+- Kraje, progi, szablony – w bazie (edytowalne z panelu), nie w kodzie. Teksty UI w `web/locales/<locale>/`.
+- Nowa tabela = RLS włączone + polityki `is_staff()` / `can_edit()` + rozszerzenie `supabase/tests/rls_test.sql`.
+- Panel projektuj najpierw pod 375–430 px: karty, duże przyciski, dolna nawigacja.

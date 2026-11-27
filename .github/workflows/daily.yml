@@ -1,0 +1,36 @@
+name: Zadania dzienne
+
+# Codziennie: kursy NBP (Faza 0), potem ingest ofert (Faza 1+).
+# Ręcznie: Actions -> Zadania dzienne -> Run workflow (działa też z telefonu w aplikacji GitHub).
+on:
+  schedule:
+    - cron: '23 5 * * *' # ok. 6:23/7:23 czasu PL; NBP publikuje tabelę A ok. 12:00, więc bierzemy wczorajszą
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'Krok do uruchomienia'
+        type: choice
+        options: [all, fx]
+        default: all
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: engine } }
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: engine/pyproject.toml }
+      - run: pip install -e .
+      - name: Kursy walut NBP
+        if: inputs.step == 'all' || inputs.step == 'fx' || github.event_name == 'schedule'
+        run: python -m app fx

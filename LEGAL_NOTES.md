@@ -1,0 +1,26 @@
+# Notatki prawne – do sprawdzenia z prawnikiem
+
+> Szkic przygotowany przez Claude. To lista pytań, a nie porada prawna.
+
+## Model biznesowy
+- [ ] Potwierdzić, że płatna subskrypcja z ofertami i poradnikami to **usługa informacyjna**, a nie pośrednictwo pracy (ustawa o rynku pracy i służbach zatrudnienia z 2025 r. oraz wymóg wpisu do KRAZ).
+- [ ] Zakaz pobierania opłat od kandydata za znalezienie pracy: czy abonament na dostęp do informacji jest bezpieczny i jak to sformułować w regulaminie.
+- [ ] Przyszły model prowizyjny B2B (agencja płaci za kandydata): co wymaga KRAZ i jakie umowy z agencjami. Moduł będzie za flagą i włączony dopiero po konsultacji.
+
+## Regulamin i komunikacja
+- [ ] Regulamin subskrypcji (Herohero / Stripe): prawo odstąpienia, treści cyfrowe, reklamacje.
+- [ ] Zastrzeżenia: nie gwarantujemy zatrudnienia, oferty pochodzą od podmiotów trzecich, kwoty w PLN są szacunkowe (kurs NBP z dnia X), brutto ≠ netto.
+- [ ] Oznaczanie treści sponsorowanych, jeśli agencje będą płacić za wyróżnienie.
+- [ ] Rolki z „około X zł”: czy to wystarcza, żeby nie wprowadzać w błąd (nieuczciwe praktyki rynkowe). U nas liczba zawsze pochodzi z konkretnej oferty.
+
+## Źródła danych i licencje
+- [ ] Przejrzeć tabelę w `sources/README.md`: licencje, wymagane atrybucje, czy dozwolone jest użycie komercyjne i **odsprzedaż w płatnej subskrypcji** (szczególnie Adzuna, NAV, Työmarkkinatori, EURES).
+- [ ] Prawo do baz danych (sui generis) przy scrapingu portali bez API.
+- [ ] Tłumaczenie ofert: czy publikacja przetłumaczonego opisu narusza prawa autorskie wydawcy ogłoszenia (rozważyć własne streszczenie + link do oryginału).
+
+## RODO
+- [ ] Nie zapisujemy danych osobowych rekruterów z ogłoszeń (wyjątek: jedyny kanał aplikowania, a i wtedy tylko to, co było publicznie w ogłoszeniu).
+- [ ] CRM: dane kontaktowe agencji z KRAZ (publiczny rejestr), podstawa przetwarzania (uzasadniony interes), obowiązek informacyjny przy pierwszym kontakcie.
+- [ ] Telefoniczny kontakt B2B: zgody marketingowe według prawa komunikacji elektronicznej (PKE).
+- [ ] Masowe maile: **wyłączone**. Ustalić, kiedy i na jakiej podstawie można wysyłać (PKE, zgoda na komunikację elektroniczną).
+- [ ] Subskrybenci: polityka prywatności, podmioty przetwarzające (Supabase, Vercel, Anthropic, Herohero/Stripe), transfery poza EOG.
