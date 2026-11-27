@@ -37,8 +37,14 @@ def cmd_sources(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
-    log.error("Ingest zostanie dodany w Fazie 1 (źródło: %s).", args.source or "wszystkie")
-    return 2
+    from app.db import connect
+    from app.pipeline import run_ingest
+
+    with connect(settings) as conn:
+        res = run_ingest(conn, [args.source] if args.source else None, trigger=args.trigger)
+    print(json.dumps({"run_id": res.run_id, "status": res.status,
+                      "sources": [s.__dict__ for s in res.sources]}, ensure_ascii=False, indent=2))  # fmt: skip
+    return 0 if res.status != "failed" else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,8 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sources", help="Lista dostępnych adapterów źródeł")
     p.set_defaults(func=cmd_sources)
 
-    p = sub.add_parser("ingest", help="Pobierz oferty (Faza 1)")
-    p.add_argument("--source", help="slug źródła, np. jobtech_se; domyślnie wszystkie włączone")
+    p = sub.add_parser("ingest", help="Pobierz oferty z włączonych źródeł")
+    p.add_argument("--source", help="slug źródła, np. ab_job_service_nl; domyślnie wszystkie włączone")
+    p.add_argument("--trigger", choices=["manual", "cron", "webhook"], default="manual")
     p.set_defaults(func=cmd_ingest)
 
     args = parser.parse_args(argv)

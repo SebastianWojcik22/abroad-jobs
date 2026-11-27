@@ -1,0 +1,138 @@
+"""Narzędzia tekstowe: HTML -> tekst, pola z etykietami, deterministyczne parsowanie stawek.
+
+Parsowanie jest celowo konserwatywne: jeśli nie mamy pewności, zwracamy None (zasada: nie zgadujemy).
+"""
+
+from __future__ import annotations
+
+import html as html_lib
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+_DROP = re.compile(r"<(script|style|noscript|svg|header|footer|nav)\b.*?</\1>", re.S | re.I)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def html_to_text(html: str) -> str:
+    """HTML -> tekst z zachowaniem podziału na linie (jedna linia na element)."""
+    t = _DROP.sub("\n", html)
+    t = re.sub(r"<br\s*/?>|</(p|div|li|h[1-6]|tr|dt|dd)>", "\n", t, flags=re.I)
+    t = _TAG.sub("\n", t)
+    t = html_lib.unescape(t).replace("\xa0", " ")
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in t.splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def extract_labeled(text: str, labels: dict[str, str]) -> dict[str, str]:
+    """Pola w stylu 'Lokalizacja:' + wartość w tej samej lub następnej linii.
+
+    labels: {nazwa_pola: etykieta}, np. {"city": "Lokalizacja"}.
+    """
+    lines = text.splitlines()
+    out: dict[str, str] = {}
+    for field, label in labels.items():
+        pat = re.compile(rf"^{re.escape(label)}\s*:?\s*(.*)$", re.I)
+        for i, ln in enumerate(lines):
+            m = pat.match(ln)
+            if not m:
+                continue
+            value = m.group(1).strip() or (lines[i + 1].strip() if i + 1 < len(lines) else "")
+            if value:
+                out[field] = value
+                break
+    return out
+
+
+@dataclass(frozen=True)
+class ParsedSalary:
+    min: Decimal
+    max: Decimal | None
+    currency: str
+    period: str  # hour/day/week/month/year
+    type: str  # gross/net/unknown
+    raw: str
+
+
+_CUR = {
+    "€": "EUR",
+    "eur": "EUR",
+    "euro": "EUR",
+    "zł": "PLN",
+    "pln": "PLN",
+    "nok": "NOK",
+    "sek": "SEK",
+    "dkk": "DKK",
+    "chf": "CHF",
+    "isk": "ISK",
+    "kr": None,
+}
+_NUM = r"\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+_SAL = re.compile(
+    rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
+    rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk)?",
+    re.I,
+)
+_PERIOD = [
+    (re.compile(r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std", re.I), "hour"),
+    (re.compile(r"/\s*mies|miesi|per\s+month|monat|/month|monthly", re.I), "month"),
+    (re.compile(r"tydz|tygodn|per\s+week|/week|woche", re.I), "week"),
+    (re.compile(r"dzie[nń]|dziennie|per\s+day|/day|\btag\b", re.I), "day"),
+    (re.compile(r"rok|rocznie|per\s+year|/year|jahr", re.I), "year"),
+]
+
+
+def _num(s: str) -> Decimal:
+    s = s.replace(" ", "")
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):  # 1.250 -> 1250
+        s = s.replace(".", "")
+    return Decimal(s.replace(",", "."))
+
+
+def parse_salary(text: str | None) -> ParsedSalary | None:
+    """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy)."""
+    if not text:
+        return None
+    for m in _SAL.finditer(text):
+        cur_raw = (m.group("c1") or m.group("c2") or "").lower()
+        currency = _CUR.get(cur_raw)
+        if not currency:
+            continue
+        ctx = text[m.start() : m.end() + 40]
+        period = next((p for rx, p in _PERIOD if rx.search(ctx)), None)
+        if not period:
+            continue
+        low = ctx.lower()
+        typ = (
+            "gross"
+            if ("brutto" in low or "gross" in low)
+            else "net"
+            if ("netto" in low or " net" in low)
+            else "unknown"
+        )
+        a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
+        if b is not None and b < a:
+            a, b = b, a
+        return ParsedSalary(a, b, currency, period, typ, m.group(0).strip())
+    return None
+
+
+def salary_type_from_text(amount: Decimal, text: str | None) -> str:
+    """Typ (brutto/netto) dla TEJ kwoty, jeśli opis go podaje obok niej; inaczej 'unknown'."""
+    if not text:
+        return "unknown"
+    q = amount.quantize(Decimal("0.01"))
+    variants = {
+        f"{q}",
+        f"{q}".replace(".", ","),
+        f"{amount.normalize():f}",
+        f"{amount.normalize():f}".replace(".", ","),
+    }
+    for v in variants:
+        for m in re.finditer(re.escape(v), text):
+            ctx = text[m.end() : m.end() + 25].lower()
+            if "brutto" in ctx or "gross" in ctx:
+                return "gross"
+            if "netto" in ctx or re.search(r"\bnet\b", ctx):
+                return "net"
+    return "unknown"

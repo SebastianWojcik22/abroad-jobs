@@ -1,0 +1,96 @@
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import httpx
+import respx
+
+from app.config import Settings
+from app.pipeline import run_ingest
+from app.sources.http import PoliteClient
+from app.sources.wordpress import WordPressSource
+
+FIX = Path(__file__).parent / "fixtures"
+LIST = json.loads((FIX / "wp_abpraca_list.json").read_text())
+DETAIL = (FIX / "wp_abpraca_detail_wozek.html").read_text()
+CONFIG = {
+    "adapter": "wp_rest",
+    "base_url": "https://abpraca.pl",
+    "post_type": "oferta-pracy",
+    "country": "NL",
+    "employer_name": "Klient AB",
+    "detail": True,
+    "delay_s": 0,
+    "labels": {"city": "Lokalizacja", "start_date": "Start pracy", "salary": "Stawka", "pairs": "Dla par"},
+}
+
+
+def mock_site(robots: str = "User-agent: *\nDisallow:\n"):
+    respx.get("https://abpraca.pl/robots.txt").mock(return_value=httpx.Response(200, text=robots))
+    respx.get(url__startswith="https://abpraca.pl/wp-json/").mock(
+        return_value=httpx.Response(200, json=LIST, headers={"X-WP-TotalPages": "1"})
+    )
+    respx.get(url__startswith="https://abpraca.pl/oferta-pracy/").mock(return_value=httpx.Response(200, text=DETAIL))
+
+
+def source():
+    return WordPressSource("ab_job_service_nl", CONFIG, client=PoliteClient(Settings.from_env(), delay_s=0))
+
+
+@respx.mock
+def test_fetch_and_normalize():
+    mock_site()
+    src = source()
+    raws = src.fetch()
+    assert len(raws) == 3
+    job = src.normalize(raws[1])
+    assert job.country == "NL" and job.city == "Barneveld"
+    assert (job.salary_min, job.salary_currency, job.salary_period) == (Decimal("17.33"), "EUR", "hour")
+    assert job.salary_type == "gross"  # z opisu: "17,33 € brutto/h"
+    assert job.start_date.isoformat() == "2026-12-07"
+    assert job.accommodation == "unknown"  # nie zgadujemy
+    assert job.job_url.startswith("https://abpraca.pl/oferta-pracy/")
+
+
+@respx.mock
+def test_robots_disallow_skips_detail_but_keeps_listing():
+    mock_site(robots="User-agent: *\nDisallow: /oferta-pracy/\n")
+    raws = source().fetch()
+    assert len(raws) == 3
+    assert all(r.payload["fields"] == {} for r in raws)
+
+
+@respx.mock
+def test_pipeline_idempotent_and_isolates_failures(pg_conn):
+    mock_site()
+
+    class Broken(WordPressSource):
+        def fetch(self):
+            raise RuntimeError("źródło padło")
+
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "insert into public.sources (slug, name, type, config) values ('broken_x', 'Broken', 'api', %s)",
+            (json.dumps({"adapter": "wp_rest", "base_url": "https://x", "post_type": "p", "country": "NL"}),),
+        )
+    pg_conn.commit()
+
+    def build(kind, slug, config):
+        return Broken(slug, config) if slug == "broken_x" else source()
+
+    slugs = ["ab_job_service_nl", "broken_x"]
+    r1 = run_ingest(pg_conn, slugs, build=build)
+    assert r1.status == "partial"
+    ok = next(s for s in r1.sources if s.slug == "ab_job_service_nl")
+    assert (ok.fetched, ok.created) == (3, 3)
+
+    r2 = run_ingest(pg_conn, ["ab_job_service_nl"], build=build)
+    assert r2.sources[0].created == 0 and r2.sources[0].updated == 3 and r2.sources[0].new_raw == 0
+
+    with pg_conn.cursor() as cur:
+        cur.execute("select count(*), count(*) filter (where review_status = 'pending') from public.jobs")
+        assert cur.fetchone() == (3, 3)
+        cur.execute("select last_error from public.sources where slug = 'broken_x'")
+        assert "źródło padło" in cur.fetchone()[0]
+        cur.execute("select status, jobs_created from public.ingest_runs order by started_at limit 1")
+        assert cur.fetchone() == ("partial", 3)

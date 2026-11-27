@@ -6,7 +6,8 @@ Kolumna „Zweryfikowane” mówi, czy dokumentację faktycznie sprawdzono w tra
 | Źródło | Kraj | Dokumentacja | Licencja / warunki | Klucz | Status | Zweryfikowane |
 |---|---|---|---|---|---|---|
 | NBP – kursy walut (tabela A) | – | https://api.nbp.pl/ | dane publiczne | nie | ✅ działa (`python -m app fx`) | tak, 2026-11-27 (odpowiedź zapisana w `engine/tests/fixtures/nbp_table_a.json`) |
-| Arbetsförmedlingen JobTech JobSearch | SE | https://jobsearch.api.jobtechdev.se | CC0 (wg briefu) | nie | ⬜ Faza 1 | nie |
+| **AB Job Service** (agencja, NL: produkcja, magazyn, ogrodnictwo) | NL | publiczne REST API WordPressa `abpraca.pl/wp-json/wp/v2/oferta-pracy` + strona oferty | brak licencji: publiczne ogłoszenia agencji. Potwierdzić zgodę przy rozmowie partnerskiej. robots.txt: brak zakazów | nie | ✅ działa (adapter `wp_rest`, 31/31 ofert ze stawką i miastem) | tak, 2026-11-27 |
+| Arbetsförmedlingen JobTech JobSearch (Platsbanken; też proste zawody: sprzątanie, kuchnia, magazyn) | SE | https://jobsearch.api.jobtechdev.se (OpenAPI v1.37.0 sprawdzone) | CC0 (wg briefu). **Nie zweryfikowano**: domeny z warunkami są zablokowane w sieci sesji | nie | ⬜ później, z filtrem prostych zawodów | API tak, licencja nie |
 | Adzuna | DE, AT, NL, CH?, NO | https://developer.adzuna.com | komercyjne warunki, atrybucja „Powered by Adzuna”, limity darmowego planu | tak (App ID + Key) | ⬜ Faza 1 (stub bez klucza) | nie |
 | NAV pam-stilling-feed | NO | https://navikt.github.io/pam-stilling-feed | warunki API NAV; bez ofert z Finn.no | tak (JWT) | ⬜ Faza 3 | nie |
 | Työmarkkinatori | FI | (formularz KEHA) | wymaga akceptacji warunków; stare API wygasa 05/2027, integrujemy się tylko z nowym | tak | ⬜ Faza 4 | nie |
@@ -29,3 +30,22 @@ LinkedIn, Indeed, Facebook, Instagram (regulaminy zabraniają scrapingu) oraz ka
 
 ## Zasady techniczne dla scraperów
 Czytelny User-Agent z kontaktem (`SCRAPER_USER_AGENT`), sprawdzanie `robots.txt` (wynik w `sources.robots_ok`), rozsądne odstępy między zapytaniami, cache, surowa odpowiedź zapisywana w `raw_jobs`.
+
+## Weryfikacja techniczna kandydatów z katalogu (2026-11-27)
+Sprawdzane uczciwym User-Agentem `abroad-jobs-bot`. Strony, które blokują UA udający przeglądarkę, ze szczerym UA odpowiadają normalnie.
+
+| Strona | robots.txt | Technologia / feed | Wniosek |
+|---|---|---|---|
+| abpraca.pl (AB Job Service) | brak zakazów | WordPress REST `oferta-pracy` (31 ofert), szczegóły w HTML z polami Lokalizacja/Stawka/Start | ✅ podłączone |
+| covebo.pl | brak zakazów | WordPress REST `jobs` (~470 ofert) | ⚠️ większość ofert to praca **w Polsce**, a lokalizacja ładuje się przez JS. Wymaga filtra kraju, zanim włączymy |
+| injobs.com.pl | brak zakazów | WordPress, brak typu ofert w REST | strona HTML / partner |
+| europersonnel.pl | blokuje /admin, /temp | własny CMS | strona HTML / partner |
+| jobzone.pl | brak robots.txt | ? | partner |
+| praca4u.net | brak zakazów | RSS | sprawdzić: agencja czy agregator |
+| otto-workforce.pl | 404/403 | ? | znaleźć właściwą domenę ofert |
+| laplandstaff.fi (Lapland Hotels & Safaris) | brak zakazów | WordPress + linki do Talentadore | strona z listą ofert (Talentadore nie ma publicznego feedu) |
+| santaclausreindeer.fi | brak zakazów | WordPress, brak typu ofert | ręcznie / partner |
+| huskydreams.com | 403 | – | partner |
+| saisonjob.ch | blokuje tylko panele | własny CMS | sprawdzić regulamin; partner |
+| adsjob.com | brak zakazów | oferty po rejestracji | partner |
+| alfred.is (IS) | **zakazuje `/api/*`** i stron z filtrami | – | nie używamy ich API; strony ofert tylko po sprawdzeniu regulaminu |

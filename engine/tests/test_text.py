@@ -1,0 +1,56 @@
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from app.sources.text import extract_labeled, html_to_text, parse_salary, salary_type_from_text
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def test_html_to_text_keeps_lines_and_drops_scripts():
+    t = html_to_text("<div>A&nbsp;b</div><script>x()</script><p>C &amp; D</p>")
+    assert t == "A b\nC & D"
+
+
+def test_extract_labeled_value_on_next_line():
+    text = "Lokalizacja:\nBarneveld\nStawka:\n17.33 € za godzinę\nDla par: Nie"
+    got = extract_labeled(text, {"city": "Lokalizacja", "salary": "Stawka", "pairs": "Dla par", "x": "Brak"})
+    assert got == {"city": "Barneveld", "salary": "17.33 € za godzinę", "pairs": "Nie"}
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("17.33 € za godzinę", (Decimal("17.33"), None, "EUR", "hour", "unknown")),
+        ("atrakcyjną stawkę 18,72 € brutto/h", (Decimal("18.72"), None, "EUR", "hour", "gross")),
+        ("€ 14,50 - 16,00 brutto/h", (Decimal("14.50"), Decimal("16.00"), "EUR", "hour", "gross")),
+        ("Wynagrodzenie 2.400 EUR netto miesięcznie", (Decimal("2400"), None, "EUR", "month", "net")),
+        ("Lønn 230 NOK per hour", (Decimal("230"), None, "NOK", "hour", "unknown")),
+        ("12 000 zł brutto / mies.", (Decimal("12000"), None, "PLN", "month", "gross")),
+    ],
+)
+def test_parse_salary(text, expected):
+    s = parse_salary(text)
+    assert s is not None
+    assert (s.min, s.max, s.currency, s.period, s.type) == expected
+
+
+@pytest.mark.parametrize("text", [None, "", "atrakcyjne wynagrodzenie", "Pakiet 500 EUR", "8% dodatku"])
+def test_parse_salary_refuses_to_guess(text):
+    assert parse_salary(text) is None
+
+
+def test_real_abpraca_page_fields():
+    text = html_to_text((FIX / "wp_abpraca_detail_wozek.html").read_text())
+    f = extract_labeled(text, {"city": "Lokalizacja", "start": "Start pracy", "salary": "Stawka", "pairs": "Dla par"})
+    assert f["city"] == "Barneveld" and f["start"] == "2026-12-07" and f["pairs"] == "Nie"
+    s = parse_salary(f["salary"])
+    assert (s.min, s.currency, s.period) == (Decimal("17.33"), "EUR", "hour")
+
+
+def test_salary_type_from_text_only_for_same_amount():
+    text = "stawka podstawowa 17,33 € brutto/h; premia 50 € netto"
+    assert salary_type_from_text(Decimal("17.33"), text) == "gross"
+    assert salary_type_from_text(Decimal("50"), text) == "net"
+    assert salary_type_from_text(Decimal("16.00"), text) == "unknown"
