@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       - name: Kopia zapasowa (schemat + dane)
@@ -27,7 +27,7 @@ jobs:
           mkdir -p backup
           supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
           supabase db dump --db-url "$SUPABASE_DB_URL" --data-only -f backup/data.sql
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: 'db-backup-${{ github.sha }}', path: backup/, retention-days: 30 }
       - name: Zastosuj nowe migracje
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
