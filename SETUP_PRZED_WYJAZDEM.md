@@ -4,7 +4,11 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
 
 ## 1. GitHub (konieczne, żeby cokolwiek działało)
 - [ ] Podłącz GitHub do Claude: https://claude.ai/connect-github i zainstaluj aplikację **Claude GitHub App** z dostępem do repo `SebastianWojcik22/abroad-jobs`.
-- [ ] Repo → Settings → Branches → reguła dla `main`: *Require a pull request* + *Require status checks to pass* (`engine`, `web`, `migrations`). 💻
+- [ ] (Opcjonalnie) Ochrona gałęzi `main`. W nowym GitHubie nie ma już zakładki „Branches”, jest **Settings → Rulesets**. **W prywatnym repo wymaga to GitHub Pro** (ok. 4 $/mies.); na darmowym planie GitHub pokaże „Upgrade to GitHub Pro”. Bez tego też jest bezpiecznie: merge robisz tylko Ty po zielonym CI, a Claude ma w `CLAUDE.md` zakaz scalania z czerwonym CI. Jeśli wykupisz Pro:
+  Rulesets → *New ruleset* → *New branch ruleset* → nazwa `main`, Enforcement: **Active** → Target branches: *Add target* → **Include default branch** → zaznacz:
+  - *Require a pull request before merging* (Required approvals: **0**, bo pracujesz sam i nie możesz zatwierdzić własnego PR),
+  - *Require status checks to pass* → *Add checks*: `engine`, `web`, `migrations`,
+  - *Block force pushes* → **Create**.
 - [ ] Repo → Settings → Environments → utwórz `production` (z niego korzysta workflow migracji).
 - [ ] Repo → Settings → Secrets and variables → Actions → dodaj:
   - `SUPABASE_DB_URL` i `DATABASE_URL`: Supabase → projekt `abroad-jobs` → **Connect** → *Session pooler* (podstaw hasło do bazy; jeśli go nie znasz: Settings → Database → Reset password) 💻
