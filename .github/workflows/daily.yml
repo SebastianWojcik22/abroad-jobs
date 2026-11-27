@@ -1,6 +1,6 @@
 name: Zadania dzienne
 
-# Codziennie: kursy NBP (Faza 0), potem ingest ofert (Faza 1+).
+# Codziennie: kursy NBP + pobieranie ofert ze wszystkich włączonych źródeł.
 # Ręcznie: Actions -> Zadania dzienne -> Run workflow (działa też z telefonu w aplikacji GitHub).
 on:
   schedule:
@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx]
+        options: [all, fx, ingest]
         default: all
 
 concurrency:
@@ -26,6 +26,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
       ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      SCRAPER_USER_AGENT: abroad-jobs-bot/0.1 (+https://abroad-jobs.vercel.app)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -34,3 +35,6 @@ jobs:
       - name: Kursy walut NBP
         if: inputs.step == 'all' || inputs.step == 'fx' || github.event_name == 'schedule'
         run: python -m app fx
+      - name: Pobieranie ofert ze wszystkich włączonych źródeł
+        if: inputs.step == 'all' || inputs.step == 'ingest' || github.event_name == 'schedule'
+        run: python -m app ingest --trigger ${{ github.event_name == 'schedule' && 'cron' || 'manual' }}
