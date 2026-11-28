@@ -1,0 +1,24 @@
+name: Agencje z rejestru KRAZ
+
+# Raz w tygodniu: agencje kierujące do pracy za granicą -> tabela agencies (CRM).
+# Warunki MRPiPS: pobieranie tylko 17:00–07:00, max 20 zapytań na cykl.
+# Bez sekretu KRAZ_API_KEY krok kończy się ostrzeżeniem (nie błędem).
+on:
+  schedule:
+    - cron: '41 18 * * 0' # niedziela ok. 19:41/20:41 czasu PL
+  workflow_dispatch:
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: engine } }
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      KRAZ_API_KEY: ${{ secrets.KRAZ_API_KEY }}
+      SCRAPER_USER_AGENT: abroad-jobs-bot/0.1 (+https://abroad-jobs.vercel.app)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: engine/pyproject.toml }
+      - run: pip install -e .
+      - run: python -m app kraz

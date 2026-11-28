@@ -44,6 +44,12 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
 - [ ] **Adzuna**: developer.adzuna.com → rejestracja → App ID + Key (Faza 1).
 - [ ] **NAV (Norwegia)**: token do `pam-stilling-feed`, instrukcje na navikt.github.io/pam-stilling-feed (Faza 3).
 - [ ] **Työmarkkinatori (Finlandia)**: zgłoszenie organizacji przez formularz KEHA i akceptacja warunków. 💻 Wymaga danych firmy.
+- [ ] **KRAZ (rejestr agencji, bezpłatny)**: lista legalnych agencji kierujących do pracy za granicą, czyli baza CRM do dzwonienia. Da się zrobić z telefonu:
+  1. Pobierz formularz „Warunki”: https://stor.praca.gov.pl/api/plik/informacja/warunki_udostepniania_informacji_kraz
+  2. Wypełnij § 5 (dane podmiotu, jako osoba fizyczna wystarczy imię, nazwisko, adres i kontakt).
+  3. Podpisz **profilem zaufanym**: gov.pl → „Podpisz dokument elektronicznie” (działa w telefonie z mObywatelem).
+  4. Wyślij podpisany plik na **apikraz@praca.gov.pl** (temat np. „Wniosek o dostęp do API_KRAZ”), w załączniku instrukcja: https://stor.praca.gov.pl/api/plik/informacja/instrukcja_pobierania_kraz
+  5. Klucz z odpowiedzi wpisz w GitHubie jako sekret **`KRAZ_API_KEY`**. Import ruszy w najbliższą niedzielę wieczorem (albo Actions → „Agencje z rejestru KRAZ” → Run workflow, między 17:00 a 7:00).
 - [ ] **Anthropic API**: konto + karta + limit miesięczny wydatków (Faza 2).
 - [ ] **Skrzynka `oferty@twojadomena`** z dostępem IMAP albo przekierowaniem na webhook (Faza 3). Wymaga domeny.
 - [ ] Domena (opcjonalnie teraz): ładny adres panelu i strony publicznej + skrzynka mailowa.
