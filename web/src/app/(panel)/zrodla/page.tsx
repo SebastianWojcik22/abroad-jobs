@@ -1,6 +1,6 @@
 import { Card, PageTitle } from '@/components/Card';
 import { fmtDate } from '@/lib/format';
-import { createClient } from '@/lib/supabase/server';
+import { getSessionWithRole } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 import { fetchNow, toggleSource } from './actions';
 
@@ -8,7 +8,8 @@ const ADAPTERS = ['wp_rest'];
 
 export default async function SourcesPage({ searchParams }: { searchParams: Promise<{ msg?: string; code?: string }> }) {
   const sp = await searchParams;
-  const supabase = await createClient();
+  const { supabase, role } = await getSessionWithRole();
+  const canEdit = role === 'owner' || role === 'editor';
   const [{ data: sources }, { data: runs }] = await Promise.all([
     supabase.from('sources').select('id, slug, name, country, is_enabled, last_fetched_at, last_error, config').order('name'),
     supabase
@@ -29,11 +30,13 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageTitle>{t('sources.title')}</PageTitle>
+      {canEdit && (
       <form action={fetchNow} className="mb-3">
         <button className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white active:scale-[0.98] dark:text-black">
           {t('sources.fetchNow')}
         </button>
       </form>
+      )}
       {msg && <Card className="mb-3 text-sm">{msg}</Card>}
 
       <h2 className="mb-2 font-semibold">{t('sources.runs')}</h2>
@@ -68,6 +71,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
                     {!wired && <p className="text-xs text-muted italic">{t('sources.noAdapter')}</p>}
                     {s.last_error && <p className="mt-1 text-sm break-words text-red-600">{s.last_error}</p>}
                   </div>
+                  {canEdit ? (
                   <form action={toggleSource} className="shrink-0">
                     <input type="hidden" name="id" value={s.id} />
                     <input type="hidden" name="enabled" value={String(!s.is_enabled)} />
@@ -79,6 +83,9 @@ export default async function SourcesPage({ searchParams }: { searchParams: Prom
                       {s.is_enabled ? `● ${t('sources.enabled')}` : `○ ${t('sources.disabled')}`}
                     </button>
                   </form>
+                  ) : (
+                    <span className="shrink-0 text-sm text-muted">{s.is_enabled ? t('sources.enabled') : t('sources.disabled')}</span>
+                  )}
                 </div>
               </Card>
             </li>

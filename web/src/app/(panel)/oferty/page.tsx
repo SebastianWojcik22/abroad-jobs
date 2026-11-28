@@ -3,7 +3,7 @@ import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card, PageTitle } from '@/components/Card';
 import { ReviewButtons } from '@/components/ReviewButtons';
 import { SalaryLine } from '@/components/SalaryLine';
-import { createClient } from '@/lib/supabase/server';
+import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
@@ -16,7 +16,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
   const sort = sp.sort === 'pay' ? 'pay' : 'newest';
 
-  const supabase = await createClient();
+  const { supabase, role } = await getSessionWithRole();
+  const canEdit = role === 'owner' || role === 'editor';
   let q = supabase
     .from('jobs')
     .select(
@@ -134,7 +135,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     )}
                   </Link>
                   <div className="mt-3">
-                    <ReviewButtons id={j.id} status={j.review_status} />
+                    <ReviewButtons id={j.id} status={j.review_status} canEdit={canEdit} />
                   </div>
                 </Card>
               </li>

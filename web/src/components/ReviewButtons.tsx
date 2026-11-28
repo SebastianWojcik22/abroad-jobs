@@ -2,7 +2,8 @@ import { setReviewStatus } from '@/app/(panel)/oferty/actions';
 import { t } from '@/lib/i18n';
 import type { ReviewStatus } from '@/lib/jobs';
 
-export function ReviewButtons({ id, status }: { id: string; status: ReviewStatus }) {
+export function ReviewButtons({ id, status, canEdit = true }: { id: string; status: ReviewStatus; canEdit?: boolean }) {
+  if (!canEdit) return null;
   if (status !== 'pending') {
     return (
       <form action={setReviewStatus}>

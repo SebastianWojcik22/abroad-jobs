@@ -122,5 +122,19 @@
   "jobs.pay": "Płaca {score}/10",
   "jobs.quality": "Jakość {score}/10",
   "jobs.sort.newest": "Najnowsze",
-  "jobs.sort.pay": "Najlepiej płatne"
+  "jobs.sort.pay": "Najlepiej płatne",
+  "nav.content": "Treści",
+  "content.title": "Paczka dnia",
+  "content.help": "Gotowe posty z zatwierdzonych ofert (do wklejenia na Herohero) i szkice rolek. Liczby pochodzą z ofert, przeliczenia po kursie NBP.",
+  "content.empty": "Brak zatwierdzonych ofert. Zatwierdź oferty w zakładce Oferty.",
+  "content.posts": "Posty dla subskrybentów ({count})",
+  "content.reels": "Szkice rolek (najlepiej płatne)",
+  "content.copy": "Kopiuj",
+  "content.copied": "Skopiowano ✓",
+  "content.copyAll": "Kopiuj całą kategorię",
+  "content.hook": "Tekst na ekran",
+  "content.caption": "Opis posta",
+  "content.broll": "Ujęcia / b-roll",
+  "content.category.byCountry": "Kraje",
+  "content.other": "Pozostałe"
 }

@@ -4,13 +4,14 @@ import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card } from '@/components/Card';
 import { ReviewButtons } from '@/components/ReviewButtons';
 import { SalaryLine } from '@/components/SalaryLine';
-import { createClient } from '@/lib/supabase/server';
+import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, fmtDate, getCountries, getFx } from '@/lib/jobs';
 import { t } from '@/lib/i18n';
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const { supabase, role } = await getSessionWithRole();
+  const canEdit = role === 'owner' || role === 'editor';
   const [{ data: j }, fx, countries] = await Promise.all([
     supabase.from('jobs').select('*, source:sources!jobs_primary_source_id_fkey(name, attribution)').eq('id', id).maybeSingle(),
     getFx(supabase),
@@ -59,7 +60,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       </Card>
 
       <div className="mb-3">
-        <ReviewButtons id={j.id} status={j.review_status} />
+        <ReviewButtons id={j.id} status={j.review_status} canEdit={canEdit} />
       </div>
 
       <a
