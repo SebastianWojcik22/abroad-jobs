@@ -2,21 +2,26 @@
 
 Status: ✅ zrobione · 🟡 w toku · ⏳ czeka na Ciebie · ⬜ do zrobienia
 
-## Faza 0 – audyt, plan, infrastruktura 🟡
+## Faza 0 – audyt, plan, infrastruktura ✅
 - ✅ Audyt `iceland-jobs` i `jobhunter3` → `DECISIONS.md` (sekcja „Audyt”)
 - ✅ Schemat Supabase przejęty jako migracja bazowa, dodane role/allowlista, ustawienia krajów, szablony (zastosowane na produkcji)
 - ✅ Szkielet silnika (Python): interfejs źródeł, rejestr adapterów, CLI, kursy NBP + przeliczanie, testy
 - ✅ Szkielet panelu (Next.js): logowanie magic link, ekran „Brak dostępu”, dolna nawigacja, PWA, listy: oferty / źródła / ustawienia
 - ✅ CI: testy + lint silnika, lint/typecheck/test/build panelu, migracje na czystym Postgresie + test RLS
 - ✅ CD: `deploy-db.yml` (kopia zapasowa → `supabase db push`), `daily.yml` (cron + ręczne uruchomienie)
-- ⏳ Push na GitHub (czeka na dostęp do repo `abroad-jobs`)
-- ⏳ Vercel podpięty do repo (root `web/`), zmienne środowiskowe, adresy przekierowań w Supabase Auth
-- ⏳ Twój e-mail dodany jako `owner` w `app_users`
+- ✅ GitHub, Vercel (abroad-jobs.vercel.app + podglądy PR), sekrety, właściciel w `app_users`
 
 **Gotowe, gdy:** pusty panel z logowaniem działa pod publicznym adresem na telefonie, a PR automatycznie dostaje link do podglądu.
 **Test:** otwierasz adres produkcyjny na telefonie → logujesz się linkiem z maila → widzisz 5 źródeł i 9 krajów. Otwierasz testowy PR → bot Vercel dodaje link podglądu → CI zielone.
 
-## Faza 1 – fundament danych + mobilny panel ⬜
+## Faza 1 – fundament danych + mobilny panel 🟡 (stan 2026-11-28)
+Zrobione:
+- ✅ Uniwersalny adapter WordPress (`wp_rest`) + pierwsza agencja **AB Job Service (NL)**: 31 ofert ze stawką, miastem, startem i zakwaterowaniem
+- ✅ Pipeline `ingest` (raw → jobs → linki → raport), idempotentny, izolacja błędów; codziennie w GitHub Actions
+- ✅ Kursy NBP, kwoty w PLN w panelu; `pay_score` / `quality_score` bez LLM
+- ✅ Panel: zatwierdzanie (zakładki, filtr kraju, sortowanie po płacy), szczegóły oferty, Źródła (włącz/wyłącz, raport, „Pobierz teraz”), Ustawienia (godziny i progi per kraj), Treści (posty + szkice rolek, Kopiuj), CRM (dzwonienie, notatki, przypomnienia)
+- ✅ Logowanie kodem z maila; importer KRAZ (czeka na klucz)
+Do zrobienia:
 1. Adapter **JobTech** (SE): przed kodem dokumentacja + warunki → `sources/README.md`. Fixtures z prawdziwych odpowiedzi.
 2. Adapter **Adzuna** (DE, AT, NL, CH*): stub z komunikatem, dopóki nie ma klucza. *CH: sprawdzić, czy jest obsługiwana.
 3. **Islandia**: przegląd regulaminów i `robots.txt` 5 portali z `iceland-jobs`, a potem port tych dozwolonych (najpierw te z feedem/API).

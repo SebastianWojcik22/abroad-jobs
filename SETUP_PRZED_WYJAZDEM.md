@@ -24,6 +24,8 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
 - [ ] Po pierwszym wdrożeniu zapisz adres produkcyjny (np. `abroad-jobs-xxx.vercel.app`).
 - [ ] Zainstaluj aplikację Vercel na telefonie (podglądy, **Instant Rollback**).
 
+- [ ] (Opcjonalnie) **Przycisk „Pobierz oferty teraz” w panelu**: GitHub → Settings (Twojego konta) → Developer settings → Fine-grained tokens → Generate: repo `abroad-jobs`, uprawnienie **Actions: Read and write**. Vercel → projekt → Settings → Environment Variables → `GITHUB_DISPATCH_TOKEN` = token → Redeploy. Bez tego przycisk pokaże instrukcję, a pobieranie i tak działa codziennie samo.
+
 ## 3. Supabase Auth (logowanie)
 - [ ] Authentication → URL Configuration:
   - **Site URL** = adres produkcyjny z Vercela
