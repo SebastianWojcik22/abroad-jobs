@@ -33,7 +33,12 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
   insert into public.app_users (email, role) values ('twoj@mail.pl', 'owner');
   ```
 - [ ] (Opcjonalnie, po pierwszym zalogowaniu) Authentication → Sign In / Providers → wyłącz *Allow new users to sign up*. Nie jest to konieczne, bo konta spoza allowlisty i tak nic nie widzą.
-- [ ] Wskazówka do PWA na iPhonie: zaloguj się najpierw w Safari, potem dodaj panel do ekranu głównego. W Fazie 1 dodam logowanie 6-cyfrowym kodem z maila, które działa też w zainstalowanej aplikacji.
+- [ ] **Kod logowania w mailu** (żeby działało logowanie kodem, także w aplikacji na ekranie głównym): Supabase → Authentication → **Emails** → **Templates** → zakładka **Magic Link** → w treści (Message body) dopisz linię:
+  ```html
+  <p>Twój kod logowania: <strong>{{ .Token }}</strong></p>
+  ```
+  → **Save**. Link w mailu nadal działa.
+- [ ] (Zalecane) **Własna poczta do wysyłki**: wbudowana poczta Supabase wysyła ok. 2 maile/godz. Darmowe konto Resend (resend.com) → API key → Supabase → Authentication → Emails → **SMTP Settings** → Enable custom SMTP (host `smtp.resend.com`, port `465`, user `resend`, hasło = API key). Wymaga domeny zweryfikowanej w Resend.
 
 ## 4. Konta i zgłoszenia zewnętrzne (trwają dni lub tygodnie, więc zacznij wcześnie)
 - [ ] **Adzuna**: developer.adzuna.com → rejestracja → App ID + Key (Faza 1).
