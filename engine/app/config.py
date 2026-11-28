@@ -15,6 +15,7 @@ class Settings:
     adzuna_app_id: str | None
     adzuna_app_key: str | None
     nav_api_token: str | None
+    kraz_api_key: str | None
     user_agent: str
     http_timeout_s: float
 
@@ -26,6 +27,7 @@ class Settings:
             adzuna_app_id=os.getenv("ADZUNA_APP_ID"),
             adzuna_app_key=os.getenv("ADZUNA_APP_KEY"),
             nav_api_token=os.getenv("NAV_API_TOKEN"),
+            kraz_api_key=os.getenv("KRAZ_API_KEY"),
             user_agent=os.getenv("SCRAPER_USER_AGENT", USER_AGENT_DEFAULT),
             http_timeout_s=float(os.getenv("HTTP_TIMEOUT_S", "20")),
         )

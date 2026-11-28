@@ -47,6 +47,27 @@ def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     return 0 if res.status != "failed" else 1
 
 
+def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
+    from app.agencies.kraz import fetch_abroad_agencies, save_agencies
+    from app.sources.base import SourceNotConfigured
+
+    try:
+        records = fetch_abroad_agencies(settings)
+    except SourceNotConfigured as e:
+        log.warning("%s", e)
+        return 0  # brak klucza to nie awaria – stub czeka na dostęp
+    log.info("KRAZ: pobrano %d agencji kierujących za granicę", len(records))
+    if args.dry_run or not settings.database_url:
+        print(json.dumps(records[:3], ensure_ascii=False, indent=2))
+        return 0
+    from app.db import connect
+
+    with connect(settings) as conn:
+        created, updated = save_agencies(conn, records)
+    log.info("KRAZ: nowe %d, zaktualizowane %d", created, updated)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description="Silnik abroad-jobs")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -63,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", help="slug źródła, np. ab_job_service_nl; domyślnie wszystkie włączone")
     p.add_argument("--trigger", choices=["manual", "cron", "webhook"], default="manual")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("kraz", help="Import agencji kierujących do pracy za granicą z rejestru KRAZ")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_kraz)
 
     args = parser.parse_args(argv)
     logging.basicConfig(
