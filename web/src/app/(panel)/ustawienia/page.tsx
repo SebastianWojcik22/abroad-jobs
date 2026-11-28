@@ -2,13 +2,27 @@ import { Card, PageTitle } from '@/components/Card';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 import { logout } from '../actions';
+import { saveCountry } from './actions';
+
+const inp = 'h-11 w-full rounded-lg border border-border bg-bg px-2 text-base text-fg outline-none focus:border-accent';
 
 export default async function SettingsPage() {
   const { supabase, user, role } = await getSessionWithRole();
-  const { data: countries } = await supabase
-    .from('country_settings')
-    .select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, is_enabled')
-    .order('name_pl');
+  const [{ data: countries }, { data: brand }] = await Promise.all([
+    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note').order('name_pl'),
+    supabase
+      .from('brands')
+      .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, accommodation_bonus, meals_bonus)')
+      .eq('slug', 'pl')
+      .maybeSingle(),
+  ]);
+  const th = Object.fromEntries((brand?.brand_pay_thresholds ?? []).map((r) => [r.country, r]));
+  const canEdit = role === 'owner' || role === 'editor';
+  const rows = [
+    ...(countries ?? []).map((c) => ({ ...c, key: c.country, label: `${c.flag} ${c.name_pl}` })),
+    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '' },
+  ];
+  const def = th['*'];
 
   return (
     <>
@@ -20,21 +34,51 @@ export default async function SettingsPage() {
           <button className="h-12 w-full rounded-xl border border-border">{t('auth.logout')}</button>
         </form>
       </Card>
-      <h2 className="mb-2 font-semibold">{t('settings.countries')}</h2>
+
+      <h2 className="mb-1 font-semibold">{t('settings.countries')}</h2>
+      <p className="mb-3 text-xs text-muted">{t('settings.countriesHelp')}</p>
+      {def && (
+        <p className="mb-3 text-xs text-muted">
+          {t('settings.bonuses', { acc: Number(def.accommodation_bonus), meals: Number(def.meals_bonus) })}
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
-        {(countries ?? []).map((c) => (
-          <li key={c.country}>
-            <Card>
-              <div className="flex items-center justify-between">
-                <span>
-                  {c.flag} {c.name_pl} <span className="text-muted">({c.currency})</span>
-                </span>
-                <span className="font-medium">{t('settings.hoursPerWeek', { hours: c.hours_per_week })}</span>
-              </div>
-              {c.hours_assumption_note && <p className="mt-1 text-xs text-muted">{c.hours_assumption_note}</p>}
-            </Card>
-          </li>
-        ))}
+        {rows.map((c) => {
+          const r = th[c.key];
+          return (
+            <li key={c.key}>
+              <Card>
+                <form action={saveCountry} className="flex flex-col gap-2">
+                  <input type="hidden" name="country" value={c.key} />
+                  <input type="hidden" name="brand_id" value={brand?.id ?? ''} />
+                  <p className="font-medium">
+                    {c.label} {c.currency && <span className="text-sm text-muted">({c.currency})</span>}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 text-xs text-muted">
+                    {c.key !== '*' ? (
+                      <label className="flex flex-col gap-1">
+                        {t('settings.hours')}
+                        <input name="hours" inputMode="decimal" defaultValue={String(c.hours_per_week)} disabled={!canEdit} className={inp} />
+                      </label>
+                    ) : (
+                      <span />
+                    )}
+                    <label className="flex flex-col gap-1">
+                      {t('settings.min')}
+                      <input name="min" inputMode="numeric" defaultValue={r ? String(r.monthly_pln_min) : ''} disabled={!canEdit} className={inp} />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {t('settings.target')}
+                      <input name="target" inputMode="numeric" defaultValue={r ? String(r.monthly_pln_target) : ''} disabled={!canEdit} className={inp} />
+                    </label>
+                  </div>
+                  {c.hours_assumption_note && <p className="text-xs text-muted">{c.hours_assumption_note}</p>}
+                  {canEdit && <button className="h-11 rounded-lg border border-border text-sm font-medium active:scale-[0.98]">{t('settings.save')}</button>}
+                </form>
+              </Card>
+            </li>
+          );
+        })}
       </ul>
     </>
   );

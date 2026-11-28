@@ -8,22 +8,23 @@ import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } fr
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 
-type Search = { status?: string; country?: string };
+type Search = { status?: string; country?: string; sort?: string };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const status: ReviewStatus = REVIEW_TABS.includes(sp.status as ReviewStatus) ? (sp.status as ReviewStatus) : 'pending';
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
+  const sort = sp.sort === 'pay' ? 'pay' : 'newest';
 
   const supabase = await createClient();
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score',
       { count: 'exact' },
     )
     .eq('review_status', status)
-    .order('published_at', { ascending: false, nullsFirst: false })
+    .order(sort === 'pay' ? 'pay_score' : 'published_at', { ascending: false, nullsFirst: false })
     .limit(100);
   if (country) q = q.eq('country', country);
 
@@ -34,6 +35,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (st !== 'pending') s.set('status', st);
     const c = p.country === undefined ? country : p.country;
     if (c) s.set('country', c);
+    const so = p.sort ?? sort;
+    if (so !== 'newest') s.set('sort', so);
     const qs = s.toString();
     return `/oferty${qs ? `?${qs}` : ''}`;
   };
@@ -76,7 +79,20 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
-      <p className="mb-2 text-sm text-muted">{t('jobs.count', { count: count ?? 0 })}</p>
+      <div className="mb-2 flex items-center justify-between text-sm">
+        <span className="text-muted">{t('jobs.count', { count: count ?? 0 })}</span>
+        <span className="flex gap-1">
+          {(['newest', 'pay'] as const).map((so) => (
+            <Link
+              key={so}
+              href={href({ sort: so })}
+              className={`rounded-full px-3 py-1 ${so === sort ? 'bg-fg text-bg' : 'border border-border'}`}
+            >
+              {t(`jobs.sort.${so}`)}
+            </Link>
+          ))}
+        </span>
+      </div>
 
       {!jobs?.length ? (
         <Card>
@@ -106,6 +122,16 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       <SalaryLine salary={salary} rates={fx.rates} hours={c?.hours_per_week ?? DEFAULT_HOURS} />
                     </div>
                     <AccommodationLine job={j} className="mt-1 text-sm text-muted" />
+                    {j.pay_score != null && (
+                      <p className="mt-2 flex gap-2 text-xs">
+                        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">
+                          {t('jobs.pay', { score: Math.round(Number(j.pay_score) * 10) })}
+                        </span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-muted">
+                          {t('jobs.quality', { score: Math.round(Number(j.quality_score ?? 0) * 10) })}
+                        </span>
+                      </p>
+                    )}
                   </Link>
                   <div className="mt-3">
                     <ReviewButtons id={j.id} status={j.review_status} />
