@@ -1,0 +1,89 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { AccommodationLine } from '@/components/AccommodationLine';
+import { Card } from '@/components/Card';
+import { ReviewButtons } from '@/components/ReviewButtons';
+import { SalaryLine } from '@/components/SalaryLine';
+import { createClient } from '@/lib/supabase/server';
+import { DEFAULT_HOURS, fmtDate, getCountries, getFx } from '@/lib/jobs';
+import { t } from '@/lib/i18n';
+
+export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await createClient();
+  const [{ data: j }, fx, countries] = await Promise.all([
+    supabase.from('jobs').select('*, source:sources!jobs_primary_source_id_fkey(name, attribution)').eq('id', id).maybeSingle(),
+    getFx(supabase),
+    getCountries(supabase),
+  ]);
+  if (!j) notFound();
+  const c = countries[j.country];
+  const hours = c?.hours_per_week ?? DEFAULT_HOURS;
+
+  return (
+    <>
+      <Link href="/oferty" className="mb-3 inline-block py-2 text-sm text-accent">
+        {t('jobs.back')}
+      </Link>
+      <p className="text-sm text-muted">
+        {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
+        {j.city ? ` · ${j.city}` : ''}
+      </p>
+      <h1 className="mt-1 mb-3 text-2xl leading-tight font-semibold">{j.title}</h1>
+
+      <Card className="mb-3">
+        <SalaryLine
+          big
+          salary={{
+            min: j.salary_min != null ? Number(j.salary_min) : null,
+            max: j.salary_max != null ? Number(j.salary_max) : null,
+            currency: j.salary_currency,
+            period: j.salary_period,
+            type: j.salary_type,
+          }}
+          rates={fx.rates}
+          hours={hours}
+        />
+        {j.salary_min != null && (
+          <p className="mt-2 text-xs text-muted">
+            {t('jobs.fxNote', { date: fmtDate(fx.date), hours, country: c?.name_pl ?? j.country })}
+          </p>
+        )}
+        <ul className="mt-3 space-y-1 text-sm">
+          <li>
+            <AccommodationLine job={j} />
+          </li>
+          {j.start_date && <li>{t('jobs.start', { date: fmtDate(j.start_date) })}</li>}
+          <li className="text-muted">{j.employer_name}</li>
+        </ul>
+      </Card>
+
+      <div className="mb-3">
+        <ReviewButtons id={j.id} status={j.review_status} />
+      </div>
+
+      <a
+        href={j.job_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mb-4 flex h-12 items-center justify-center rounded-xl border border-border text-sm font-medium"
+      >
+        {t('jobs.openOriginal')} ↗
+      </a>
+
+      <Card className="mb-3 text-xs text-muted">
+        <p>{t('jobs.source', { name: j.source?.name ?? '—' })}</p>
+        <p>{t('jobs.found', { date: fmtDate(j.created_at) })}</p>
+        <p>{t('jobs.verified', { date: fmtDate(j.last_verified_at) })}</p>
+        {j.source?.attribution && <p className="mt-1">{j.source.attribution}</p>}
+      </Card>
+
+      {j.description && (
+        <details className="rounded-2xl border border-border bg-card p-4">
+          <summary className="cursor-pointer font-medium">{t('jobs.description')}</summary>
+          <p className="mt-3 text-sm leading-relaxed whitespace-pre-line">{j.description}</p>
+        </details>
+      )}
+    </>
+  );
+}

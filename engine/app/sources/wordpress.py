@@ -9,7 +9,8 @@ Nowa agencja = wiersz w `sources` z config, bez kodu:
   "max_pages": 5, "per_page": 50,
   "detail": true,                        # pobierz stronę oferty (gdy REST nie ma treści)
   "labels": {"city": "Lokalizacja", "start_date": "Start pracy", "salary": "Stawka", "pairs": "Dla par"},
-  "delay_s": 2
+  "delay_s": 2,
+  "content_end": ["Oferta Pracy Tymczasowej", "Udostępnij:"]   # gdzie kończy się treść oferty na stronie
 }
 """
 
@@ -24,7 +25,14 @@ from app.config import Settings
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.http import PoliteClient, RobotsDisallowed
 from app.sources.registry import register
-from app.sources.text import extract_labeled, html_to_text, parse_salary, salary_type_from_text
+from app.sources.text import (
+    detect_accommodation,
+    extract_labeled,
+    html_to_text,
+    parse_salary,
+    salary_type_from_text,
+    trim_text,
+)
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +84,7 @@ class WordPressSource(Source):
                 log.warning("%s: nie pobrano szczegółów %s: %s", self.slug, item["link"], e)
         if labels := self.config.get("labels"):
             fields = extract_labeled(text, labels)
+        text = trim_text(text, self.config.get("content_start"), self.config.get("content_end"))
         return RawJob(
             hash_fields=["id", "title", "modified_gmt", "fields"],
             source_slug=self.slug,
@@ -103,7 +112,12 @@ class WordPressSource(Source):
         sal_type = sal.type if sal else None
         if sal and sal_type == "unknown":
             sal_type = salary_type_from_text(sal.min, p.get("text"))
+        acc = detect_accommodation(p.get("text"))
         return NormalizedJob(
+            accommodation=acc.status,
+            accommodation_cost=acc.cost,
+            accommodation_currency=acc.currency,
+            accommodation_cost_period=acc.period,
             dedup_hash=make_dedup_hash(self.slug, str(p["id"])),
             title=title,
             description=(p.get("text") or "")[:20000] or None,

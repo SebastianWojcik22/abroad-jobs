@@ -22,6 +22,7 @@ CONFIG = {
     "detail": True,
     "delay_s": 0,
     "labels": {"city": "Lokalizacja", "start_date": "Start pracy", "salary": "Stawka", "pairs": "Dla par"},
+    "content_end": ["Oferta Pracy Tymczasowej", "Udostępnij:"],
 }
 
 
@@ -48,7 +49,13 @@ def test_fetch_and_normalize():
     assert (job.salary_min, job.salary_currency, job.salary_period) == (Decimal("17.33"), "EUR", "hour")
     assert job.salary_type == "gross"  # z opisu: "17,33 € brutto/h"
     assert job.start_date.isoformat() == "2026-12-07"
-    assert job.accommodation == "unknown"  # nie zgadujemy
+    # z opisu: "zakwaterowanie certyfikowane SNF (€129/tydz., ...)"
+    assert (job.accommodation, job.accommodation_cost, job.accommodation_cost_period) == (
+        "paid",
+        Decimal("129"),
+        "week",
+    )
+    assert "Zakres obowiązków" in job.description and "Udostępnij" not in job.description
     assert job.job_url.startswith("https://abpraca.pl/oferta-pracy/")
 
 
