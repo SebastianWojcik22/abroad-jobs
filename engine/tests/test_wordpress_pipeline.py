@@ -101,3 +101,23 @@ def test_pipeline_idempotent_and_isolates_failures(pg_conn):
         assert "źródło padło" in cur.fetchone()[0]
         cur.execute("select status, jobs_created from public.ingest_runs order by started_at limit 1")
         assert cur.fetchone() == ("partial", 3)
+
+
+@respx.mock
+def test_scoring_on_db(pg_conn):
+    from app.scoring import score_jobs
+
+    mock_site()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, s, c: source())
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "insert into public.fx_rates (rate_date, from_currency, to_currency, rate) "
+            "values ('2026-11-27', 'EUR', 'PLN', 4.4673)"
+        )
+    pg_conn.commit()
+    assert score_jobs(pg_conn) == 3
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "select count(*) from public.jobs where pay_score between 0 and 1 and quality_score between 0 and 1"
+        )
+        assert cur.fetchone()[0] == 3

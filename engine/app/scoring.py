@@ -1,0 +1,138 @@
+"""Oceny ofert bez LLM (deterministyczne, wytłumaczalne).
+
+pay_score (0–1): realna wartość miesięczna w walucie marki vs progi marki dla kraju
+  (brand_pay_thresholds: min / target), + bonus za darmowe zakwaterowanie/wyżywienie,
+  - koszt płatnego zakwaterowania. Brak stawki -> 0.1 ("stawka do ustalenia", nie odrzucamy).
+quality_score (0–1): kompletność danych + dostępność dla Polaka bez języka lokalnego i doświadczenia.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from app.fx.convert import WEEKS_PER_MONTH, to_monthly
+
+NO_SALARY_SCORE = Decimal("0.1")
+
+LOCAL_LANG_REQUIRED = re.compile(
+    r"(wymagan\w*|obowiązkow\w*|konieczn\w*|required|fluent|biegł\w*)[^\n.]{0,40}"
+    r"(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|duńsk\w*|fińsk\w*|islandzk\w*|"
+    r"dutch|german|norwegian|swedish|danish|finnish|icelandic|nederlands|deutsch)"
+    r"|(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|dutch|german|norwegian|swedish)"
+    r"[^\n.]{0,25}(wymagan\w*|required|obowiązkow\w*)",
+    re.I,
+)
+NO_EXPERIENCE = re.compile(
+    r"bez\s+doświadczenia|nie\s+wymagamy\s+doświadczenia|doświadczenie\s+(nie\s+jest\s+wymagane|mile\s+widziane)"
+    r"|no\s+experience|experience\s+not\s+required|przeszkolimy|szkolenie\s+na\s+miejscu|training\s+provided",
+    re.I,
+)
+EXPERIENCE_REQUIRED = re.compile(
+    r"(wymagane|min\.?|minimum)\s+\d+\s*(lat|rok|miesi)\w*\s+doświadczeni|\d+\+?\s*years?\s+(of\s+)?experience"
+    r"|doświadczenie\s+(jest\s+)?wymagane",
+    re.I,
+)
+
+
+@dataclass(frozen=True)
+class Thresholds:
+    monthly_min: Decimal
+    monthly_target: Decimal
+    accommodation_bonus: Decimal
+    meals_bonus: Decimal
+
+
+def monthly_value(job: dict[str, Any], rate: Decimal, hours_per_week: Decimal, th: Thresholds) -> Decimal | None:
+    if job.get("salary_min") is None or not job.get("salary_period") or not rate:
+        return None
+    value = to_monthly(Decimal(str(job["salary_min"])), job["salary_period"], hours_per_week) * rate
+    acc = job.get("accommodation")
+    if acc == "included":
+        value += th.accommodation_bonus
+    elif acc == "paid" and job.get("accommodation_cost") is not None and job.get("accommodation_cost_rate"):
+        cost = Decimal(str(job["accommodation_cost"])) * Decimal(str(job["accommodation_cost_rate"]))
+        per = job.get("accommodation_cost_period")
+        value -= cost * (WEEKS_PER_MONTH if per == "week" else Decimal(30) if per == "day" else Decimal(1))
+    if job.get("meals_included"):
+        value += th.meals_bonus
+    return value
+
+
+def pay_score(value: Decimal | None, th: Thresholds) -> Decimal:
+    if value is None:
+        return NO_SALARY_SCORE
+    lo, hi = th.monthly_min, th.monthly_target
+    if value < lo:
+        s = Decimal("0.2") * max(value, Decimal(0)) / lo
+    elif value < hi:
+        s = Decimal("0.2") + Decimal("0.6") * (value - lo) / (hi - lo)
+    else:
+        s = Decimal("0.8") + Decimal("0.2") * min(Decimal(1), (value - hi) / hi)
+    return s.quantize(Decimal("0.001"))
+
+
+def quality_score(job: dict[str, Any]) -> Decimal:
+    text = f"{job.get('title') or ''}\n{job.get('description') or ''}"
+    s = Decimal(0)
+    s += Decimal("0.25") if job.get("salary_min") is not None else 0
+    s += Decimal("0.10") if job.get("city") else 0
+    s += Decimal("0.10") if job.get("start_date") else 0
+    s += Decimal("0.15") if job.get("accommodation") not in (None, "unknown") else 0
+    s += Decimal("0.05") if len(job.get("description") or "") > 400 else 0
+    s += Decimal("0.0") if LOCAL_LANG_REQUIRED.search(text) else Decimal("0.20")
+    if NO_EXPERIENCE.search(text):
+        s += Decimal("0.15")
+    elif not EXPERIENCE_REQUIRED.search(text):
+        s += Decimal("0.07")
+    return min(Decimal(1), s).quantize(Decimal("0.001"))
+
+
+def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int:
+    """Przelicza oceny dla aktywnych ofert (pending/approved) wg progów marki i najnowszych kursów."""
+    import psycopg
+
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        cur.execute(
+            """select t.country, t.monthly_pln_min, t.monthly_pln_target, t.accommodation_bonus, t.meals_bonus
+               from public.brand_pay_thresholds t join public.brands b on b.id = t.brand_id where b.slug = %s""",
+            (brand_slug,),
+        )
+        ths = {
+            r["country"]: Thresholds(
+                Decimal(r["monthly_pln_min"]), Decimal(r["monthly_pln_target"]),
+                Decimal(r["accommodation_bonus"]), Decimal(r["meals_bonus"]),
+            )
+            for r in cur.fetchall()
+        }  # fmt: skip
+        cur.execute(
+            """select distinct on (from_currency) from_currency, rate from public.fx_rates
+               where to_currency = 'PLN' order by from_currency, rate_date desc"""
+        )
+        rates = {r["from_currency"]: Decimal(r["rate"]) for r in cur.fetchall()}
+        rates["PLN"] = Decimal(1)
+        cur.execute("select country, hours_per_week from public.country_settings")
+        hours = {r["country"]: Decimal(r["hours_per_week"]) for r in cur.fetchall()}
+        cur.execute(
+            "select * from public.jobs where review_status in ('pending','approved')"
+            + (" and pay_score is null" if only_unscored else "")
+        )
+        jobs = cur.fetchall()
+
+        updated = 0
+        for j in jobs:
+            th = ths.get(j["country"]) or ths.get("*")
+            if th is None:
+                continue
+            rate = rates.get(j["salary_currency"] or "")
+            j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
+            val = monthly_value(j, rate, hours.get(j["country"], Decimal(40)), th) if rate else None
+            cur.execute(
+                "update public.jobs set pay_score = %s, quality_score = %s where id = %s",
+                (pay_score(val, th), quality_score(j), j["id"]),
+            )
+            updated += 1
+    conn.commit()
+    return updated

@@ -65,9 +65,15 @@ def test_rate_limit_stops_gracefully():
 def test_save_upsert_keeps_crm_fields(pg_conn):
     assert save_agencies(pg_conn, [REC]) == (1, 0)
     with pg_conn.cursor() as cur:
-        cur.execute("update public.agencies set partnership_status = 'contacted', outreach_notes = 'dzwoniłem'")
+        cur.execute(
+            "update public.agencies set partnership_status = 'contacted', outreach_notes = 'dzwoniłem' "
+            "where kraz_id = '12345'"
+        )
     pg_conn.commit()
     assert save_agencies(pg_conn, [{**REC, "nazwaAgencji": "Nowa nazwa"}]) == (0, 1)
     with pg_conn.cursor() as cur:
-        cur.execute("select name, partnership_status, outreach_notes, kraz_synced_at is not null from public.agencies")
+        cur.execute(
+            "select name, partnership_status, outreach_notes, kraz_synced_at is not null "
+            "from public.agencies where kraz_id = '12345'"
+        )
         assert cur.fetchone() == ("Nowa nazwa", "contacted", "dzwoniłem", True)

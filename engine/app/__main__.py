@@ -39,12 +39,25 @@ def cmd_sources(args: argparse.Namespace, settings: Settings) -> int:
 def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.pipeline import run_ingest
+    from app.scoring import score_jobs
 
     with connect(settings) as conn:
         res = run_ingest(conn, [args.source] if args.source else None, trigger=args.trigger)
+        scored = score_jobs(conn)
+    log.info("Oceniono %d ofert", scored)
     print(json.dumps({"run_id": res.run_id, "status": res.status,
                       "sources": [s.__dict__ for s in res.sources]}, ensure_ascii=False, indent=2))  # fmt: skip
     return 0 if res.status != "failed" else 1
+
+
+def cmd_score(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.scoring import score_jobs
+
+    with connect(settings) as conn:
+        n = score_jobs(conn, brand_slug=args.brand)
+    log.info("Oceniono %d ofert", n)
+    return 0
 
 
 def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
@@ -84,6 +97,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", help="slug źródła, np. ab_job_service_nl; domyślnie wszystkie włączone")
     p.add_argument("--trigger", choices=["manual", "cron", "webhook"], default="manual")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("score", help="Przelicz pay_score i quality_score (progi marki, najnowsze kursy)")
+    p.add_argument("--brand", default="pl")
+    p.set_defaults(func=cmd_score)
 
     p = sub.add_parser("kraz", help="Import agencji kierujących do pracy za granicą z rejestru KRAZ")
     p.add_argument("--dry-run", action="store_true")
