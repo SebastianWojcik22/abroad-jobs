@@ -121,3 +121,13 @@ def test_wp_euro_fallback_only_in_eurozone():
     de = src.normalize(raw("de"))
     assert (de.salary_min, de.salary_currency, de.salary_period) == (Decimal("16.00"), "EUR", "hour")
     assert src.normalize(raw("no")).salary_min is None  # Norwegia: nie zgadujemy waluty
+
+
+def test_scrub_contacts_keeps_numbers_like_salary_and_dates():
+    from app.sources.text import CONTACT_PLACEHOLDER, scrub_contacts
+
+    t = "Kontakt: anna.kowalska@firma.no, tel. +47 912 34 567. Stawka 210 kr/time, start 2026-12-07, 40 timer."
+    out = scrub_contacts(t)
+    assert "anna.kowalska" not in out and "912 34 567" not in out
+    assert out.count(CONTACT_PLACEHOLDER) == 2
+    assert "210 kr/time" in out and "2026-12-07" in out and "40 timer" in out

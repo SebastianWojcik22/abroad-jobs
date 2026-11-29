@@ -292,3 +292,24 @@ def accommodation_from_label(label: str | None) -> Accommodation | None:
     if re.search(r"\bbrak\b|\bnie\b|własn", low):
         return Accommodation("not_included", evidence=label[:120])
     return None
+
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"(?<![\w/=.-])(?:\+|00)?\d[\d ()-]{7,}\d(?![\w/-])(?!\.\d)")
+_DATE_LIKE = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}-\d{1,2}-\d{4}$")
+CONTACT_PLACEHOLDER = "[kontakt w oryginale ogłoszenia]"
+
+
+def scrub_contacts(text: str | None) -> str | None:
+    """RODO: usuwa adresy e-mail i numery telefonów z opisu (kontakt jest w linku do oryginału)."""
+    if not text:
+        return text
+    out = _EMAIL.sub(CONTACT_PLACEHOLDER, text)
+
+    def repl(m: re.Match[str]) -> str:
+        v = m.group(0)
+        if _DATE_LIKE.match(v.strip()) or sum(ch.isdigit() for ch in v) < 8:
+            return v
+        return CONTACT_PLACEHOLDER
+
+    return _PHONE.sub(repl, out)

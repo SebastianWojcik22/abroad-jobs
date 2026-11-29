@@ -15,6 +15,7 @@ from psycopg.types.json import Jsonb
 
 from app.sources import registry
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
+from app.sources.text import scrub_contacts
 
 log = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ def save_raw(cur: psycopg.Cursor, source_id: str, raw: RawJob) -> tuple[str, boo
 def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, job: NormalizedJob) -> tuple[bool, str]:
     """Zwraca True, gdy oferta nowa. Status przeglądu (review_status) nie jest nadpisywany."""
     data = job.model_dump()
+    data["description"] = scrub_contacts(data.get("description"))
     values = [Jsonb(data[c]) if c == "languages_required" and data[c] is not None else data[c] for c in JOB_COLUMNS]
     cols = ", ".join(JOB_COLUMNS)
     sets = ", ".join(f"{c} = excluded.{c}" for c in JOB_COLUMNS)
