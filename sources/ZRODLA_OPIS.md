@@ -1,11 +1,11 @@
 # Skąd są oferty: opis źródeł
 
-Stan bazy: **ok. 1690 aktywnych ofert z 12 krajów, w tym ok. 545 z konkretną stawką (tylko źródła zweryfikowane); 909 pracodawców (426 ze stroną www); 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
+Stan bazy: **1688 aktywnych ofert z 11 krajów, w tym 544 z konkretną stawką (tylko źródła zweryfikowane); 909 pracodawców, z czego 171 z firmowym e-mailem lub telefonem; 909 pracodawców (426 ze stroną www); 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
 
 ## Oferty ze stawką według krajów
-{{PAY_BY_COUNTRY}}
+🇳🇱 Holandia 209 · 🇩🇪 Niemcy 199 · 🇦🇹 Austria 65 · 🇳🇴 Norwegia 43 · 🇧🇪 Belgia 9 · 🇫🇷 Francja 5 · 🇸🇪 Szwecja 5 · 🇮🇸 Islandia 4 · 🇩🇰 Dania 3 · 🇨🇭 Szwajcaria 1 · 🇫🇴 Wyspy Owcze 1
 
-Do tego ok. 1150 ofert prostej pracy z państwowych urzędów pracy Norwegii i Szwecji, zwykle bez kwoty (stawka wg układu zbiorowego), za to z pełnymi danymi pracodawcy.
+Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i Szwecji, zwykle bez kwoty (stawka wg układu zbiorowego), za to z pełnymi danymi pracodawcy.
 
 ## Jak to działa w skrócie
 - Codziennie rano (GitHub Actions) system pobiera oferty ze wszystkich włączonych źródeł, czyści je, przelicza stawki na PLN (kurs NBP) i ocenia (płaca, jakość).
@@ -39,7 +39,7 @@ Do tego ok. 1150 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 **Ważna obserwacja:** państwowe urzędy pracy (Szwecja, Norwegia) prawie nigdy nie podają kwot, bo płace wynikają z układów zbiorowych. **Konkretne stawki publikują agencje**, dlatego najwięcej dobrze płatnych ofert z kwotami pochodzi od Silverhand, AB Job Service i Eurokontakt. Z urzędów pracy bierzemy masę ofert i bazę pracodawców.
 
 ## Katalog pracodawców i agencji (kontakty)
-- **Pracodawcy z ofert:** 909 firm, budowane automatycznie (nazwa, kraj, miasto, strona www, numer rejestrowy z NAV, branża, liczba ofert). Panel: CRM → Pracodawcy.
+- **Pracodawcy z ofert:** 909 firm, budowane automatycznie (nazwa, kraj, miasto, strona www, numer rejestrowy z NAV, branża, liczba ofert). **171 z firmowym kontaktem** (132 e-maile ogólne typu post@/jobb@, 115 telefonów), zbieranym ze stron firm z poszanowaniem robots.txt. Adresów imiennych nie zapisujemy. Panel: CRM → Pracodawcy.
 - **Agencje w CRM:** 16 agencji do kontaktu telefonicznego, ze stroną, krajami i notatką. Panel: CRM → Agencje.
 
 ## Sprawdzone i odrzucone (dlaczego)
