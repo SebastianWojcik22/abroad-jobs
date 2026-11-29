@@ -84,12 +84,21 @@ _CUR = {
 _NUM = r"\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 _SAL = re.compile(
     rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
-    rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk)?",
+    rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
     re.I,
 )
 _PERIOD = [
-    (re.compile(r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std", re.I), "hour"),
-    (re.compile(r"/\s*mies|miesi|per\s+month|monat|/month|monthly", re.I), "month"),
+    (
+        re.compile(
+            r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme",
+            re.I,
+        ),
+        "hour",
+    ),
+    (
+        re.compile(r"/\s*mies|miesi|per\s+month|monat|/month|monthly|/\s*mån|i\s+månaden|per\s+månad|månadslön", re.I),
+        "month",
+    ),
     (re.compile(r"tydz|tygodn|per\s+week|/week|woche", re.I), "week"),
     (re.compile(r"dzie[nń]|dziennie|per\s+day|/day|\btag\b", re.I), "day"),
     (re.compile(r"rok|rocznie|per\s+year|/year|jahr", re.I), "year"),
@@ -103,13 +112,16 @@ def _num(s: str) -> Decimal:
     return Decimal(s.replace(",", "."))
 
 
-def parse_salary(text: str | None) -> ParsedSalary | None:
-    """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy)."""
+def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
+    """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy).
+
+    kr_currency: jaką walutą jest "kr" w tym kraju (SE: SEK, NO: NOK, DK: DKK); bez tego "kr" ignorujemy.
+    """
     if not text:
         return None
     for m in _SAL.finditer(text):
         cur_raw = (m.group("c1") or m.group("c2") or "").lower()
-        currency = _CUR.get(cur_raw)
+        currency = kr_currency if cur_raw in ("kr", "kronor", ":-") else _CUR.get(cur_raw)
         if not currency:
             continue
         ctx = text[m.start() : m.end() + 40]
@@ -164,7 +176,8 @@ class Accommodation:
 _ACC_WORD = r"(zakwaterowani\w*|nocleg\w*|kwater\w*|accommodation|housing|unterkunft|huisvesting|bolig|boende|majoitus)"
 _ACC_FREE = re.compile(
     rf"(darmow\w*|bezpłatn\w*|free|gratis|kostenlos\w*)\s+{_ACC_WORD}|{_ACC_WORD}\s+(darmow\w*|bezpłatn\w*|free|gratis)"
-    rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)",
+    rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)"
+    r"|(fritt|gratis)\s+boende|boende\s+(ingår|ordnas|erbjuds|finns\s+att\s+tillgå)",
     re.I,
 )
 _ACC_NONE = re.compile(rf"(bez|brak|no|not)\s+{_ACC_WORD}|{_ACC_WORD}\s+(we\s+własnym\s+zakresie|not\s+provided)", re.I)

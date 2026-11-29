@@ -4,7 +4,7 @@ import { getSessionWithRole } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 import { fetchNow, toggleSource } from './actions';
 
-const ADAPTERS = ['wp_rest'];
+const ADAPTERS = ['wp_rest', 'jobtech'];
 
 export default async function SourcesPage({ searchParams }: { searchParams: Promise<{ msg?: string; code?: string }> }) {
   const sp = await searchParams;
