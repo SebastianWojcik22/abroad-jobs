@@ -75,6 +75,8 @@ class WordPressSource(Source):
             resp = http.get(self.list_url(page))
             items = resp.json()
             for item in items:
+                if self._too_old(item):
+                    continue
                 raw = self._to_raw(item)
                 if raw is not None:
                     out.append(raw)
@@ -82,6 +84,12 @@ class WordPressSource(Source):
             if page >= total_pages or not items:
                 break
         return out
+
+    def _too_old(self, item: dict[str, Any]) -> bool:
+        """config max_age_days: pomijamy stare wpisy (np. blogi agencji z ofertami sprzed lat)."""
+        days = self.config.get("max_age_days")
+        ts = _iso_dt(item.get("modified_gmt") or item.get("date_gmt"))
+        return bool(days and ts and (datetime.now(UTC) - ts).days > int(days))
 
     def _acf_fields(self, item: dict[str, Any]) -> tuple[dict[str, str], bool]:
         """Pola z ACF wg config acf_map (tylko te, które mapujemy: bez danych rekruterów - RODO)."""
@@ -136,7 +144,7 @@ class WordPressSource(Source):
         fields: dict[str, str] = p.get("fields") or {}
         salary_src = fields.get("salary")
         country_hint = resolve_country(fields.get("country")) or detect_country(title, p.get("text"))
-        sal = parse_salary(salary_src) or (None if salary_src else parse_salary(p.get("text")))
+        sal = parse_salary(salary_src) or (None if salary_src else parse_salary(f"{title}\n{p.get('text') or ''}"))
         if not sal and salary_src and country_hint in EURO_COUNTRIES:
             # pole stawki bez waluty ("16,00 brutto / godzinę") w kraju strefy euro -> EUR
             sal = parse_salary(re.sub(r"(\d)(\s*(brutto|netto|/))", r"\1 EUR\2", salary_src, count=2))

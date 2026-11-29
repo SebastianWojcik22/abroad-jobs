@@ -35,6 +35,7 @@ def test_extract_labeled_value_on_next_line():
         ("Wynagrodzenie 2.400 EUR netto miesięcznie", (Decimal("2400"), None, "EUR", "month", "net")),
         ("Lønn 230 NOK per hour", (Decimal("230"), None, "NOK", "hour", "unknown")),
         ("12 000 zł brutto / mies.", (Decimal("12000"), None, "PLN", "month", "gross")),
+        ("Ski Rental Assistant – 4,200–4,800 CHF/month", (Decimal("4200"), Decimal("4800"), "CHF", "month", "unknown")),
         ("2800 EUR netto / miesiąc", (Decimal("2800"), None, "EUR", "month", "net")),
         ("3000,00 EUR netto / miesiąc", (Decimal("3000.00"), None, "EUR", "month", "net")),
         ("24,59 EUR brutto / godzina", (Decimal("24.59"), None, "EUR", "hour", "gross")),

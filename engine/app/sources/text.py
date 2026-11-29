@@ -81,7 +81,7 @@ _CUR = {
     "isk": "ISK",
     "kr": None,
 }
-_NUM = r"(?<![\d.,])(?:\d{1,3}(?:[ .]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"
+_NUM = r"(?<![\d.,])(?:\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"
 _SAL = re.compile(
     rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
     rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
