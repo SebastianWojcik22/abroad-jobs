@@ -22,13 +22,15 @@ LOCAL_LANG_REQUIRED = re.compile(
     r"(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|duńsk\w*|fińsk\w*|islandzk\w*|"
     r"dutch|german|norwegian|swedish|danish|finnish|icelandic|nederlands|deutsch)"
     r"|(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|dutch|german|norwegian|swedish)"
-    r"[^\n.]{0,25}(wymagan\w*|required|obowiązkow\w*)",
+    r"[^\n.]{0,25}(wymagan\w*|required|obowiązkow\w*)"
+    r"|norsk\s+(muntlig|skriftlig)|behersk\w*\s+norsk|krav\s+(til|om)\s+norsk|flytende\s+norsk"
+    r"|svenska\s+i\s+tal|krav\s+på\s+svenska|talar\s+och\s+skriver\s+svenska",
     re.I,
 )
 NO_EXPERIENCE = re.compile(
     r"bez\s+doświadczenia|nie\s+wymagamy\s+doświadczenia|doświadczenie\s+(nie\s+jest\s+wymagane|mile\s+widziane)"
     r"|no\s+experience|experience\s+not\s+required|przeszkolimy|szkolenie\s+na\s+miejscu|training\s+provided"
-    r"|ingen\s+erfarenhet|inga\s+krav\s+på\s+erfarenhet|erfarenhet\s+krävs\s+ej|vi\s+lär\s+upp",
+    r"|ingen\s+erfaring\s+(nødvendig|kreves)|opplæring\s+gis|ingen\s+erfarenhet|inga\s+krav\s+på\s+erfarenhet|erfarenhet\s+krävs\s+ej|vi\s+lär\s+upp",
     re.I,
 )
 EXPERIENCE_REQUIRED = re.compile(

@@ -8,7 +8,7 @@ import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } fr
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 
-type Search = { status?: string; country?: string; sort?: string };
+type Search = { status?: string; country?: string; sort?: string; q?: string };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -28,6 +28,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     .order(sort === 'pay' ? 'pay_score' : 'published_at', { ascending: false, nullsFirst: false })
     .limit(100);
   if (country) q = q.eq('country', country);
+  const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
+  if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
   const [{ data: jobs, count }, fx, countries] = await Promise.all([q, getFx(supabase), getCountries(supabase)]);
   const href = (p: Search) => {

@@ -90,13 +90,16 @@ _SAL = re.compile(
 _PERIOD = [
     (
         re.compile(
-            r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme",
+            r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme|per\s+time\b|i\s+timen|timelønn|kr/t\b",
             re.I,
         ),
         "hour",
     ),
     (
-        re.compile(r"/\s*mies|miesi|per\s+month|monat|/month|monthly|/\s*mån|i\s+månaden|per\s+månad|månadslön", re.I),
+        re.compile(
+            r"/\s*mies|miesi|per\s+month|monat|/month|monthly|/\s*mån|i\s+månaden|per\s+månad|månadslön|per\s+måned|i\s+måneden|månedslønn",
+            re.I,
+        ),
         "month",
     ),
     (re.compile(r"tydz|tygodn|per\s+week|/week|woche", re.I), "week"),
@@ -177,7 +180,8 @@ _ACC_WORD = r"(zakwaterowani\w*|nocleg\w*|kwater\w*|accommodation|housing|unterk
 _ACC_FREE = re.compile(
     rf"(darmow\w*|bezpłatn\w*|free|gratis|kostenlos\w*)\s+{_ACC_WORD}|{_ACC_WORD}\s+(darmow\w*|bezpłatn\w*|free|gratis)"
     rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)"
-    r"|(fritt|gratis)\s+boende|boende\s+(ingår|ordnas|erbjuds|finns\s+att\s+tillgå)",
+    r"|(fritt|gratis)\s+boende|boende\s+(ingår|ordnas|erbjuds|finns\s+att\s+tillgå)"
+    r"|(gratis|fri)\s+(bolig|losji)|(bolig|losji)\s+(ordnes|tilbys|inkludert|stilles\s+til\s+disposisjon)",
     re.I,
 )
 _ACC_NONE = re.compile(rf"(bez|brak|no|not)\s+{_ACC_WORD}|{_ACC_WORD}\s+(we\s+własnym\s+zakresie|not\s+provided)", re.I)
