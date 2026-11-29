@@ -270,7 +270,7 @@ COUNTRY_NAMES_PL = {
     "CZ": r"czech\w*|czechy",
     "PL": r"\bpolsk[aię]\b|\bpoland\b",
 }
-_COUNTRY_RX = {k: re.compile(v, re.I) for k, v in COUNTRY_NAMES_PL.items()}
+_COUNTRY_RX = {k: re.compile(rf"(?<![\w])(?:{v})", re.I) for k, v in COUNTRY_NAMES_PL.items()}
 
 
 def resolve_country(value: str | None) -> str | None:

@@ -147,10 +147,12 @@ class WordPressSource(Source):
         fields: dict[str, str] = p.get("fields") or {}
         salary_src = fields.get("salary")
         country_hint = resolve_country(fields.get("country")) or detect_country(title, p.get("text"))
-        sal = parse_salary(salary_src) or (None if salary_src else parse_salary(f"{title}\n{p.get('text') or ''}"))
+        sal = parse_salary(salary_src) if salary_src else None
         if not sal and salary_src and country_hint in EURO_COUNTRIES:
             # pole stawki bez waluty ("16,00 brutto / godzinę") w kraju strefy euro -> EUR
             sal = parse_salary(re.sub(r"(\d)(\s*(brutto|netto|/))", r"\1 EUR\2", salary_src, count=2))
+        if not sal:  # pole bez okresu/waluty -> szukamy stawki w tytule i treści
+            sal = parse_salary(f"{title}\n{p.get('text') or ''}")
         sal_type = sal.type if sal else None
         if sal and sal_type == "unknown":
             sal_type = salary_type_from_text(sal.min, p.get("text"))
@@ -158,6 +160,7 @@ class WordPressSource(Source):
         country = resolve_country(fields.get("country"))
         if not country:
             country = detect_country(title, p.get("text")) if c.get("country", "auto") == "auto" else c["country"]
+        country = country or c.get("default_country")
         if not country or country == "PL":
             return None  # interesują nas tylko oferty za granicą
         return NormalizedJob(
@@ -168,7 +171,10 @@ class WordPressSource(Source):
             dedup_hash=make_dedup_hash(self.slug, str(p["id"])),
             title=title,
             description=(p.get("text") or "")[:20000] or None,
-            employer_name=fields.get("employer") or c.get("employer_name") or "Klient agencji (nazwa nieujawniona)",
+            employer_name=fields.get("employer")
+            or self._employer_from_text(p.get("text"), title)
+            or c.get("employer_name")
+            or "Klient agencji (nazwa nieujawniona)",
             country=country,
             city=fields.get("city"),
             start_date=_iso_date(fields.get("start_date")),
@@ -183,12 +189,23 @@ class WordPressSource(Source):
             apply_url=p["link"],
         )
 
+    def _employer_from_text(self, text: str | None, title: str | None = None) -> str | None:
+        """config employer_regex (treść) / employer_title_regex (tytuł): nazwa pracodawcy w grupie 1."""
+        for key, src in (("employer_title_regex", title), ("employer_regex", text)):
+            rx = self.config.get(key)
+            if rx and src and (m := re.search(rx, src)):
+                name = m.group(1).strip(" ,.-–")
+                if 2 <= len(name) <= 80:
+                    return name
+        return None
+
     def employer_info(self, raw: RawJob) -> dict[str, Any] | None:
         f = raw.payload.get("fields") or {}
-        if not f.get("employer"):
+        name = f.get("employer") or self._employer_from_text(raw.payload.get("text"), raw.payload.get("title"))
+        if not name:
             return None  # agencja nie podała pracodawcy
         job = self.normalize(raw)
-        return {"name": f["employer"], "country": job.country if job else None, "city": f.get("city")}
+        return {"name": name, "country": job.country if job else None, "city": f.get("city")}
 
 
 def _iso_date(v: str | None) -> date | None:
