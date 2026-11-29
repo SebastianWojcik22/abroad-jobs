@@ -35,6 +35,9 @@ def test_extract_labeled_value_on_next_line():
         ("Wynagrodzenie 2.400 EUR netto miesięcznie", (Decimal("2400"), None, "EUR", "month", "net")),
         ("Lønn 230 NOK per hour", (Decimal("230"), None, "NOK", "hour", "unknown")),
         ("12 000 zł brutto / mies.", (Decimal("12000"), None, "PLN", "month", "gross")),
+        ("2800 EUR netto / miesiąc", (Decimal("2800"), None, "EUR", "month", "net")),
+        ("3000,00 EUR netto / miesiąc", (Decimal("3000.00"), None, "EUR", "month", "net")),
+        ("24,59 EUR brutto / godzina", (Decimal("24.59"), None, "EUR", "hour", "gross")),
     ],
 )
 def test_parse_salary(text, expected):
@@ -84,3 +87,36 @@ def test_trim_text():
 def test_detect_accommodation(text, expected):
     a = detect_accommodation(text)
     assert (a.status, a.cost, a.currency, a.period) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("1 250", "1250"), ("1.250", "1250"), ("1,250.50", "1250.50"), ("1.250,50", "1250.50"), ("17,33", "17.33")],
+)
+def test_num_formats(raw, expected):
+    from app.sources.text import _num
+
+    assert _num(raw) == Decimal(expected)
+
+
+def test_silverhand_style_weekly_net():
+    s = parse_salary("625-725 EUR netto / tydzień")
+    assert (s.min, s.max, s.currency, s.period, s.type) == (Decimal(625), Decimal(725), "EUR", "week", "net")
+
+
+def test_wp_euro_fallback_only_in_eurozone():
+    from app.sources.wordpress import WordPressSource
+
+    src = WordPressSource("x", {"base_url": "https://x", "post_type": "job", "country": "auto"})
+
+    def raw(country):
+        from app.sources.base import RawJob
+
+        return RawJob(source_slug="x", external_id="1", payload={
+            "id": 1, "title": "Monter", "link": "https://x/1", "text": "",
+            "fields": {"salary": "16,00 brutto / godzinę", "country": country},
+        })  # fmt: skip
+
+    de = src.normalize(raw("de"))
+    assert (de.salary_min, de.salary_currency, de.salary_period) == (Decimal("16.00"), "EUR", "hour")
+    assert src.normalize(raw("no")).salary_min is None  # Norwegia: nie zgadujemy waluty

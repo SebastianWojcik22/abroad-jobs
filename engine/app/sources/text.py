@@ -81,7 +81,7 @@ _CUR = {
     "isk": "ISK",
     "kr": None,
 }
-_NUM = r"\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+_NUM = r"(?<![\d.,])(?:\d{1,3}(?:[ .]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"
 _SAL = re.compile(
     rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
     rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
@@ -109,10 +109,16 @@ _PERIOD = [
 
 
 def _num(s: str) -> Decimal:
-    s = s.replace(" ", "")
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):  # 1.250 -> 1250
-        s = s.replace(".", "")
-    return Decimal(s.replace(",", "."))
+    """'1 250', '1.250', '1,250.50', '1.250,50', '17,33' -> Decimal."""
+    s = s.replace(" ", "").replace("\xa0", "")
+    if "," in s and "." in s:  # ostatni separator = dziesiętny
+        dec = "," if s.rfind(",") > s.rfind(".") else "."
+        s = s.replace("." if dec == "," else ",", "").replace(dec, ".")
+    elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", s):  # 1.250 / 1,250 = tysiące
+        s = re.sub(r"[.,]", "", s)
+    else:
+        s = s.replace(",", ".")
+    return Decimal(s)
 
 
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
@@ -139,7 +145,12 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
             if ("netto" in low or " net" in low)
             else "unknown"
         )
-        a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
+        try:
+            a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
+        except ArithmeticError:
+            continue
+        if a <= 0:
+            continue
         if b is not None and b < a:
             a, b = b, a
         return ParsedSalary(a, b, currency, period, typ, m.group(0).strip())
@@ -218,3 +229,66 @@ def detect_accommodation(text: str | None) -> Accommodation:
     if m := _ACC_NONE.search(text):
         return Accommodation("not_included", evidence=m.group(0)[:120])
     return Accommodation("unknown")
+
+
+# --- Kraj z polskiej nazwy / kodu (oferty agencji: "Spawacz (Holandia)", acf job_country="nl") ---
+COUNTRY_NAMES_PL = {
+    "NL": r"holandi\w*|niderland\w*|netherlands",
+    "DE": r"niemc\w*|niemiec|germany|deutschland",
+    "NO": r"norwegi\w*|norway|norge",
+    "SE": r"szwecj\w*|sweden|sverige",
+    "DK": r"dani[ai]\b|danii|denmark|danmark",
+    "FI": r"finlandi\w*|finland|suomi",
+    "IS": r"islandi\w*|iceland",
+    "AT": r"austri\w*|österreich",
+    "CH": r"szwajcari\w*|switzerland|schweiz",
+    "BE": r"belgi\w*|belgium|belgië",
+    "LU": r"luksemburg\w*|luxembourg",
+    "FR": r"francj\w*|france",
+    "IE": r"irlandi\w*|ireland",
+    "CZ": r"czech\w*|czechy",
+    "PL": r"\bpolsk[aię]\b|\bpoland\b",
+}
+_COUNTRY_RX = {k: re.compile(v, re.I) for k, v in COUNTRY_NAMES_PL.items()}
+
+
+def resolve_country(value: str | None) -> str | None:
+    """'nl' / 'NL' / 'Holandia' -> 'NL'."""
+    if not value:
+        return None
+    v = value.strip()
+    if re.fullmatch(r"[A-Za-z]{2}", v):
+        return v.upper()
+    for code, rx in _COUNTRY_RX.items():
+        if rx.search(v):
+            return code
+    return None
+
+
+def detect_country(title: str, text: str | None = None) -> str | None:
+    """Kraj z tytułu (najpierw nawias "(Holandia)"), potem z początku opisu. Nie zgadujemy przy remisie."""
+    if m := re.search(r"\(([^()]{3,30})\)", title or ""):
+        if c := resolve_country(m.group(1)):
+            return c
+    if c := resolve_country(title):
+        return c
+    head = (text or "")[:600]
+    hits = {code for code, rx in _COUNTRY_RX.items() if code != "PL" and rx.search(head)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def accommodation_from_label(label: str | None) -> Accommodation | None:
+    """Pole agencji o zakwaterowaniu, np. 'opłacone', 'zapewnione', 'płatne 150 €/tydz.', 'brak'."""
+    if not label or not label.strip():
+        return None
+    low = label.lower()
+    if re.search(r"opłacon|zapewnion|darmow|bezpłatn|gratis|free|included|pracodawc", low):
+        return Accommodation("included", evidence=label[:120])
+    acc = detect_accommodation(f"zakwaterowanie {label}")
+    if acc.status != "unknown":
+        return acc
+    if re.search(r"płatn|odpłatn|potrąc|paid", low):
+        return Accommodation("paid", evidence=label[:120])
+    if re.search(r"\bbrak\b|\bnie\b|własn", low):
+        return Accommodation("not_included", evidence=label[:120])
+    return None
