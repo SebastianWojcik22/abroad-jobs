@@ -1,6 +1,6 @@
 # Skąd są oferty: opis źródeł
 
-Stan bazy: **1688 aktywnych ofert z 11 krajów, w tym 544 z konkretną stawką (tylko źródła zweryfikowane); 909 pracodawców, z czego 171 z firmowym e-mailem lub telefonem; 909 pracodawców (426 ze stroną www); 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
+Stan bazy: **1688 aktywnych ofert z 11 krajów, w tym 544 z konkretną stawką (tylko źródła zweryfikowane); 909 pracodawców, z czego 171 z firmowym e-mailem lub telefonem; 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
 
 ## Oferty ze stawką według krajów
 🇳🇱 Holandia 209 · 🇩🇪 Niemcy 199 · 🇦🇹 Austria 65 · 🇳🇴 Norwegia 43 · 🇧🇪 Belgia 9 · 🇫🇷 Francja 5 · 🇸🇪 Szwecja 5 · 🇮🇸 Islandia 4 · 🇩🇰 Dania 3 · 🇨🇭 Szwajcaria 1 · 🇫🇴 Wyspy Owcze 1
