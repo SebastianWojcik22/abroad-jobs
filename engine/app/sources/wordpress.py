@@ -47,6 +47,7 @@ EURO_COUNTRIES = {"DE", "NL", "AT", "BE", "FR", "FI", "IE", "LU"}
 @register
 class WordPressSource(Source):
     kind = "wp_rest"
+    full_listing = True  # pobieramy pełną listę ofert agencji -> brakujące = zdjęte
 
     def __init__(self, slug: str, config: dict[str, Any] | None = None, client: PoliteClient | None = None):
         super().__init__(slug, config)

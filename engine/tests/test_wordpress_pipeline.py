@@ -121,3 +121,23 @@ def test_scoring_on_db(pg_conn):
             "select count(*) from public.jobs where pay_score between 0 and 1 and quality_score between 0 and 1"
         )
         assert cur.fetchone()[0] == 3
+
+
+@respx.mock
+def test_offer_removed_at_source_expires(pg_conn):
+    mock_site()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, sl, c: source())
+    # agencja zdjęła jedną ofertę z listy
+    respx.get(url__startswith="https://abpraca.pl/wp-json/").mock(
+        return_value=httpx.Response(200, json=LIST[:2], headers={"X-WP-TotalPages": "1"})
+    )
+    r = run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, sl, c: source())
+    assert r.sources[0].expired == 1
+    with pg_conn.cursor() as cur:
+        cur.execute("select count(*) filter (where review_status = 'expired'), count(*) from public.jobs")
+        assert cur.fetchone() == (1, 3)
+        cur.execute("update public.jobs set application_deadline = current_date - 1 where review_status = 'pending'")
+    pg_conn.commit()
+    from app.pipeline import expire_past_deadline
+
+    assert expire_past_deadline(pg_conn) == 2

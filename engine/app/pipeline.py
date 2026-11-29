@@ -145,6 +145,29 @@ def expire_inactive(cur: psycopg.Cursor, slug: str, external_ids: set[str]) -> i
     return cur.rowcount
 
 
+def expire_missing(cur: psycopg.Cursor, source_id: str, seen_hashes: set[str]) -> int:
+    """Źródło z pełną listą ofert: czego już nie ma u źródła, tego nie pokazujemy (oferta obsadzona/zdjęta)."""
+    cur.execute(
+        """update public.jobs set review_status = 'expired', expires_at = coalesce(expires_at, now())
+           where primary_source_id = %s and review_status in ('pending', 'approved')
+             and not (dedup_hash = any(%s))""",
+        (source_id, list(seen_hashes)),
+    )
+    return cur.rowcount
+
+
+def expire_past_deadline(conn: psycopg.Connection) -> int:
+    """Termin aplikacji minął -> oferta wygasła."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """update public.jobs set review_status = 'expired', expires_at = coalesce(expires_at, now())
+               where review_status in ('pending', 'approved') and application_deadline < current_date"""
+        )
+        n = cur.rowcount
+    conn.commit()
+    return n
+
+
 def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source) -> SourceResult:
     res = SourceResult(slug=row["slug"])
     try:
@@ -166,6 +189,9 @@ def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source)
                 if emp_id := upsert_employer(cur, row["id"], info):
                     cur.execute("update public.jobs set employer_id = %s where id = %s", (emp_id, job_id))
             res.expired = expire_inactive(cur, row["slug"], getattr(source, "inactive_external_ids", set()))
+            if getattr(source, "full_listing", False) and raws:
+                seen = {make_dedup_hash(row["slug"], r.external_id) for r in raws if r.external_id}
+                res.expired += expire_missing(cur, row["id"], seen)
             cur.execute(
                 "update public.sources set last_fetched_at = now(), last_error = null where id = %s",
                 (row["id"],),
@@ -207,6 +233,7 @@ def run_ingest(
                  r.slug, r.fetched, r.new_raw, r.created, r.updated, r.expired, err)  # fmt: skip
         result.sources.append(r)
 
+    log.info("Wygaszono %d ofert po terminie aplikacji", expire_past_deadline(conn))
     errors = {s.slug: s.error for s in result.sources if s.error}
     with conn.cursor() as cur:
         cur.execute(
