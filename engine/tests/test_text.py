@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from app.sources.text import extract_labeled, html_to_text, parse_salary, salary_type_from_text
+from app.sources.text import (
+    detect_accommodation,
+    extract_labeled,
+    html_to_text,
+    parse_salary,
+    salary_type_from_text,
+    trim_text,
+)
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -54,3 +61,26 @@ def test_salary_type_from_text_only_for_same_amount():
     assert salary_type_from_text(Decimal("17.33"), text) == "gross"
     assert salary_type_from_text(Decimal("50"), text) == "net"
     assert salary_type_from_text(Decimal("16.00"), text) == "unknown"
+
+
+def test_trim_text():
+    t = "Menu\nTytuł\nOpis\nStopka\nInne"
+    assert trim_text(t, ["Tytuł"], ["Stopka"]) == "Tytuł\nOpis"
+    assert trim_text(t, None, ["Brak"]) == t  # brak znacznika = bez cięcia
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("– zakwaterowanie certyfikowane SNF (€129/tydz., pokoje 2-osobowe),", ("paid", Decimal("129"), "EUR", "week")),
+        ("Zakwaterowanie 450 zł / mies.", ("paid", Decimal("450"), "PLN", "month")),
+        ("Oferujemy darmowe zakwaterowanie", ("included", None, None, None)),
+        ("Staff accommodation provided, meals included", ("included", None, None, None)),
+        ("Zakwaterowanie we własnym zakresie", ("not_included", None, None, None)),
+        ("Pomoc w znalezieniu zakwaterowania", ("unknown", None, None, None)),
+        ("", ("unknown", None, None, None)),
+    ],
+)
+def test_detect_accommodation(text, expected):
+    a = detect_accommodation(text)
+    assert (a.status, a.cost, a.currency, a.period) == expected

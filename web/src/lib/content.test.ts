@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { buildPost, buildReel, categorize, shortDescription, type ContentJob } from './content';
+
+const job: ContentJob = {
+  id: 'j1',
+  title: 'Operator/ operatorka wózka widłowego (M/K)',
+  description:
+    'Operator/ operatorka wózka widłowego (M/K)\nLokalizacja:\nBarneveld\nStawka:\n17.33 € za godzinę\nNa czym polega praca\nZakres obowiązków\n– załadunek i rozładunek',
+  country: 'NL',
+  city: 'Barneveld',
+  start_date: '2026-12-07',
+  seasonality: null,
+  accommodation: 'paid',
+  accommodation_cost: 129,
+  accommodation_currency: 'EUR',
+  accommodation_cost_period: 'week',
+  salary: { min: 17.33, max: null, currency: 'EUR', period: 'hour', type: 'gross' },
+  job_url: 'https://abpraca.pl/x',
+  apply_url: 'https://abpraca.pl/x',
+  source_name: 'AB Job Service (Holandia)',
+  pay_score: 0.6,
+};
+const NL = { name_pl: 'Holandia', flag: '🇳🇱', hours_per_week: 40 };
+const RATES = { EUR: 4.4673 };
+const TPL = '{flag} {country} – {title} | {season} | {salary} | {accommodation} | {languages}';
+
+describe('content', () => {
+  it('kategorie', () => {
+    expect(categorize(job)).toEqual(['accommodation', 'production']);
+    expect(categorize({ ...job, title: 'Zbiór truskawek', description: '', accommodation: 'included' })).toContain('fruit');
+  });
+  it('post z liczbami z oferty, "ok." i datą kursu', () => {
+    const p = buildPost(job, NL, RATES, '2026-11-27', TPL);
+    expect(p.split('\n')[0]).toBe(
+      '🇳🇱 Holandia – Operator/ operatorka wózka widłowego (M/K) | ok. 13 400 zł/mies. brutto | zakwaterowanie płatne (129 €/tydz.)',
+    );
+    expect(p).toContain('kursie NBP z 2026-11-27');
+    expect(p).toContain('👉 Aplikuj: https://abpraca.pl/x');
+    expect(p).toContain('Zakres obowiązków');
+    expect(p).not.toContain('Lokalizacja:');
+  });
+  it('bez stawki: post bez liczb, rolka nie powstaje', () => {
+    const noPay = { ...job, salary: { min: null, max: null, currency: null, period: null, type: null } };
+    expect(buildPost(noPay, NL, RATES, null, TPL)).toContain('stawka do ustalenia');
+    expect(buildReel(noPay, NL, RATES)).toBeNull();
+  });
+  it('rolka: 2 linijki z kwotą z oferty', () => {
+    const r = buildReel(job, NL, RATES)!;
+    expect(r.hook).toBe('Poszukiwani pracownicy: Operator/ operatorka wózka widłowego (Holandia)\nWynagrodzenie około 13 400 zł miesięcznie');
+    expect(r.jobId).toBe('j1');
+    expect(r.hashtags).toContain('#pracaholandia');
+  });
+  it('skrót opisu zaczyna od obowiązków', () => {
+    expect(shortDescription(job.description).startsWith('Na czym polega praca')).toBe(true);
+  });
+});

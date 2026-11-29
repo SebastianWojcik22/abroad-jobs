@@ -54,6 +54,9 @@ class NormalizedJob(BaseModel):
     salary_type: str | None = None
     salary_raw_text: str | None = None
     accommodation: str = "unknown"
+    accommodation_cost: Decimal | None = None
+    accommodation_currency: str | None = None
+    accommodation_cost_period: str | None = None
     meals_included: bool | None = None
     languages_required: list[dict[str, str]] | None = None
     experience_years_min: int | None = None

@@ -24,6 +24,20 @@ def html_to_text(html: str) -> str:
     return "\n".join(ln for ln in lines if ln)
 
 
+def trim_text(text: str, start: list[str] | None = None, end: list[str] | None = None) -> str:
+    """Wycina treść oferty: od pierwszej linii zaczynającej się znacznikiem `start` do pierwszego `end`.
+
+    Brak znacznika = brak cięcia z tej strony (bezpieczniej mieć za dużo niż zgubić treść).
+    """
+    lines = text.splitlines()
+    lo, hi = 0, len(lines)
+    if start:
+        lo = next((i for i, ln in enumerate(lines) if any(ln.startswith(m) for m in start)), 0)
+    if end:
+        hi = next((i for i, ln in enumerate(lines) if i > lo and any(ln.startswith(m) for m in end)), hi)
+    return "\n".join(lines[lo:hi])
+
+
 def extract_labeled(text: str, labels: dict[str, str]) -> dict[str, str]:
     """Pola w stylu 'Lokalizacja:' + wartość w tej samej lub następnej linii.
 
@@ -136,3 +150,54 @@ def salary_type_from_text(amount: Decimal, text: str | None) -> str:
             if "netto" in ctx or re.search(r"\bnet\b", ctx):
                 return "net"
     return "unknown"
+
+
+@dataclass(frozen=True)
+class Accommodation:
+    status: str  # included / paid / not_included / unknown
+    cost: Decimal | None = None
+    currency: str | None = None
+    period: str | None = None  # day / week / month
+    evidence: str | None = None
+
+
+_ACC_WORD = r"(zakwaterowani\w*|nocleg\w*|kwater\w*|accommodation|housing|unterkunft|huisvesting|bolig|boende|majoitus)"
+_ACC_FREE = re.compile(
+    rf"(darmow\w*|bezpłatn\w*|free|gratis|kostenlos\w*)\s+{_ACC_WORD}|{_ACC_WORD}\s+(darmow\w*|bezpłatn\w*|free|gratis)"
+    rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)",
+    re.I,
+)
+_ACC_NONE = re.compile(rf"(bez|brak|no|not)\s+{_ACC_WORD}|{_ACC_WORD}\s+(we\s+własnym\s+zakresie|not\s+provided)", re.I)
+_ACC_COST = re.compile(
+    rf"{_ACC_WORD}[^\n]{{0,60}}?(?P<c1>€|eur|zł|pln|nok|sek|dkk|chf)?\s?(?P<a>\d+(?:[.,]\d{{1,2}})?)\s?(?P<c2>€|eur|zł|pln|nok|sek|dkk|chf)?"
+    r"\s*(?:/|na|per|za)\s*(?P<p>tydz\w*|tydzień|week|wk|mies\w*|month|dzień|dzien|day|noc|night)",
+    re.I,
+)
+_PER = {
+    "tydz": "week",
+    "week": "week",
+    "wk": "week",
+    "mies": "month",
+    "month": "month",
+    "dzie": "day",
+    "day": "day",
+    "noc": "day",
+    "night": "day",
+}
+
+
+def detect_accommodation(text: str | None) -> Accommodation:
+    """Konserwatywne wykrywanie zakwaterowania. Bez jednoznacznej frazy -> 'unknown' (nie zgadujemy)."""
+    if not text:
+        return Accommodation("unknown")
+    if m := _ACC_COST.search(text):
+        cur = (m.group("c1") or m.group("c2") or "").lower()
+        currency = _CUR.get(cur)
+        period = next((v for k, v in _PER.items() if m.group("p").lower().startswith(k)), None)
+        if currency and period:
+            return Accommodation("paid", _num(m.group("a")), currency, period, m.group(0)[:120])
+    if m := _ACC_FREE.search(text):
+        return Accommodation("included", evidence=m.group(0)[:120])
+    if m := _ACC_NONE.search(text):
+        return Accommodation("not_included", evidence=m.group(0)[:120])
+    return Accommodation("unknown")

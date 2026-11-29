@@ -22,6 +22,7 @@ CONFIG = {
     "detail": True,
     "delay_s": 0,
     "labels": {"city": "Lokalizacja", "start_date": "Start pracy", "salary": "Stawka", "pairs": "Dla par"},
+    "content_end": ["Oferta Pracy Tymczasowej", "Udostępnij:"],
 }
 
 
@@ -48,7 +49,13 @@ def test_fetch_and_normalize():
     assert (job.salary_min, job.salary_currency, job.salary_period) == (Decimal("17.33"), "EUR", "hour")
     assert job.salary_type == "gross"  # z opisu: "17,33 € brutto/h"
     assert job.start_date.isoformat() == "2026-12-07"
-    assert job.accommodation == "unknown"  # nie zgadujemy
+    # z opisu: "zakwaterowanie certyfikowane SNF (€129/tydz., ...)"
+    assert (job.accommodation, job.accommodation_cost, job.accommodation_cost_period) == (
+        "paid",
+        Decimal("129"),
+        "week",
+    )
+    assert "Zakres obowiązków" in job.description and "Udostępnij" not in job.description
     assert job.job_url.startswith("https://abpraca.pl/oferta-pracy/")
 
 
@@ -94,3 +101,23 @@ def test_pipeline_idempotent_and_isolates_failures(pg_conn):
         assert "źródło padło" in cur.fetchone()[0]
         cur.execute("select status, jobs_created from public.ingest_runs order by started_at limit 1")
         assert cur.fetchone() == ("partial", 3)
+
+
+@respx.mock
+def test_scoring_on_db(pg_conn):
+    from app.scoring import score_jobs
+
+    mock_site()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, s, c: source())
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "insert into public.fx_rates (rate_date, from_currency, to_currency, rate) "
+            "values ('2026-11-27', 'EUR', 'PLN', 4.4673)"
+        )
+    pg_conn.commit()
+    assert score_jobs(pg_conn) == 3
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "select count(*) from public.jobs where pay_score between 0 and 1 and quality_score between 0 and 1"
+        )
+        assert cur.fetchone()[0] == 3

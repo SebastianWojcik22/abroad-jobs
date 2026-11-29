@@ -24,6 +24,8 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
 - [ ] Po pierwszym wdrożeniu zapisz adres produkcyjny (np. `abroad-jobs-xxx.vercel.app`).
 - [ ] Zainstaluj aplikację Vercel na telefonie (podglądy, **Instant Rollback**).
 
+- [ ] (Opcjonalnie) **Przycisk „Pobierz oferty teraz” w panelu**: GitHub → Settings (Twojego konta) → Developer settings → Fine-grained tokens → Generate: repo `abroad-jobs`, uprawnienie **Actions: Read and write**. Vercel → projekt → Settings → Environment Variables → `GITHUB_DISPATCH_TOKEN` = token → Redeploy. Bez tego przycisk pokaże instrukcję, a pobieranie i tak działa codziennie samo.
+
 ## 3. Supabase Auth (logowanie)
 - [ ] Authentication → URL Configuration:
   - **Site URL** = adres produkcyjny z Vercela
@@ -33,12 +35,23 @@ Większość kroków da się zrobić w przeglądarce na telefonie. Kroki oznaczo
   insert into public.app_users (email, role) values ('twoj@mail.pl', 'owner');
   ```
 - [ ] (Opcjonalnie, po pierwszym zalogowaniu) Authentication → Sign In / Providers → wyłącz *Allow new users to sign up*. Nie jest to konieczne, bo konta spoza allowlisty i tak nic nie widzą.
-- [ ] Wskazówka do PWA na iPhonie: zaloguj się najpierw w Safari, potem dodaj panel do ekranu głównego. W Fazie 1 dodam logowanie 6-cyfrowym kodem z maila, które działa też w zainstalowanej aplikacji.
+- [ ] **Kod logowania w mailu** (żeby działało logowanie kodem, także w aplikacji na ekranie głównym): Supabase → Authentication → **Emails** → **Templates** → zakładka **Magic Link** → w treści (Message body) dopisz linię:
+  ```html
+  <p>Twój kod logowania: <strong>{{ .Token }}</strong></p>
+  ```
+  → **Save**. Link w mailu nadal działa.
+- [ ] (Zalecane) **Własna poczta do wysyłki**: wbudowana poczta Supabase wysyła ok. 2 maile/godz. Darmowe konto Resend (resend.com) → API key → Supabase → Authentication → Emails → **SMTP Settings** → Enable custom SMTP (host `smtp.resend.com`, port `465`, user `resend`, hasło = API key). Wymaga domeny zweryfikowanej w Resend.
 
 ## 4. Konta i zgłoszenia zewnętrzne (trwają dni lub tygodnie, więc zacznij wcześnie)
 - [ ] **Adzuna**: developer.adzuna.com → rejestracja → App ID + Key (Faza 1).
 - [ ] **NAV (Norwegia)**: token do `pam-stilling-feed`, instrukcje na navikt.github.io/pam-stilling-feed (Faza 3).
 - [ ] **Työmarkkinatori (Finlandia)**: zgłoszenie organizacji przez formularz KEHA i akceptacja warunków. 💻 Wymaga danych firmy.
+- [ ] **KRAZ (rejestr agencji, bezpłatny)**: lista legalnych agencji kierujących do pracy za granicą, czyli baza CRM do dzwonienia. Da się zrobić z telefonu:
+  1. Pobierz formularz „Warunki”: https://stor.praca.gov.pl/api/plik/informacja/warunki_udostepniania_informacji_kraz
+  2. Wypełnij § 5 (dane podmiotu, jako osoba fizyczna wystarczy imię, nazwisko, adres i kontakt).
+  3. Podpisz **profilem zaufanym**: gov.pl → „Podpisz dokument elektronicznie” (działa w telefonie z mObywatelem).
+  4. Wyślij podpisany plik na **apikraz@praca.gov.pl** (temat np. „Wniosek o dostęp do API_KRAZ”), w załączniku instrukcja: https://stor.praca.gov.pl/api/plik/informacja/instrukcja_pobierania_kraz
+  5. Klucz z odpowiedzi wpisz w GitHubie jako sekret **`KRAZ_API_KEY`**. Import ruszy w najbliższą niedzielę wieczorem (albo Actions → „Agencje z rejestru KRAZ” → Run workflow, między 17:00 a 7:00).
 - [ ] **Anthropic API**: konto + karta + limit miesięczny wydatków (Faza 2).
 - [ ] **Skrzynka `oferty@twojadomena`** z dostępem IMAP albo przekierowaniem na webhook (Faza 3). Wymaga domeny.
 - [ ] Domena (opcjonalnie teraz): ładny adres panelu i strony publicznej + skrzynka mailowa.

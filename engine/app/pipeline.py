@@ -21,6 +21,7 @@ JOB_COLUMNS = [
     "title", "description", "employer_name", "country", "region", "city", "industry", "contract_type",
     "seasonality", "start_date", "end_date", "application_deadline", "published_at", "salary_min",
     "salary_max", "salary_currency", "salary_period", "salary_type", "salary_raw_text", "accommodation",
+    "accommodation_cost", "accommodation_currency", "accommodation_cost_period",
     "meals_included", "languages_required", "experience_years_min", "drivers_license", "job_url", "apply_url",
 ]  # fmt: skip
 

@@ -1,0 +1,61 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+export const REVIEW_TABS: ReviewStatus[] = ['pending', 'approved', 'rejected'];
+
+export interface CountrySetting {
+  country: string;
+  name_pl: string;
+  flag: string;
+  hours_per_week: number;
+}
+
+export interface FxSnapshot {
+  rates: Record<string, number>;
+  date: string | null;
+}
+
+/** Najnowszy kurs każdej waluty (PLN za 1 jednostkę). */
+export async function getFx(supabase: SupabaseClient): Promise<FxSnapshot> {
+  const { data } = await supabase
+    .from('fx_rates')
+    .select('from_currency, rate, rate_date')
+    .eq('to_currency', 'PLN')
+    .order('rate_date', { ascending: false })
+    .limit(200);
+  const rates: Record<string, number> = {};
+  for (const r of data ?? []) if (!(r.from_currency in rates)) rates[r.from_currency] = Number(r.rate);
+  return { rates, date: data?.[0]?.rate_date ?? null };
+}
+
+export async function getCountries(supabase: SupabaseClient): Promise<Record<string, CountrySetting>> {
+  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week');
+  return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
+}
+
+export const DEFAULT_HOURS = 40;
+
+export const fmtDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
+const CUR_SYMBOL: Record<string, string> = { EUR: '€', PLN: 'zł' };
+
+export function accommodationKey(j: {
+  accommodation: string | null;
+  accommodation_cost: number | string | null;
+  accommodation_currency: string | null;
+  accommodation_cost_period: string | null;
+}): { key: string; vars?: Record<string, string> } {
+  const a = j.accommodation ?? 'unknown';
+  if (a === 'paid' && j.accommodation_cost != null && j.accommodation_currency && j.accommodation_cost_period) {
+    return {
+      key: 'jobs.accommodation.paidCost',
+      vars: {
+        cost: Number(j.accommodation_cost).toLocaleString('pl-PL'),
+        currency: CUR_SYMBOL[j.accommodation_currency] ?? j.accommodation_currency,
+        period: `{period.${j.accommodation_cost_period}}`,
+      },
+    };
+  }
+  return { key: `jobs.accommodation.${a}` };
+}

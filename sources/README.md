@@ -10,10 +10,11 @@ Kolumna „Zweryfikowane” mówi, czy dokumentację faktycznie sprawdzono w tra
 | Arbetsförmedlingen JobTech JobSearch (Platsbanken; też proste zawody: sprzątanie, kuchnia, magazyn) | SE | https://jobsearch.api.jobtechdev.se (OpenAPI v1.37.0 sprawdzone) | CC0 (wg briefu). **Nie zweryfikowano**: domeny z warunkami są zablokowane w sieci sesji | nie | ⬜ później, z filtrem prostych zawodów | API tak, licencja nie |
 | Adzuna | DE, AT, NL, CH?, NO | https://developer.adzuna.com | komercyjne warunki, atrybucja „Powered by Adzuna”, limity darmowego planu | tak (App ID + Key) | ⬜ Faza 1 (stub bez klucza) | nie |
 | NAV pam-stilling-feed | NO | https://navikt.github.io/pam-stilling-feed | warunki API NAV; bez ofert z Finn.no | tak (JWT) | ⬜ Faza 3 | nie |
+| Lapland Staff (Lapland Hotels & Safaris) | FI | strona laplandstaff.fi/en/job-openings (lista renderowana w HTML, aplikacje przez Talentadore) | robots.txt bez zakazów | nie | ⏸ teraz 1 oferta (zima zamknięta); adapter przed rekrutacją letnią (II–IV) | tak, 2026-11-28 |
 | Työmarkkinatori | FI | (formularz KEHA) | wymaga akceptacji warunków; stare API wygasa 05/2027, integrujemy się tylko z nowym | tak | ⬜ Faza 4 | nie |
 | Jobnet | DK | do zbadania | ? | ? | 🔍 do zbadania | nie |
 | job-room.ch | CH | do zbadania | ? | ? | 🔍 do zbadania | nie |
-| KRAZ (rejestr agencji) | PL | `storapi.praca.gov.pl/api_kraz`, instrukcja na dane.gov.pl | dane publiczne | ? | ⬜ Faza 3 | nie |
+| KRAZ (rejestr agencji) | PL | [instrukcja](https://stor.praca.gov.pl/api/plik/informacja/instrukcja_pobierania_kraz), [specyfikacja v2.1.0](https://stor.praca.gov.pl/api/plik/informacja/specyfikacja_uslugi_kraz), [warunki](https://stor.praca.gov.pl/api/plik/informacja/warunki_udostepniania_informacji_kraz) | bezpłatnie na wniosek; nie modyfikować treści, nie publikować nieaktualnych danych; pobieranie 17:00–07:00, max 20 zapytań/cykl | tak (`ApiKey`) | 🟡 importer gotowy (`python -m app kraz`, co tydzień), **czeka na klucz** | tak, 2026-11-28 (dokumenty) |
 | Wykaz agencji UE/EFTA (WPZ) | PL | stor.praca.gov.pl | ? | ? | 🔍 do zbadania | nie |
 
 ## Islandia – źródła z repo `iceland-jobs` (do weryfikacji przed portem)
