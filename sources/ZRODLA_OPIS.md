@@ -1,6 +1,11 @@
 # Skąd są oferty: opis źródeł
 
-Stan bazy: **{{STAN}}**. Liczby uzupełnione po pobraniu danych 2026-11-29.
+Stan bazy: **1790 aktywnych ofert z 13 krajów, w tym 633 z konkretną stawką; 909 pracodawców (426 ze stroną www); 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
+
+## Oferty ze stawką według krajów
+🇳🇱 Holandia 217 · 🇩🇪 Niemcy 205 · 🇦🇹 Austria 70 · 🇳🇴 Norwegia 52 · 🇮🇪 Irlandia 35 · 🇸🇪 Szwecja 16 · 🇧🇪 Belgia 9 · 🇨🇭 Szwajcaria 7 · 🇮🇸 Islandia 6 · 🇩🇰 Dania 6 · 🇫🇷 Francja 6 · 🇫🇮 Finlandia 3 · 🇫🇴 Wyspy Owcze 1
+
+Do tego ok. 1150 ofert prostej pracy z państwowych urzędów pracy Norwegii i Szwecji, zwykle bez kwoty (stawka wg układu zbiorowego), za to z pełnymi danymi pracodawcy.
 
 ## Jak to działa w skrócie
 - Codziennie rano (GitHub Actions) system pobiera oferty ze wszystkich włączonych źródeł, czyści je, przelicza stawki na PLN (kurs NBP) i ocenia (płaca, jakość).
@@ -13,19 +18,19 @@ Stan bazy: **{{STAN}}**. Liczby uzupełnione po pobraniu danych 2026-11-29.
 
 | Źródło | Rodzaj | Kraje | Ofert w bazie | Ze stawką | Jak pobieramy | Uwagi prawne |
 |---|---|---|---|---|---|---|
-| **Silverhand** (silverhand.eu) | agencja zatrudnienia | DE, NL, AT, NO, BE, IS, DK, CH | {{silverhand_eu}} | {{silverhand_eu_pay}} | publiczne REST API WordPressa (wersja PL), pola: kraj, miasto, **pracodawca**, stawka, zakwaterowanie, aktywność | robots.txt bez zakazów; dane rekruterów pomijane; zapytać o zgodę przy rozmowie partnerskiej |
-| **Polish Workers** (polishworkers.pl) | agencja zatrudnienia | IE, NO, SE, CH, DE, NL, AT, DK, FI, FR, IS, BE | {{polishworkers_eu}} | {{polishworkers_eu_pay}} | REST API WordPressa, tylko wpisy z ostatnich 120 dni, stawki z tytułów (np. „4,200–4,800 CHF/month”) | robots.txt blokuje tylko panel; oferty z UK i z Polski odrzucane |
-| **AB Job Service** (abpraca.pl) | agencja zatrudnienia | NL | {{ab_job_service_nl}} | {{ab_job_service_nl_pay}} | REST API WordPressa + strona oferty (pola Lokalizacja/Stawka/Start), koszt zakwaterowania z opisu | robots.txt bez zakazów |
-| **Eurokontakt Serwis** (eurokontaktserwis.pl) | agencja zatrudnienia | DE, FR, BE | {{eurokontakt_eu}} | {{eurokontakt_eu_pay}} | REST API WordPressa (`oferty_pracy`) | robots.txt bez zakazów |
-| **NAV**, norweski urząd pracy | oficjalne API państwowe | NO | {{nav_no}} | {{nav_no_pay}} | oficjalny feed NAV (pam-stilling-feed), proste zawody wg kodu STYRK08 (51, 6, 7, 8, 9), nieaktywne ogłoszenia automatycznie wygaszane | bezpłatne, [warunki NAV](https://arbeidsplassen.nav.no/vilkar-api); teraz publiczny token, **docelowo prywatny token (mail do NAV)** |
-| **Platsbanken / JobTech**, szwedzki urząd pracy | oficjalne API państwowe | SE | {{jobtech_se}} | {{jobtech_se_pay}} | JobSearch API, 16 prostych zawodów | CC0 wg briefu (domena z warunkami niedostępna z serwera, do potwierdzenia) |
+| **Silverhand** (silverhand.eu) | agencja zatrudnienia | DE, NL, AT, NO, BE, IS, DK, CH | 500 | 490 | publiczne REST API WordPressa (wersja PL), pola: kraj, miasto, **pracodawca**, stawka, zakwaterowanie, aktywność | robots.txt bez zakazów; dane rekruterów pomijane; zapytać o zgodę przy rozmowie partnerskiej |
+| **Polish Workers** (polishworkers.pl) | agencja zatrudnienia | IE, NO, SE, CH, DE, NL, AT, DK, FI, FR, IS, BE | 102 | 89 | REST API WordPressa, tylko wpisy z ostatnich 120 dni, stawki z tytułów (np. „4,200–4,800 CHF/month”) | robots.txt blokuje tylko panel; oferty z UK i z Polski odrzucane |
+| **AB Job Service** (abpraca.pl) | agencja zatrudnienia | NL | 31 | 31 | REST API WordPressa + strona oferty (pola Lokalizacja/Stawka/Start), koszt zakwaterowania z opisu | robots.txt bez zakazów |
+| **Eurokontakt Serwis** (eurokontaktserwis.pl) | agencja zatrudnienia | DE, FR, BE | 8 | 8 | REST API WordPressa (`oferty_pracy`) | robots.txt bez zakazów |
+| **NAV**, norweski urząd pracy | oficjalne API państwowe | NO | 571 | 10 | oficjalny feed NAV (pam-stilling-feed), proste zawody wg kodu STYRK08 (51, 6, 7, 8, 9), nieaktywne ogłoszenia automatycznie wygaszane | bezpłatne, [warunki NAV](https://arbeidsplassen.nav.no/vilkar-api); teraz publiczny token, **docelowo prywatny token (mail do NAV)** |
+| **Platsbanken / JobTech**, szwedzki urząd pracy | oficjalne API państwowe | SE | 578 | 5 | JobSearch API, 16 prostych zawodów | CC0 wg briefu (domena z warunkami niedostępna z serwera, do potwierdzenia) |
 | Kursy walut **NBP** | oficjalne API | – | – | – | tabela A codziennie | dane publiczne |
 
 **Ważna obserwacja:** państwowe urzędy pracy (Szwecja, Norwegia) prawie nigdy nie podają kwot, bo płace wynikają z układów zbiorowych. **Konkretne stawki publikują agencje**, dlatego najwięcej dobrze płatnych ofert z kwotami pochodzi od Silverhand, Polish Workers, AB Job Service i Eurokontakt. Z urzędów pracy bierzemy masę ofert i bazę pracodawców.
 
 ## Katalog pracodawców i agencji (kontakty)
-- **Pracodawcy z ofert:** {{employers}} firm, budowane automatycznie (nazwa, kraj, miasto, strona www, numer rejestrowy z NAV, branża, liczba ofert). Panel: CRM → Pracodawcy.
-- **Agencje w CRM:** {{agencies}} agencji do kontaktu telefonicznego, ze stroną, krajami i notatką. Panel: CRM → Agencje.
+- **Pracodawcy z ofert:** 909 firm, budowane automatycznie (nazwa, kraj, miasto, strona www, numer rejestrowy z NAV, branża, liczba ofert). Panel: CRM → Pracodawcy.
+- **Agencje w CRM:** 16 agencji do kontaktu telefonicznego, ze stroną, krajami i notatką. Panel: CRM → Agencje.
 
 ## Sprawdzone i odrzucone (dlaczego)
 | Źródło | Powód |
