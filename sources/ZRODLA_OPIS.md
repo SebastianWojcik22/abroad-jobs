@@ -54,12 +54,13 @@ Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 | **Polish Workers** (polishworkers.pl) | **wyłączone 2026-11-29**: brak potwierdzenia wpisu do KRAZ, strona prowadzona przez osobę fizyczną, oferty mieszane (m.in. IT). Adapter gotowy; włączymy po weryfikacji telefonicznej |
 | Covebo | większość ofert to praca w Polsce; wymaga filtra kraju |
 | Eastgate Recruitment | API ma tylko oferty z 2022 r. |
+| Adzuna API | wymaga licencji komercyjnej dla płatnej subskrypcji; zakaz kontaktu z pracodawcami z ich ofert (koliduje z CRM) |
 | Personnel Service | praca w Polsce |
 | Lapland Staff (Laponia) | zimowa rekrutacja zamknięta (1 oferta); adapter przed sezonem letnim (II–IV) |
 | Marvel, mk2job, ABCWork, JobPicker, Findworker, Swiss Recruiter, PolFach | brak publicznego feedu/API; dodani lub do dodania w CRM (kontakt telefoniczny, oferty mailem) |
 
 ## Co odblokuje kolejne kraje i więcej kwot (do załatwienia przez Ciebie)
-1. **Adzuna** (darmowy klucz, developer.adzuna.com): DE, AT, NL, BE, CH, FR, często ze stawkami. Największy pojedynczy zastrzyk ofert z kwotami.
+1. ~~Adzuna~~: **odradzone (2026-11-29)**. Wg [warunków API](https://developer.adzuna.com/docs/terms_of_service) użycie w produkcie przynoszącym przychód wymaga osobnej licencji (plany są „personal and academic”, dla firm tylko 14-dniowa próba). Do tego zakaz kontaktowania się z firmami z ich ofert, co koliduje z CRM. Ewentualnie licencja komercyjna w przyszłości.
 2. **Prywatny token NAV** (mail do nav.team.arbeidsplassen@nav.no): stabilny dostęp do Norwegii (publiczny token jest „do eksperymentów”).
 3. **KRAZ** (wniosek do MRPiPS, instrukcja w SETUP): pełna lista legalnych agencji wysyłających za granicę, czyli baza do dzwonienia i źródło kolejnych agencji z feedami.
 4. **CBOP / Zielona Linia** (oficjalna Centralna Baza Ofert Pracy MRPiPS, zawiera też oferty zagraniczne od zarejestrowanych agencji i EURES): poprosić Ministerstwo o oficjalny dostęp integracyjny do ofert. Publicznie udokumentowana jest tylko usługa „wydarzeń”, a z wewnętrznego API portalu nie korzystamy.
