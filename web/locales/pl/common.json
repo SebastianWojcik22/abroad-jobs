@@ -146,5 +146,7 @@
   "employers.website": "www ↗",
   "employers.orgnr": "nr rej. {nr}",
   "employers.empty": "Brak pracodawców dla tego filtra.",
-  "employers.search": "Szukaj firmy…"
+  "employers.search": "Szukaj firmy…",
+  "jobs.salaryFilter.only": "💰 Tylko ze stawką",
+  "jobs.salaryFilter.all": "Wszystkie oferty"
 }
