@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest]
+        options: [all, fx, ingest, enrich]
         default: all
 
 concurrency:
@@ -38,3 +38,6 @@ jobs:
       - name: Pobieranie ofert ze wszystkich włączonych źródeł
         if: inputs.step == 'all' || inputs.step == 'ingest' || github.event_name == 'schedule'
         run: python -m app ingest --trigger ${{ github.event_name == 'schedule' && 'cron' || 'manual' }}
+      - name: Kontakty firmowe pracodawców (strony www)
+        if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
+        run: python -m app enrich --limit 200

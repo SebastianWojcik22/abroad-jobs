@@ -113,10 +113,22 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
 ANONYMOUS_EMPLOYER = re.compile(r"^(klient|pracodawca)\b", re.I)
 
 
+def clean_website(url: str | None) -> str | None:
+    """'' -> None; 'firma.no' -> 'https://firma.no'; bez parametrów (gclid, utm...) i fragmentu."""
+    if not url or not url.strip() or " " in url.strip():
+        return None
+    u = url.strip()
+    if "://" not in u:
+        u = "https://" + u
+    u = re.sub(r"[?#].*$", "", u).rstrip("/")
+    return u if re.match(r"^https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}", u) else None
+
+
 def upsert_employer(cur: psycopg.Cursor, source_id: str, info: dict[str, Any] | None) -> str | None:
     """Katalog pracodawców z ofert: (kraj, nazwa) unikalne. Tylko dane firmowe."""
     if not info or not info.get("name") or ANONYMOUS_EMPLOYER.match(info["name"]):
         return None
+    info = {**info, "website_url": clean_website(info.get("website_url"))}
     cur.execute(
         """insert into public.employers (name, country, city, website_url, org_number, industry, source_id)
            values (%(name)s, %(country)s, %(city)s, %(website_url)s, %(org_number)s, %(industry)s, %(source_id)s)

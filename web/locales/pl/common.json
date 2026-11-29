@@ -148,5 +148,8 @@
   "employers.empty": "Brak pracodawców dla tego filtra.",
   "employers.search": "Szukaj firmy…",
   "jobs.salaryFilter.only": "💰 Tylko ze stawką",
-  "jobs.salaryFilter.all": "Wszystkie oferty"
+  "jobs.salaryFilter.all": "Wszystkie oferty",
+  "employers.email": "✉️ {email}",
+  "employers.phone": "📞 {phone}",
+  "employers.withContact": "{count} z kontaktem"
 }
