@@ -60,6 +60,16 @@ def cmd_score(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_enrich(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.enrich import enrich_employers
+
+    with connect(settings) as conn:
+        stats = enrich_employers(conn, settings, limit=args.limit)
+    log.info("Kontakty pracodawców: %s", stats)
+    return 0
+
+
 def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
     from app.agencies.kraz import fetch_abroad_agencies, save_agencies
     from app.sources.base import SourceNotConfigured
@@ -101,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("score", help="Przelicz pay_score i quality_score (progi marki, najnowsze kursy)")
     p.add_argument("--brand", default="pl")
     p.set_defaults(func=cmd_score)
+
+    p = sub.add_parser("enrich", help="Firmowe kontakty pracodawców ze stron www (tylko adresy ogólne)")
+    p.add_argument("--limit", type=int, default=150)
+    p.set_defaults(func=cmd_enrich)
 
     p = sub.add_parser("kraz", help="Import agencji kierujących do pracy za granicą z rejestru KRAZ")
     p.add_argument("--dry-run", action="store_true")

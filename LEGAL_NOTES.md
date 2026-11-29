@@ -14,6 +14,7 @@
 - [ ] Rolki z „około X zł”: czy to wystarcza, żeby nie wprowadzać w błąd (nieuczciwe praktyki rynkowe). U nas liczba zawsze pochodzi z konkretnej oferty.
 
 ## Źródła danych i licencje
+- [x] **Adzuna (sprawdzone 2026-11-29)**: [warunki API](https://developer.adzuna.com/docs/terms_of_service). Użycie komercyjne / w usłudze generującej przychód wymaga umowy licencyjnej; darmowy i płatne plany tylko „personal and academic”; zakaz kontaktowania się z dostawcami ofert; obowiązkowe logo „Adzuna” z linkiem. **Decyzja: nie używamy bez licencji.**
 - [ ] Przejrzeć tabelę w `sources/README.md`: licencje, wymagane atrybucje, czy dozwolone jest użycie komercyjne i **odsprzedaż w płatnej subskrypcji** (szczególnie Adzuna, NAV, Työmarkkinatori, EURES).
 - [ ] Prawo do baz danych (sui generis) przy scrapingu portali bez API.
 - [ ] Tłumaczenie ofert: czy publikacja przetłumaczonego opisu narusza prawa autorskie wydawcy ogłoszenia (rozważyć własne streszczenie + link do oryginału).

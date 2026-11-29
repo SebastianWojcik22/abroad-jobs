@@ -13,7 +13,7 @@ export default async function EmployersPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
   let query = supabase
     .from('employers')
-    .select('id, name, country, city, website_url, org_number, industry, jobs(count)', { count: 'exact' })
+    .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, jobs(count)', { count: 'exact' })
     .eq('jobs.review_status', 'pending')
     .order('last_seen_at', { ascending: false })
     .limit(150);
@@ -76,6 +76,16 @@ export default async function EmployersPage({ searchParams }: { searchParams: Pr
                         {c?.flag ?? '🌍'} {[e.city, e.industry].filter(Boolean).join(' · ') || c?.name_pl}
                       </p>
                       {e.org_number && <p className="text-xs text-muted">{t('employers.orgnr', { nr: e.org_number })}</p>}
+                      {e.contact_email && (
+                        <a href={`mailto:${e.contact_email}`} className="block truncate text-sm text-accent">
+                          {t('employers.email', { email: e.contact_email })}
+                        </a>
+                      )}
+                      {e.contact_phone && (
+                        <a href={`tel:${e.contact_phone}`} className="block text-sm text-accent">
+                          {t('employers.phone', { phone: e.contact_phone })}
+                        </a>
+                      )}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <Link

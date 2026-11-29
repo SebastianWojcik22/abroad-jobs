@@ -150,3 +150,21 @@ def test_scrub_contacts_keeps_numbers_like_salary_and_dates():
     assert "anna.kowalska" not in out and "912 34 567" not in out
     assert out.count(CONTACT_PLACEHOLDER) == 2
     assert "210 kr/time" in out and "2026-12-07" in out and "40 timer" in out
+
+
+def test_clean_website():
+    from app.pipeline import clean_website
+
+    assert clean_website("") is None and clean_website(None) is None
+    assert clean_website("crewmate.no") == "https://crewmate.no"
+    assert clean_website("https://www.follorof.no/?gad_source=1&gclid=xyz") == "https://www.follorof.no"
+    assert clean_website("http://www.klepp.kommune.no/") == "http://www.klepp.kommune.no"
+
+
+def test_country_detection_whole_words_only():
+    from app.sources.text import detect_country
+
+    assert detect_country("PRACOWNIK MAGAZYNU – DSV", "TWOJE ZADANIA: załadunek, Venlo") is None  # "zadania" != Dania
+    assert detect_country("Osoba sprzątająca, Berwang, Austria") == "AT"
+    assert detect_country("Spawacz (Holandia) (m / k / n)") == "NL"
+    assert detect_country("Praca w Danii przy zbiorach") == "DK"
