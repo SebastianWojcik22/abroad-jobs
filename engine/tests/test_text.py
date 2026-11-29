@@ -35,6 +35,18 @@ def test_extract_labeled_value_on_next_line():
         ("Wynagrodzenie 2.400 EUR netto miesięcznie", (Decimal("2400"), None, "EUR", "month", "net")),
         ("Lønn 230 NOK per hour", (Decimal("230"), None, "NOK", "hour", "unknown")),
         ("12 000 zł brutto / mies.", (Decimal("12000"), None, "PLN", "month", "gross")),
+        ("Ski Rental Assistant – 4,200–4,800 CHF/month", (Decimal("4200"), Decimal("4800"), "CHF", "month", "unknown")),
+        (
+            "Sous Chef Ireland – Cork | 45,000–50,000 EUR/year. Shifts per hour",
+            (Decimal("45000"), Decimal("50000"), "EUR", "year", "unknown"),
+        ),
+        (
+            "Crane Operator | 5,800–6,500 CHF/month, overtime per hour",
+            (Decimal("5800"), Decimal("6500"), "CHF", "month", "unknown"),
+        ),
+        ("2800 EUR netto / miesiąc", (Decimal("2800"), None, "EUR", "month", "net")),
+        ("3000,00 EUR netto / miesiąc", (Decimal("3000.00"), None, "EUR", "month", "net")),
+        ("24,59 EUR brutto / godzina", (Decimal("24.59"), None, "EUR", "hour", "gross")),
     ],
 )
 def test_parse_salary(text, expected):
@@ -43,7 +55,18 @@ def test_parse_salary(text, expected):
     assert (s.min, s.max, s.currency, s.period, s.type) == expected
 
 
-@pytest.mark.parametrize("text", [None, "", "atrakcyjne wynagrodzenie", "Pakiet 500 EUR", "8% dodatku"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "",
+        "atrakcyjne wynagrodzenie",
+        "Pakiet 500 EUR",
+        "8% dodatku",
+        "Bonus SEK 2,400 Stor- och flyttstädare",
+        "Pensja 45000 EUR/h",
+    ],
+)
 def test_parse_salary_refuses_to_guess(text):
     assert parse_salary(text) is None
 
@@ -84,3 +107,46 @@ def test_trim_text():
 def test_detect_accommodation(text, expected):
     a = detect_accommodation(text)
     assert (a.status, a.cost, a.currency, a.period) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("1 250", "1250"), ("1.250", "1250"), ("1,250.50", "1250.50"), ("1.250,50", "1250.50"), ("17,33", "17.33")],
+)
+def test_num_formats(raw, expected):
+    from app.sources.text import _num
+
+    assert _num(raw) == Decimal(expected)
+
+
+def test_silverhand_style_weekly_net():
+    s = parse_salary("625-725 EUR netto / tydzień")
+    assert (s.min, s.max, s.currency, s.period, s.type) == (Decimal(625), Decimal(725), "EUR", "week", "net")
+
+
+def test_wp_euro_fallback_only_in_eurozone():
+    from app.sources.wordpress import WordPressSource
+
+    src = WordPressSource("x", {"base_url": "https://x", "post_type": "job", "country": "auto"})
+
+    def raw(country):
+        from app.sources.base import RawJob
+
+        return RawJob(source_slug="x", external_id="1", payload={
+            "id": 1, "title": "Monter", "link": "https://x/1", "text": "",
+            "fields": {"salary": "16,00 brutto / godzinę", "country": country},
+        })  # fmt: skip
+
+    de = src.normalize(raw("de"))
+    assert (de.salary_min, de.salary_currency, de.salary_period) == (Decimal("16.00"), "EUR", "hour")
+    assert src.normalize(raw("no")).salary_min is None  # Norwegia: nie zgadujemy waluty
+
+
+def test_scrub_contacts_keeps_numbers_like_salary_and_dates():
+    from app.sources.text import CONTACT_PLACEHOLDER, scrub_contacts
+
+    t = "Kontakt: anna.kowalska@firma.no, tel. +47 912 34 567. Stawka 210 kr/time, start 2026-12-07, 40 timer."
+    out = scrub_contacts(t)
+    assert "anna.kowalska" not in out and "912 34 567" not in out
+    assert out.count(CONTACT_PLACEHOLDER) == 2
+    assert "210 kr/time" in out and "2026-12-07" in out and "40 timer" in out

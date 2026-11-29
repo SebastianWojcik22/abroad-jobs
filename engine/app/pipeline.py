@@ -6,6 +6,7 @@ Zasady: błąd jednego źródła nie zatrzymuje reszty; zapis idempotentny (pono
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,7 +14,8 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from app.sources import registry
-from app.sources.base import NormalizedJob, RawJob, Source
+from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
+from app.sources.text import scrub_contacts
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +36,7 @@ class SourceResult:
     created: int = 0
     updated: int = 0
     skipped: int = 0
+    expired: int = 0
     error: str | None = None
 
 
@@ -82,9 +85,10 @@ def save_raw(cur: psycopg.Cursor, source_id: str, raw: RawJob) -> tuple[str, boo
     return str(cur.fetchone()[0]), False
 
 
-def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, job: NormalizedJob) -> bool:
+def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, job: NormalizedJob) -> tuple[bool, str]:
     """Zwraca True, gdy oferta nowa. Status przeglądu (review_status) nie jest nadpisywany."""
     data = job.model_dump()
+    data["description"] = scrub_contacts(data.get("description"))
     values = [Jsonb(data[c]) if c == "languages_required" and data[c] is not None else data[c] for c in JOB_COLUMNS]
     cols = ", ".join(JOB_COLUMNS)
     sets = ", ".join(f"{c} = excluded.{c}" for c in JOB_COLUMNS)
@@ -103,7 +107,42 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
            on conflict (job_id, source_id) do update set seen_at = now(), source_url = excluded.source_url""",
         (job_id, source_id, raw.external_id, raw.url),
     )
-    return bool(inserted)
+    return bool(inserted), str(job_id)
+
+
+ANONYMOUS_EMPLOYER = re.compile(r"^(klient|pracodawca)\b", re.I)
+
+
+def upsert_employer(cur: psycopg.Cursor, source_id: str, info: dict[str, Any] | None) -> str | None:
+    """Katalog pracodawców z ofert: (kraj, nazwa) unikalne. Tylko dane firmowe."""
+    if not info or not info.get("name") or ANONYMOUS_EMPLOYER.match(info["name"]):
+        return None
+    cur.execute(
+        """insert into public.employers (name, country, city, website_url, org_number, industry, source_id)
+           values (%(name)s, %(country)s, %(city)s, %(website_url)s, %(org_number)s, %(industry)s, %(source_id)s)
+           on conflict (country, lower(name)) do update set
+             last_seen_at = now(),
+             city = coalesce(public.employers.city, excluded.city),
+             website_url = coalesce(public.employers.website_url, excluded.website_url),
+             org_number = coalesce(public.employers.org_number, excluded.org_number),
+             industry = coalesce(public.employers.industry, excluded.industry)
+           returning id""",
+        {"city": None, "website_url": None, "org_number": None, "industry": None, **info, "source_id": source_id},
+    )
+    return str(cur.fetchone()[0])
+
+
+def expire_inactive(cur: psycopg.Cursor, slug: str, external_ids: set[str]) -> int:
+    """Ogłoszenia oznaczone przez źródło jako nieaktywne -> 'expired' (warunki np. NAV)."""
+    if not external_ids:
+        return 0
+    hashes = [make_dedup_hash(slug, x) for x in external_ids]
+    cur.execute(
+        """update public.jobs set review_status = 'expired', expires_at = coalesce(expires_at, now())
+           where dedup_hash = any(%s) and review_status <> 'expired'""",
+        (hashes,),
+    )
+    return cur.rowcount
 
 
 def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source) -> SourceResult:
@@ -119,10 +158,14 @@ def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source)
                 if job is None:
                     res.skipped += 1
                     continue
-                if upsert_job(cur, row["id"], raw_id, raw, job):
-                    res.created += 1
-                else:
-                    res.updated += 1
+                inserted, job_id = upsert_job(cur, row["id"], raw_id, raw, job)
+                res.created += inserted
+                res.updated += not inserted
+                info = source.employer_info(raw) if hasattr(source, "employer_info") else None
+                info = info or {"name": job.employer_name, "country": job.country, "city": job.city}
+                if emp_id := upsert_employer(cur, row["id"], info):
+                    cur.execute("update public.jobs set employer_id = %s where id = %s", (emp_id, job_id))
+            res.expired = expire_inactive(cur, row["slug"], getattr(source, "inactive_external_ids", set()))
             cur.execute(
                 "update public.sources set last_fetched_at = now(), last_error = null where id = %s",
                 (row["id"],),
@@ -159,8 +202,9 @@ def run_ingest(
             log.info("Pomijam %s: brak adaptera '%s' (jeszcze nie zbudowany)", row["slug"], kind)
             continue
         r = ingest_source(conn, row, build(kind, row["slug"], row["config"]))
-        log.info("%s: pobrano %d, nowe surowe %d, nowe oferty %d, zaktualizowane %d%s", r.slug, r.fetched,
-                 r.new_raw, r.created, r.updated, f", BŁĄD: {r.error}" if r.error else "")  # fmt: skip
+        err = f", BŁĄD: {r.error}" if r.error else ""
+        log.info("%s: pobrano %d, nowe surowe %d, nowe oferty %d, zaktualizowane %d, wygaszone %d%s",
+                 r.slug, r.fetched, r.new_raw, r.created, r.updated, r.expired, err)  # fmt: skip
         result.sources.append(r)
 
     errors = {s.slug: s.error for s in result.sources if s.error}

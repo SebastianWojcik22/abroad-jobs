@@ -8,14 +8,16 @@ import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } fr
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 
-type Search = { status?: string; country?: string; sort?: string };
+type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const status: ReviewStatus = REVIEW_TABS.includes(sp.status as ReviewStatus) ? (sp.status as ReviewStatus) : 'pending';
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
-  const sort = sp.sort === 'pay' ? 'pay' : 'newest';
+  const sort = sp.sort === 'newest' ? 'newest' : 'pay'; // domyślnie najlepiej płatne
+  const onlySalary = sp.salary !== 'all'; // domyślnie tylko oferty z podaną stawką
 
+  const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
   const { supabase, role } = await getSessionWithRole();
   const canEdit = role === 'owner' || role === 'editor';
   let q = supabase
@@ -26,8 +28,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     )
     .eq('review_status', status)
     .order(sort === 'pay' ? 'pay_score' : 'published_at', { ascending: false, nullsFirst: false })
+    .order('published_at', { ascending: false, nullsFirst: false })
     .limit(100);
+  if (onlySalary) q = q.not('salary_min', 'is', null);
   if (country) q = q.eq('country', country);
+  if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
   const [{ data: jobs, count }, fx, countries] = await Promise.all([q, getFx(supabase), getCountries(supabase)]);
   const href = (p: Search) => {
@@ -37,7 +42,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     const c = p.country === undefined ? country : p.country;
     if (c) s.set('country', c);
     const so = p.sort ?? sort;
-    if (so !== 'newest') s.set('sort', so);
+    if (so !== 'pay') s.set('sort', so);
+    const sa = p.salary ?? (onlySalary ? 'only' : 'all');
+    if (sa === 'all') s.set('salary', 'all');
+    if (term) s.set('q', term);
     const qs = s.toString();
     return `/oferty${qs ? `?${qs}` : ''}`;
   };
@@ -80,10 +88,24 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
+      <nav className="mb-3 grid grid-cols-2 gap-2 text-sm">
+        {(['only', 'all'] as const).map((sa) => (
+          <Link
+            key={sa}
+            href={href({ salary: sa })}
+            className={`flex h-10 items-center justify-center rounded-xl ${
+              (sa === 'only') === onlySalary ? 'bg-accent font-semibold text-white dark:text-black' : 'border border-border bg-card'
+            }`}
+          >
+            {t(`jobs.salaryFilter.${sa}`)}
+          </Link>
+        ))}
+      </nav>
+
       <div className="mb-2 flex items-center justify-between text-sm">
         <span className="text-muted">{t('jobs.count', { count: count ?? 0 })}</span>
         <span className="flex gap-1">
-          {(['newest', 'pay'] as const).map((so) => (
+          {(['pay', 'newest'] as const).map((so) => (
             <Link
               key={so}
               href={href({ sort: so })}

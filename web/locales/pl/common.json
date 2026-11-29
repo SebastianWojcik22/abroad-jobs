@@ -136,5 +136,17 @@
   "content.caption": "Opis posta",
   "content.broll": "Ujęcia / b-roll",
   "content.category.byCountry": "Kraje",
-  "content.other": "Pozostałe"
+  "content.other": "Pozostałe",
+  "crm.tab.agencies": "Agencje",
+  "crm.tab.employers": "Pracodawcy",
+  "employers.title": "Pracodawcy z ofert",
+  "employers.help": "Katalog budowany automatycznie z pobranych ofert: tylko dane firmowe. Liczba = aktywne oferty.",
+  "employers.count": "{count} firm",
+  "employers.jobs": "{count} ofert",
+  "employers.website": "www ↗",
+  "employers.orgnr": "nr rej. {nr}",
+  "employers.empty": "Brak pracodawców dla tego filtra.",
+  "employers.search": "Szukaj firmy…",
+  "jobs.salaryFilter.only": "💰 Tylko ze stawką",
+  "jobs.salaryFilter.all": "Wszystkie oferty"
 }

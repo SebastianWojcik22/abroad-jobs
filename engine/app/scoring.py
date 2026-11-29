@@ -22,12 +22,15 @@ LOCAL_LANG_REQUIRED = re.compile(
     r"(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|duńsk\w*|fińsk\w*|islandzk\w*|"
     r"dutch|german|norwegian|swedish|danish|finnish|icelandic|nederlands|deutsch)"
     r"|(niderlandzk\w*|holendersk\w*|niemieck\w*|norwesk\w*|szwedzk\w*|dutch|german|norwegian|swedish)"
-    r"[^\n.]{0,25}(wymagan\w*|required|obowiązkow\w*)",
+    r"[^\n.]{0,25}(wymagan\w*|required|obowiązkow\w*)"
+    r"|norsk\s+(muntlig|skriftlig)|behersk\w*\s+norsk|krav\s+(til|om)\s+norsk|flytende\s+norsk"
+    r"|svenska\s+i\s+tal|krav\s+på\s+svenska|talar\s+och\s+skriver\s+svenska",
     re.I,
 )
 NO_EXPERIENCE = re.compile(
     r"bez\s+doświadczenia|nie\s+wymagamy\s+doświadczenia|doświadczenie\s+(nie\s+jest\s+wymagane|mile\s+widziane)"
-    r"|no\s+experience|experience\s+not\s+required|przeszkolimy|szkolenie\s+na\s+miejscu|training\s+provided",
+    r"|no\s+experience|experience\s+not\s+required|przeszkolimy|szkolenie\s+na\s+miejscu|training\s+provided"
+    r"|ingen\s+erfaring\s+(nødvendig|kreves)|opplæring\s+gis|ingen\s+erfarenhet|inga\s+krav\s+på\s+erfarenhet|erfarenhet\s+krävs\s+ej|vi\s+lär\s+upp",
     re.I,
 )
 EXPERIENCE_REQUIRED = re.compile(
@@ -82,7 +85,11 @@ def quality_score(job: dict[str, Any]) -> Decimal:
     s += Decimal("0.10") if job.get("start_date") else 0
     s += Decimal("0.15") if job.get("accommodation") not in (None, "unknown") else 0
     s += Decimal("0.05") if len(job.get("description") or "") > 400 else 0
-    s += Decimal("0.0") if LOCAL_LANG_REQUIRED.search(text) else Decimal("0.20")
+    langs = [str(x.get("lang", "")).lower() for x in (job.get("languages_required") or []) if isinstance(x, dict)]
+    local_required = any(
+        lang and not lang.startswith(("engels", "english", "angiel", "polsk", "polish")) for lang in langs
+    )
+    s += Decimal("0.0") if (local_required or LOCAL_LANG_REQUIRED.search(text)) else Decimal("0.20")
     if NO_EXPERIENCE.search(text):
         s += Decimal("0.15")
     elif not EXPERIENCE_REQUIRED.search(text):

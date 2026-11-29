@@ -81,39 +81,81 @@ _CUR = {
     "isk": "ISK",
     "kr": None,
 }
-_NUM = r"\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+_NUM = r"(?<![\d.,])(?:\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"
 _SAL = re.compile(
     rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
-    rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk)?",
+    rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
     re.I,
 )
 _PERIOD = [
-    (re.compile(r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std", re.I), "hour"),
-    (re.compile(r"/\s*mies|miesi|per\s+month|monat|/month|monthly", re.I), "month"),
+    (
+        re.compile(
+            r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme|per\s+time\b|i\s+timen|timelønn|kr/t\b",
+            re.I,
+        ),
+        "hour",
+    ),
+    (
+        re.compile(
+            r"/\s*mies|miesi|per\s+month|monat|/month|monthly|/\s*mån|i\s+månaden|per\s+månad|månadslön|per\s+måned|i\s+måneden|månedslønn",
+            re.I,
+        ),
+        "month",
+    ),
     (re.compile(r"tydz|tygodn|per\s+week|/week|woche", re.I), "week"),
-    (re.compile(r"dzie[nń]|dziennie|per\s+day|/day|\btag\b", re.I), "day"),
-    (re.compile(r"rok|rocznie|per\s+year|/year|jahr", re.I), "year"),
+    (re.compile(r"\bdzie[nń]\b|\bdziennie\b|per\s+day|/\s*day\b|/\s*tag\b|pro\s+tag", re.I), "day"),
+    (
+        re.compile(
+            r"\brok\b|\brocznie\b|per\s+year|/\s*year|\byearly\b|\bannual|\bjahr|per\s+år\b|/\s*år\b|\bårslön", re.I
+        ),
+        "year",
+    ),
 ]
 
 
 def _num(s: str) -> Decimal:
-    s = s.replace(" ", "")
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):  # 1.250 -> 1250
-        s = s.replace(".", "")
-    return Decimal(s.replace(",", "."))
+    """'1 250', '1.250', '1,250.50', '1.250,50', '17,33' -> Decimal."""
+    s = s.replace(" ", "").replace("\xa0", "")
+    if "," in s and "." in s:  # ostatni separator = dziesiętny
+        dec = "," if s.rfind(",") > s.rfind(".") else "."
+        s = s.replace("." if dec == "," else ",", "").replace(dec, ".")
+    elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", s):  # 1.250 / 1,250 = tysiące
+        s = re.sub(r"[.,]", "", s)
+    else:
+        s = s.replace(",", ".")
+    return Decimal(s)
 
 
-def parse_salary(text: str | None) -> ParsedSalary | None:
-    """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy)."""
+# Rząd wielkości w EUR na okres (min, max) – odrzuca błędne odczyty typu "45 000 EUR/h".
+_EUR_APPROX = {"EUR": 1, "CHF": 1.05, "PLN": 0.23, "NOK": 0.085, "SEK": 0.087, "DKK": 0.134, "ISK": 0.0073, "GBP": 1.17}
+_RANGE_EUR = {"hour": (4, 150), "day": (30, 1200), "week": (150, 6000), "month": (500, 25000), "year": (8000, 250000)}
+
+
+def _plausible(amount: Decimal, currency: str, period: str) -> bool:
+    rate = _EUR_APPROX.get(currency)
+    if rate is None:
+        return True
+    lo, hi = _RANGE_EUR[period]
+    return lo <= float(amount) * rate <= hi
+
+
+def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
+    """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy).
+
+    kr_currency: jaką walutą jest "kr" w tym kraju (SE: SEK, NO: NOK, DK: DKK); bez tego "kr" ignorujemy.
+    """
     if not text:
         return None
     for m in _SAL.finditer(text):
         cur_raw = (m.group("c1") or m.group("c2") or "").lower()
-        currency = _CUR.get(cur_raw)
+        currency = kr_currency if cur_raw in ("kr", "kronor", ":-") else _CUR.get(cur_raw)
         if not currency:
             continue
         ctx = text[m.start() : m.end() + 40]
-        period = next((p for rx, p in _PERIOD if rx.search(ctx)), None)
+        # okres najbliższy kwocie (nie pierwszy z listy wzorców)
+        after = text[m.end() : m.end() + 40]
+        hits = [(mm.start(), p) for rx, p in _PERIOD if (mm := rx.search(after))]
+        period = min(hits)[1] if hits else None
         if not period:
             continue
         low = ctx.lower()
@@ -124,7 +166,12 @@ def parse_salary(text: str | None) -> ParsedSalary | None:
             if ("netto" in low or " net" in low)
             else "unknown"
         )
-        a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
+        try:
+            a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
+        except ArithmeticError:
+            continue
+        if a <= 0 or not _plausible(a, currency, period):
+            continue
         if b is not None and b < a:
             a, b = b, a
         return ParsedSalary(a, b, currency, period, typ, m.group(0).strip())
@@ -164,7 +211,9 @@ class Accommodation:
 _ACC_WORD = r"(zakwaterowani\w*|nocleg\w*|kwater\w*|accommodation|housing|unterkunft|huisvesting|bolig|boende|majoitus)"
 _ACC_FREE = re.compile(
     rf"(darmow\w*|bezpłatn\w*|free|gratis|kostenlos\w*)\s+{_ACC_WORD}|{_ACC_WORD}\s+(darmow\w*|bezpłatn\w*|free|gratis)"
-    rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)",
+    rf"|{_ACC_WORD}\s+(zapewnion\w*|provided|included|inkludert)|staff\s+(accommodation|housing)\s+(provided|included)"
+    r"|(fritt|gratis)\s+boende|boende\s+(ingår|ordnas|erbjuds|finns\s+att\s+tillgå)"
+    r"|(gratis|fri)\s+(bolig|losji)|(bolig|losji)\s+(ordnes|tilbys|inkludert|stilles\s+til\s+disposisjon)",
     re.I,
 )
 _ACC_NONE = re.compile(rf"(bez|brak|no|not)\s+{_ACC_WORD}|{_ACC_WORD}\s+(we\s+własnym\s+zakresie|not\s+provided)", re.I)
@@ -201,3 +250,87 @@ def detect_accommodation(text: str | None) -> Accommodation:
     if m := _ACC_NONE.search(text):
         return Accommodation("not_included", evidence=m.group(0)[:120])
     return Accommodation("unknown")
+
+
+# --- Kraj z polskiej nazwy / kodu (oferty agencji: "Spawacz (Holandia)", acf job_country="nl") ---
+COUNTRY_NAMES_PL = {
+    "NL": r"holandi\w*|niderland\w*|netherlands",
+    "DE": r"niemc\w*|niemiec|germany|deutschland",
+    "NO": r"norwegi\w*|norway|norge",
+    "SE": r"szwecj\w*|sweden|sverige",
+    "DK": r"dani[ai]\b|danii|denmark|danmark",
+    "FI": r"finlandi\w*|finland|suomi",
+    "IS": r"islandi\w*|iceland",
+    "AT": r"austri\w*|österreich",
+    "CH": r"szwajcari\w*|switzerland|schweiz",
+    "BE": r"belgi\w*|belgium|belgië",
+    "LU": r"luksemburg\w*|luxembourg",
+    "FR": r"francj\w*|france",
+    "IE": r"irlandi\w*|ireland",
+    "CZ": r"czech\w*|czechy",
+    "PL": r"\bpolsk[aię]\b|\bpoland\b",
+}
+_COUNTRY_RX = {k: re.compile(v, re.I) for k, v in COUNTRY_NAMES_PL.items()}
+
+
+def resolve_country(value: str | None) -> str | None:
+    """'nl' / 'NL' / 'Holandia' -> 'NL'."""
+    if not value:
+        return None
+    v = value.strip()
+    if re.fullmatch(r"[A-Za-z]{2}", v):
+        return v.upper()
+    for code, rx in _COUNTRY_RX.items():
+        if rx.search(v):
+            return code
+    return None
+
+
+def detect_country(title: str, text: str | None = None) -> str | None:
+    """Kraj z tytułu (najpierw nawias "(Holandia)"), potem z początku opisu. Nie zgadujemy przy remisie."""
+    if m := re.search(r"\(([^()]{3,30})\)", title or ""):
+        if c := resolve_country(m.group(1)):
+            return c
+    if c := resolve_country(title):
+        return c
+    head = (text or "")[:600]
+    hits = {code for code, rx in _COUNTRY_RX.items() if code != "PL" and rx.search(head)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def accommodation_from_label(label: str | None) -> Accommodation | None:
+    """Pole agencji o zakwaterowaniu, np. 'opłacone', 'zapewnione', 'płatne 150 €/tydz.', 'brak'."""
+    if not label or not label.strip():
+        return None
+    low = label.lower()
+    if re.search(r"opłacon|zapewnion|darmow|bezpłatn|gratis|free|included|pracodawc", low):
+        return Accommodation("included", evidence=label[:120])
+    acc = detect_accommodation(f"zakwaterowanie {label}")
+    if acc.status != "unknown":
+        return acc
+    if re.search(r"płatn|odpłatn|potrąc|paid", low):
+        return Accommodation("paid", evidence=label[:120])
+    if re.search(r"\bbrak\b|\bnie\b|własn", low):
+        return Accommodation("not_included", evidence=label[:120])
+    return None
+
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"(?<![\w/=.-])(?:\+|00)?\d[\d ()-]{7,}\d(?![\w/-])(?!\.\d)")
+_DATE_LIKE = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}-\d{1,2}-\d{4}$")
+CONTACT_PLACEHOLDER = "[kontakt w oryginale ogłoszenia]"
+
+
+def scrub_contacts(text: str | None) -> str | None:
+    """RODO: usuwa adresy e-mail i numery telefonów z opisu (kontakt jest w linku do oryginału)."""
+    if not text:
+        return text
+    out = _EMAIL.sub(CONTACT_PLACEHOLDER, text)
+
+    def repl(m: re.Match[str]) -> str:
+        v = m.group(0)
+        if _DATE_LIKE.match(v.strip()) or sum(ch.isdigit() for ch in v) < 8:
+            return v
+        return CONTACT_PLACEHOLDER
+
+    return _PHONE.sub(repl, out)
