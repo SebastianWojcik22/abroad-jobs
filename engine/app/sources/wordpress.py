@@ -141,6 +141,8 @@ class WordPressSource(Source):
         title = (p.get("title") or "").strip()
         if not title or not p.get("link"):
             return None
+        if (ex := c.get("exclude_title")) and re.search(ex, title, re.I):
+            return None  # zawody spoza grupy docelowej (np. IT, marketing)
         fields: dict[str, str] = p.get("fields") or {}
         salary_src = fields.get("salary")
         country_hint = resolve_country(fields.get("country")) or detect_country(title, p.get("text"))

@@ -103,8 +103,13 @@ _PERIOD = [
         "month",
     ),
     (re.compile(r"tydz|tygodn|per\s+week|/week|woche", re.I), "week"),
-    (re.compile(r"dzie[nń]|dziennie|per\s+day|/day|\btag\b", re.I), "day"),
-    (re.compile(r"rok|rocznie|per\s+year|/year|jahr", re.I), "year"),
+    (re.compile(r"\bdzie[nń]\b|\bdziennie\b|per\s+day|/\s*day\b|/\s*tag\b|pro\s+tag", re.I), "day"),
+    (
+        re.compile(
+            r"\brok\b|\brocznie\b|per\s+year|/\s*year|\byearly\b|\bannual|\bjahr|per\s+år\b|/\s*år\b|\bårslön", re.I
+        ),
+        "year",
+    ),
 ]
 
 
@@ -121,6 +126,19 @@ def _num(s: str) -> Decimal:
     return Decimal(s)
 
 
+# Rząd wielkości w EUR na okres (min, max) – odrzuca błędne odczyty typu "45 000 EUR/h".
+_EUR_APPROX = {"EUR": 1, "CHF": 1.05, "PLN": 0.23, "NOK": 0.085, "SEK": 0.087, "DKK": 0.134, "ISK": 0.0073, "GBP": 1.17}
+_RANGE_EUR = {"hour": (4, 150), "day": (30, 1200), "week": (150, 6000), "month": (500, 25000), "year": (8000, 250000)}
+
+
+def _plausible(amount: Decimal, currency: str, period: str) -> bool:
+    rate = _EUR_APPROX.get(currency)
+    if rate is None:
+        return True
+    lo, hi = _RANGE_EUR[period]
+    return lo <= float(amount) * rate <= hi
+
+
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
     """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy).
 
@@ -134,7 +152,10 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
         if not currency:
             continue
         ctx = text[m.start() : m.end() + 40]
-        period = next((p for rx, p in _PERIOD if rx.search(ctx)), None)
+        # okres najbliższy kwocie (nie pierwszy z listy wzorców)
+        after = text[m.end() : m.end() + 40]
+        hits = [(mm.start(), p) for rx, p in _PERIOD if (mm := rx.search(after))]
+        period = min(hits)[1] if hits else None
         if not period:
             continue
         low = ctx.lower()
@@ -149,7 +170,7 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
             a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
         except ArithmeticError:
             continue
-        if a <= 0:
+        if a <= 0 or not _plausible(a, currency, period):
             continue
         if b is not None and b < a:
             a, b = b, a

@@ -36,6 +36,14 @@ def test_extract_labeled_value_on_next_line():
         ("Lønn 230 NOK per hour", (Decimal("230"), None, "NOK", "hour", "unknown")),
         ("12 000 zł brutto / mies.", (Decimal("12000"), None, "PLN", "month", "gross")),
         ("Ski Rental Assistant – 4,200–4,800 CHF/month", (Decimal("4200"), Decimal("4800"), "CHF", "month", "unknown")),
+        (
+            "Sous Chef Ireland – Cork | 45,000–50,000 EUR/year. Shifts per hour",
+            (Decimal("45000"), Decimal("50000"), "EUR", "year", "unknown"),
+        ),
+        (
+            "Crane Operator | 5,800–6,500 CHF/month, overtime per hour",
+            (Decimal("5800"), Decimal("6500"), "CHF", "month", "unknown"),
+        ),
         ("2800 EUR netto / miesiąc", (Decimal("2800"), None, "EUR", "month", "net")),
         ("3000,00 EUR netto / miesiąc", (Decimal("3000.00"), None, "EUR", "month", "net")),
         ("24,59 EUR brutto / godzina", (Decimal("24.59"), None, "EUR", "hour", "gross")),
@@ -47,7 +55,18 @@ def test_parse_salary(text, expected):
     assert (s.min, s.max, s.currency, s.period, s.type) == expected
 
 
-@pytest.mark.parametrize("text", [None, "", "atrakcyjne wynagrodzenie", "Pakiet 500 EUR", "8% dodatku"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "",
+        "atrakcyjne wynagrodzenie",
+        "Pakiet 500 EUR",
+        "8% dodatku",
+        "Bonus SEK 2,400 Stor- och flyttstädare",
+        "Pensja 45000 EUR/h",
+    ],
+)
 def test_parse_salary_refuses_to_guess(text):
     assert parse_salary(text) is None
 
