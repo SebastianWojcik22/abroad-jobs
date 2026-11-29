@@ -1,9 +1,9 @@
 # Skąd są oferty: opis źródeł
 
-Stan bazy: **1688 aktywnych ofert z 11 krajów, w tym 544 z konkretną stawką (tylko źródła zweryfikowane); 909 pracodawców, z czego 171 z firmowym e-mailem lub telefonem; 16 agencji w CRM**. Liczby uzupełnione po pobraniu danych 2026-11-29.
+Stan bazy: **1836 aktywnych ofert z 11 krajów, w tym 662 z konkretną stawką (tylko źródła zweryfikowane); 1013 pracodawców, z czego 171 z firmowym e-mailem lub telefonem; 24 agencje w CRM (w tym 9 z numerem KRAZ)**. Liczby uzupełnione po pobraniu danych 2026-11-29.
 
 ## Oferty ze stawką według krajów
-🇳🇱 Holandia 209 · 🇩🇪 Niemcy 199 · 🇦🇹 Austria 65 · 🇳🇴 Norwegia 43 · 🇧🇪 Belgia 9 · 🇫🇷 Francja 5 · 🇸🇪 Szwecja 5 · 🇮🇸 Islandia 4 · 🇩🇰 Dania 3 · 🇨🇭 Szwajcaria 1 · 🇫🇴 Wyspy Owcze 1
+🇳🇱 Holandia 313 · 🇩🇪 Niemcy 209 · 🇦🇹 Austria 69 · 🇳🇴 Norwegia 43 · 🇧🇪 Belgia 9 · 🇫🇷 Francja 5 · 🇸🇪 Szwecja 5 · 🇮🇸 Islandia 4 · 🇩🇰 Dania 3 · 🇨🇭 Szwajcaria 1 · 🇫🇴 Wyspy Owcze 1
 
 Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i Szwecji, zwykle bez kwoty (stawka wg układu zbiorowego), za to z pełnymi danymi pracodawcy.
 
@@ -24,6 +24,8 @@ Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 | Silverhand | wpis do KRAZ **nr 7822** (Poznań), podawany w ich ogłoszeniach; do potwierdzenia w rejestrze po otrzymaniu klucza KRAZ |
 | Eurokontakt Serwis | certyfikat Marszałka Województwa Kujawsko-Pomorskiego (wpis do rejestru agencji), wg ich strony |
 | AB Job Service Polska Sp. z o.o. | zarejestrowana spółka, zakwaterowanie z certyfikatem SNF; numer KRAZ do potwierdzenia w rejestrze |
+| Carrière International | certyfikat **nr 691** wydany przez Marszałka Województwa Opolskiego (wg ich strony) |
+| Gastamo Job Service (KAPIGO Kmiecik i wspólnicy Sp.K.) | zarejestrowana spółka, KRS 0000922106 (Tarnów), w ofertach nazwy niemieckich pracodawców; numer KRAZ do potwierdzenia |
 
 ## Źródła aktywne
 
@@ -32,11 +34,13 @@ Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 | **Silverhand** (silverhand.eu) | agencja zatrudnienia | DE, NL, AT, NO, BE, IS, DK, CH | 500 | 490 | publiczne REST API WordPressa (wersja PL), pola: kraj, miasto, **pracodawca**, stawka, zakwaterowanie, aktywność | robots.txt bez zakazów; dane rekruterów pomijane; zapytać o zgodę przy rozmowie partnerskiej |
 | **AB Job Service** (abpraca.pl) | agencja zatrudnienia | NL | 31 | 31 | REST API WordPressa + strona oferty (pola Lokalizacja/Stawka/Start), koszt zakwaterowania z opisu | robots.txt bez zakazów |
 | **Eurokontakt Serwis** (eurokontaktserwis.pl) | agencja zatrudnienia | DE, FR, BE | 8 | 8 | REST API WordPressa (`oferty_pracy`) | robots.txt bez zakazów |
+| **Carrière International** (carriere.international) | agencja (KRAZ 691) | NL | 106 | 100 | REST API WordPressa + strona oferty; **pracodawca z tytułu** (Arvato, DSV, Jumbo, Albert Heijn, Hoogvliet) | robots.txt bez zakazów |
+| **Gastamo Job Service** (gastamo.pl) | agencja | DE, AT, CH | 40 | 13 | REST API WordPressa + strona oferty, tylko oferty z ostatnich 45 dni; **pracodawca z treści** („firma X GmbH poszukuje…”) | robots.txt bez zakazów |
 | **NAV**, norweski urząd pracy | oficjalne API państwowe | NO | 571 | 10 | oficjalny feed NAV (pam-stilling-feed), proste zawody wg kodu STYRK08 (51, 6, 7, 8, 9), nieaktywne ogłoszenia automatycznie wygaszane | bezpłatne, [warunki NAV](https://arbeidsplassen.nav.no/vilkar-api); teraz publiczny token, **docelowo prywatny token (mail do NAV)** |
 | **Platsbanken / JobTech**, szwedzki urząd pracy | oficjalne API państwowe | SE | 578 | 5 | JobSearch API, 16 prostych zawodów | CC0 wg briefu (domena z warunkami niedostępna z serwera, do potwierdzenia) |
 | Kursy walut **NBP** | oficjalne API | – | – | – | tabela A codziennie | dane publiczne |
 
-**Ważna obserwacja:** państwowe urzędy pracy (Szwecja, Norwegia) prawie nigdy nie podają kwot, bo płace wynikają z układów zbiorowych. **Konkretne stawki publikują agencje**, dlatego najwięcej dobrze płatnych ofert z kwotami pochodzi od Silverhand, AB Job Service i Eurokontakt. Z urzędów pracy bierzemy masę ofert i bazę pracodawców.
+**Ważna obserwacja:** państwowe urzędy pracy (Szwecja, Norwegia) prawie nigdy nie podają kwot, bo płace wynikają z układów zbiorowych. **Konkretne stawki publikują agencje**, dlatego najwięcej dobrze płatnych ofert z kwotami pochodzi od Silverhand, Carrière International, AB Job Service, Gastamo i Eurokontakt. Z urzędów pracy bierzemy masę ofert i bazę pracodawców.
 
 ## Katalog pracodawców i agencji (kontakty)
 - **Pracodawcy z ofert:** 909 firm, budowane automatycznie (nazwa, kraj, miasto, strona www, numer rejestrowy z NAV, branża, liczba ofert). **171 z firmowym kontaktem** (132 e-maile ogólne typu post@/jobb@, 115 telefonów), zbieranym ze stron firm z poszanowaniem robots.txt. Adresów imiennych nie zapisujemy. Panel: CRM → Pracodawcy.
@@ -54,6 +58,8 @@ Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 | **Polish Workers** (polishworkers.pl) | **wyłączone 2026-11-29**: brak potwierdzenia wpisu do KRAZ, strona prowadzona przez osobę fizyczną, oferty mieszane (m.in. IT). Adapter gotowy; włączymy po weryfikacji telefonicznej |
 | Covebo | większość ofert to praca w Polsce; wymaga filtra kraju |
 | Eastgate Recruitment | API ma tylko oferty z 2022 r. |
+| Teamtailor (system rekrutacyjny m.in. SalMar) | robots.txt zabrania pobierania (`Disallow: /`, `ai-input=no`); norweskich pracodawców mamy i tak przez NAV |
+| PrismaWorx (KRAZ 23700) | oferty w API ostatnio aktualizowane 4–8 miesięcy temu, niepewna aktualność; zostaje w CRM |
 | Adzuna API | wymaga licencji komercyjnej dla płatnej subskrypcji; zakaz kontaktu z pracodawcami z ich ofert (koliduje z CRM) |
 | Personnel Service | praca w Polsce |
 | Lapland Staff (Laponia) | zimowa rekrutacja zamknięta (1 oferta); adapter przed sezonem letnim (II–IV) |
