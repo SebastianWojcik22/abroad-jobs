@@ -7,8 +7,8 @@
   "nav.settings": "Ustawienia",
   "login.title": "Zaloguj się",
   "login.email": "Adres e-mail",
-  "login.submit": "Wyślij link logowania",
-  "login.sent": "Sprawdź skrzynkę – wysłaliśmy link do {email}.",
+  "login.submit": "Wyślij kod logowania",
+  "login.sent": "Wysłaliśmy maila na {email}. Wpisz 6-cyfrowy kod z wiadomości (albo kliknij link w mailu).",
   "login.error": "Nie udało się wysłać linku: {message}",
   "auth.noAccess.title": "Brak dostępu",
   "auth.noAccess.body": "Konto {email} nie jest na liście użytkowników panelu. Poproś właściciela o dodanie.",
@@ -53,5 +53,10 @@
   "jobs.accommodation.paidCost": "zakwaterowanie płatne: {cost} {currency}/{period}",
   "period.day": "dzień",
   "period.week": "tydz.",
-  "period.month": "mies."
+  "period.month": "mies.",
+  "login.code": "Kod z maila",
+  "login.verify": "Zaloguj",
+  "login.codeError": "Kod nieprawidłowy lub wygasł: {message}",
+  "login.changeEmail": "Zmień adres e-mail",
+  "login.rateLimit": "Limit wysyłki maili został chwilowo przekroczony. Spróbuj ponownie za kilkanaście minut."
 }
