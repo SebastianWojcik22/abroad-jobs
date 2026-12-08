@@ -8,7 +8,7 @@ const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
 export default function Terms() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 text-sm leading-relaxed">
-      <Link href="/" className="text-accent">
+      <Link href="/pl" className="text-accent">
         ← Strona główna
       </Link>
       <h1 className="mt-4 mb-4 text-2xl font-bold">Regulamin (wersja robocza)</h1>

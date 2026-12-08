@@ -58,7 +58,7 @@ function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <Link href="/" className="flex h-11 items-center self-start text-sm font-medium text-accent">
+      <Link href="/pl" className="flex h-11 items-center self-start text-sm font-medium text-accent">
         {t('login.back')}
       </Link>
       <div className="my-auto py-6">

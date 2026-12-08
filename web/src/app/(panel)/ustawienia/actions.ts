@@ -35,5 +35,5 @@ export async function saveCountry(f: FormData) {
     );
   if (error) throw new Error(error.message);
   revalidatePath('/ustawienia');
-  revalidatePath('/');
+  revalidatePath('/pl');
 }

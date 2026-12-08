@@ -36,7 +36,7 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
         : t(`buy.f${n}`);
   return (
     <main className="wrap s-buy" id="top">
-      <Link href="/" className="s-back">
+      <Link href="/pl" className="s-back">
         {t('buy.back')}
       </Link>
       <h1>{offers ? t('buy.titleN', offers) : t('buy.title')}</h1>
