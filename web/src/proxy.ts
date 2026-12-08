@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/auth/callback', '/manifest.webmanifest', '/sw.js'];
+const PUBLIC_PATHS = ['/login', '/auth/callback', '/manifest.webmanifest', '/sw.js', '/kup', '/regulamin', '/api/stripe', '/premium', '/start'];
+const PUBLIC_EXACT = ['/'];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -25,7 +26,7 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  if (!user && !PUBLIC_PATHS.some((p) => path.startsWith(p))) {
+  if (!user && !PUBLIC_EXACT.includes(path) && !PUBLIC_PATHS.some((p) => path.startsWith(p))) {
     const login = request.nextUrl.clone();
     login.pathname = '/login';
     return NextResponse.redirect(login);

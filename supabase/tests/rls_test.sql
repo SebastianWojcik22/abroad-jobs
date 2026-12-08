@@ -23,5 +23,25 @@ select pg_temp.assert((select hours_per_week from country_settings where country
 reset role;
 set role anon;
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi ofert');
+-- subskrybent: widzi tylko zatwierdzone oferty, nie widzi źródeł ani CRM
+reset role;
+insert into sources (slug, name, type) values ('t_src', 'T', 'api');
+insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
+select 'h1', id, 'Zatwierdzona', 'Firma', 'NL', 'https://x', 'approved' from sources where slug = 't_src';
+insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
+select 'h2', id, 'Do przejrzenia', 'Firma', 'NL', 'https://x', 'pending' from sources where slug = 't_src';
+insert into subscribers (email, status) values ('sub@example.com', 'active'), ('old@example.com', 'canceled');
+grant execute on function public_teasers(int), public_stats() to anon;
+set role authenticated;
+set request.jwt.claims = '{"email":"sub@example.com"}';
+select pg_temp.assert((select count(*) from jobs) = 1, 'subskrybent widzi tylko zatwierdzone');
+select pg_temp.assert((select count(*) from sources) = 0, 'subskrybent nie widzi źródeł');
+select pg_temp.assert((select count(*) from agencies) = 0, 'subskrybent nie widzi CRM');
+set request.jwt.claims = '{"email":"old@example.com"}';
+select pg_temp.assert((select count(*) from jobs) = 0, 'wygasła subskrypcja nie widzi ofert');
+reset role;
+set role anon;
+select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi zajawki zatwierdzonych');
+select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 reset role;
 select 'RLS OK';
