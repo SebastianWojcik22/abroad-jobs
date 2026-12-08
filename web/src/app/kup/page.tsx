@@ -6,6 +6,9 @@ import { startCheckout } from './actions';
 
 export const dynamic = 'force-dynamic';
 
+const primary =
+  'flex h-14 w-full items-center justify-center rounded-2xl bg-accent text-lg font-bold text-white shadow-[0_6px_20px_-6px] shadow-accent/60 transition-transform active:scale-[0.98] dark:text-black';
+
 export default async function BuyPage({ searchParams }: { searchParams: Promise<{ soon?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
@@ -14,38 +17,52 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
   } = await supabase.auth.getUser();
   const ready = stripeConfigured();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10">
-      <Link href="/" className="mb-6 text-sm text-accent">
-        ← Oferty
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
+      <Link href="/" className="flex h-11 items-center self-start text-sm font-medium text-accent">
+        {t('buy.back')}
       </Link>
-      <h1 className="text-2xl font-extrabold">{t('buy.title')}</h1>
-      <p className="mt-2 text-3xl font-bold text-accent">{t('buy.price', { price: PRICE_LABEL })}</p>
-      <p className="mt-3 text-sm text-muted">{t('buy.points')}</p>
-      {!ready || sp.soon ? (
-        <p className="mt-6 rounded-2xl border border-border bg-card p-4">{t('buy.soon')}</p>
-      ) : !user ? (
-        <>
-          <p className="mt-6 text-sm">{t('buy.loginFirst')}</p>
-          <Link
-            href="/login?next=/kup"
-            className="mt-3 flex h-14 items-center justify-center rounded-2xl bg-accent text-lg font-bold text-white dark:text-black"
-          >
-            {t('login.submit')}
+      <div className="my-auto py-6">
+        <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-tight">{t('buy.title')}</h1>
+        <section className="mt-5 rounded-3xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <p className="text-4xl font-extrabold tracking-tight text-accent tabular-nums">{PRICE_LABEL}</p>
+          <p className="mt-1 text-sm text-muted">{t('buy.perMonth')}</p>
+          <ul className="mt-5 space-y-3">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <li key={n} className="flex gap-3 text-[0.9375rem] leading-snug">
+                <span
+                  aria-hidden
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent"
+                >
+                  ✓
+                </span>
+                {t(`buy.f${n}`)}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6">
+            {!ready || sp.soon ? (
+              <p className="rounded-2xl bg-accent-soft p-4 text-sm leading-relaxed">{t('buy.soon')}</p>
+            ) : !user ? (
+              <>
+                <p className="mb-3 text-sm text-muted">{t('buy.loginFirst')}</p>
+                <Link href="/login?next=/kup" className={primary}>
+                  {t('login.submit')}
+                </Link>
+              </>
+            ) : (
+              <form action={startCheckout}>
+                <button className={primary}>{t('buy.go')}</button>
+              </form>
+            )}
+          </div>
+        </section>
+        <p className="mt-4 text-xs leading-relaxed text-muted">
+          {t('buy.legal')}{' '}
+          <Link href="/regulamin" className="underline underline-offset-2">
+            Regulamin
           </Link>
-        </>
-      ) : (
-        <form action={startCheckout} className="mt-6">
-          <button className="h-14 w-full rounded-2xl bg-accent text-lg font-bold text-white active:scale-[0.98] dark:text-black">
-            {t('buy.go')}
-          </button>
-        </form>
-      )}
-      <p className="mt-4 text-xs text-muted">
-        {t('buy.legal')}{' '}
-        <Link href="/regulamin" className="underline">
-          Regulamin
-        </Link>
-      </p>
+        </p>
+      </div>
     </main>
   );
 }

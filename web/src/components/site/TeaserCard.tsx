@@ -20,6 +20,8 @@ export interface Teaser {
   min_wage_period?: 'hour' | 'month' | null;
 }
 
+const chip = 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium';
+
 export function TeaserCard({
   job,
   country,
@@ -50,40 +52,39 @@ export function TeaserCard({
           hours,
         )
       : null;
+  const acc = job.accommodation === 'included' ? 'site.accIncluded' : job.accommodation === 'paid' ? 'site.accPaid' : null;
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <p className="text-sm text-muted">
-        {country?.flag ?? '🌍'} {country?.name_pl ?? job.country}
-      </p>
-      <h3 className="mt-0.5 text-lg leading-snug font-semibold">{job.title}</h3>
-      {job.experience_level === 'none' && (
-        <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
-          {t('level.none')}
-        </span>
-      )}
-      {sv ? (
-        <p className="mt-2 text-xl font-bold text-accent">{sv.text}</p>
-      ) : mw ? (
-        <div className="mt-2">
-          <p className="text-xl font-bold text-accent">{t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') })}</p>
-          <p className="text-xs text-muted">{t('jobs.minWage.note')}</p>
+    <article className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className="p-4 pb-3">
+        <div className="flex items-center justify-between gap-3 text-sm text-muted">
+          <span className="truncate">
+            <span aria-hidden>{country?.flag ?? '🌍'}</span> {country?.name_pl ?? job.country}
+          </span>
+          {job.category && job.category !== 'other' && (
+            <span className="shrink-0 text-xs">{t(`cat.${job.category}`)}</span>
+          )}
         </div>
-      ) : (
-        <p className="mt-2 text-sm text-muted italic">{t('jobs.noSalary')}</p>
-      )}
-      {(job.accommodation === 'included' || job.accommodation === 'paid') && (
-        <p className="mt-1 text-sm">🏠 {job.accommodation === 'included' ? 'zakwaterowanie zapewnione' : 'zakwaterowanie płatne'}</p>
-      )}
-      <div className="relative mt-3 select-none" aria-hidden>
-        <div className="space-y-1.5 blur-[5px]">
-          <p className="text-sm">Pracodawca: ████████ ███████</p>
-          <p className="text-sm">Miasto: {job.city ? '█'.repeat(Math.min(job.city.length, 12)) : '██████'}</p>
-          <p className="text-sm">Opis stanowiska, wymagania i link do aplikowania ██████ ████ ███████</p>
-        </div>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="rounded-full bg-fg/85 px-3 py-1.5 text-xs font-semibold text-bg">{t('site.locked')}</span>
-        </div>
+        <h3 className="mt-1.5 text-[1.0625rem] leading-snug font-semibold">{job.title}</h3>
+        {sv ? (
+          <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-accent tabular-nums">{sv.text}</p>
+        ) : mw ? (
+          <div className="mt-2.5">
+            <p className="text-2xl font-extrabold tracking-tight text-accent tabular-nums">
+              {t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') })}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">{t('jobs.minWage.note')}</p>
+          </div>
+        ) : (
+          <p className="mt-2.5 text-sm text-muted italic">{t('jobs.noSalary')}</p>
+        )}
+        {(job.experience_level === 'none' || acc) && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {job.experience_level === 'none' && <span className={`${chip} bg-accent-soft text-accent`}>{t('level.none')}</span>}
+            {acc && <span className={`${chip} bg-bg text-fg`}>{t(acc)}</span>}
+          </div>
+        )}
       </div>
+      <p className="border-t border-border bg-bg/60 px-4 py-2.5 text-xs text-muted">{t('site.locked')}</p>
     </article>
   );
 }

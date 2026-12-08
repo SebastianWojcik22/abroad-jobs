@@ -7,6 +7,8 @@
   --muted: #6b7280;
   --accent: #0f766e;
   --border: #e5e7eb;
+  --accent-soft: #e6f4f1;
+  --ink: #0b1f1c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,6 +18,8 @@
     --muted: #9ca3af;
     --accent: #2dd4bf;
     --border: #273040;
+    --accent-soft: #10302c;
+    --ink: #04110f;
   }
 }
 
@@ -26,6 +30,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-border: var(--border);
+  --color-accent-soft: var(--accent-soft);
+  --color-ink: var(--ink);
 }
 
 html,
@@ -36,6 +42,18 @@ body {
 }
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
 }
 
 @keyframes loadbar {
