@@ -19,7 +19,12 @@ from app.pipeline import clean_website
 
 log = logging.getLogger(__name__)
 
-OVERPASS_URLS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+OVERPASS_URLS = (
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+)
 OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 
 # tag OSM -> branża w katalogu pracodawców
@@ -115,7 +120,9 @@ def _overpass(c: httpx.Client, query: str) -> dict[str, Any]:
             r.raise_for_status()
             data = r.json()
             log.info("Overpass %s: HTTP %s, %d B, remark=%s, body=%s", url, r.status_code, len(r.content),
-                     (data.get("remark") or "")[:200], r.text[:300])  # fmt: skip
+                     (data.get("remark") or "")[:200], r.text[:120] if len(r.content) < 500 else "…")  # fmt: skip
+            if data.get("error"):
+                raise RuntimeError(f"Overpass: {str(data['error'])[:200]}")
             if data.get("remark") and not data.get("elements"):
                 raise RuntimeError(f"Overpass: {data['remark'][:200]}")
             return data
