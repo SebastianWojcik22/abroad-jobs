@@ -39,7 +39,7 @@ def build_queries(country: str, restaurants: bool = True, timeout: int = 300) ->
     """Osobne, małe zapytania (Overpass odrzuca zbyt duże). Kontakt filtrujemy po stronie Pythona."""
     head = (
         f"[out:json][timeout:{timeout}][maxsize:1073741824];\n"
-        f'area["ISO3166-1"="{country.upper()}"][admin_level=2]->.a;\n'
+        f'rel["ISO3166-1"="{country.upper()}"]["admin_level"="2"]["type"="boundary"];map_to_area->.a;\n'
     )
     parts = ['nwr(area.a)["tourism"~"^(hotel|motel|hostel|guest_house)$"]["name"];',
              'nwr(area.a)["tourism"~"^(alpine_hut|chalet|camp_site)$"]["name"];']  # fmt: skip

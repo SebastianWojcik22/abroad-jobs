@@ -3,7 +3,7 @@ from app.osm import build_queries, clean_phone, generic_email, parse_elements
 
 def test_query_targets_country_and_tourism():
     q = "\n".join(build_queries("ch"))
-    assert '"ISO3166-1"="CH"' in q and "alpine_hut" in q and '"amenity"="restaurant"' in q
+    assert '"ISO3166-1"="CH"' in q and "map_to_area" in q and "alpine_hut" in q and '"amenity"="restaurant"' in q
     assert len(build_queries("CH", restaurants=False)) == 2
 
 
