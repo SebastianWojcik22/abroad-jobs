@@ -10,8 +10,12 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score]
+        options: [all, fx, ingest, enrich, score, osm]
         default: all
+      country:
+        description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
+        type: string
+        default: 'CH'
 
 concurrency:
   group: daily
@@ -41,6 +45,9 @@ jobs:
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200
+      - name: Katalog pracodawców z OpenStreetMap
+        if: inputs.step == 'osm'
+        run: python -m app osm --country ${{ inputs.country }}
       - name: Tylko przeliczenie ocen i klasyfikacji (bez pobierania)
         if: inputs.step == 'score'
         run: python -m app score
