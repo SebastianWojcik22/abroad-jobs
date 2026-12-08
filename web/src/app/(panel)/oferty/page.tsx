@@ -4,7 +4,7 @@ import { Card, PageTitle } from '@/components/Card';
 import { ReviewButtons } from '@/components/ReviewButtons';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
-import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
+import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 import { CATS, LEVELS, parseCat, parseLevel } from '@/lib/filters';
@@ -39,7 +39,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   if (country) q = q.eq('country', country);
   if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
-  const [{ data: jobs, count }, fx, countries] = await Promise.all([q, getFx(supabase), getCountries(supabase)]);
+  const [{ data: jobs, count }, fx, countries, minWages] = await Promise.all([
+    q,
+    getFx(supabase),
+    getCountries(supabase),
+    getMinWages(supabase),
+  ]);
   const href = (p: Search) => {
     const s = new URLSearchParams();
     const st = p.status ?? status;
@@ -62,6 +67,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageTitle>{t('jobs.title')}</PageTitle>
+      {canEdit && (
+        <Link
+          href="/oferty/nowa"
+          className="mb-4 flex h-12 items-center justify-center rounded-xl border border-dashed border-border text-sm font-medium"
+        >
+          {t('jobs.manual.add')}
+        </Link>
+      )}
 
       <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {REVIEW_TABS.map((s) => (
@@ -174,7 +187,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     </p>
                     <p className="mt-0.5 text-lg leading-snug font-semibold">{j.title}</p>
                     <div className="mt-2">
-                      <SalaryLine salary={salary} rates={fx.rates} hours={c?.hours_per_week ?? DEFAULT_HOURS} />
+                      <SalaryLine
+                        salary={salary}
+                        rates={fx.rates}
+                        hours={c?.hours_per_week ?? DEFAULT_HOURS}
+                        minWage={minWageFor(minWages, j)}
+                      />
                     </div>
                     <AccommodationLine job={j} className="mt-1 text-sm text-muted" />
                     {j.experience_level && (

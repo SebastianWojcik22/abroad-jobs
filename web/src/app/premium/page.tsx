@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { SalaryLine } from '@/components/SalaryLine';
 import { shortDescription } from '@/lib/content';
-import { DEFAULT_HOURS, getCountries, getFx } from '@/lib/jobs';
+import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 import { openBillingPortal } from '../kup/actions';
@@ -23,10 +23,11 @@ export default async function PremiumPage() {
       </main>
     );
   }
-  const [{ data: isSub }, fx, countries] = await Promise.all([
+  const [{ data: isSub }, fx, countries, minWages] = await Promise.all([
     supabase.rpc('is_subscriber'),
     getFx(supabase),
     getCountries(supabase),
+    getMinWages(supabase),
   ]);
   if (!isSub) {
     return (
@@ -44,7 +45,7 @@ export default async function PremiumPage() {
   const { data: jobs } = await supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, description, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, pay_score',
+      'id, title, employer_name, country, city, description, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, pay_score, category',
     )
     .eq('review_status', 'approved')
     .order('pay_score', { ascending: false, nullsFirst: false })
@@ -82,6 +83,7 @@ export default async function PremiumPage() {
                     }}
                     rates={fx.rates}
                     hours={c?.hours_per_week ?? DEFAULT_HOURS}
+                    minWage={minWageFor(minWages, j)}
                   />
                 </div>
                 <AccommodationLine job={j} className="mt-1 text-sm" />

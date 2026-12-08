@@ -1,5 +1,6 @@
 import { salaryView, type SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
+import { minWageView } from '@/components/SalaryLine';
 
 export interface Teaser {
   id: string;
@@ -14,6 +15,9 @@ export interface Teaser {
   accommodation: string | null;
   experience_level?: string | null;
   category?: string | null;
+  min_wage_amount?: number | null;
+  min_wage_currency?: string | null;
+  min_wage_period?: 'hour' | 'month' | null;
 }
 
 export function TeaserCard({
@@ -38,6 +42,14 @@ export function TeaserCard({
     rates,
     hours,
   );
+  const mw =
+    !sv && job.min_wage_amount != null && job.min_wage_currency
+      ? minWageView(
+          { amount: Number(job.min_wage_amount), currency: job.min_wage_currency, period: job.min_wage_period ?? 'hour' },
+          rates,
+          hours,
+        )
+      : null;
   return (
     <article className="relative overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm">
       <p className="text-sm text-muted">
@@ -51,6 +63,11 @@ export function TeaserCard({
       )}
       {sv ? (
         <p className="mt-2 text-xl font-bold text-accent">{sv.text}</p>
+      ) : mw ? (
+        <div className="mt-2">
+          <p className="text-xl font-bold text-accent">{t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') })}</p>
+          <p className="text-xs text-muted">{t('jobs.minWage.note')}</p>
+        </div>
       ) : (
         <p className="mt-2 text-sm text-muted italic">{t('jobs.noSalary')}</p>
       )}

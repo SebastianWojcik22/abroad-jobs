@@ -33,6 +33,29 @@ export async function getCountries(supabase: SupabaseClient): Promise<Record<str
   return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
 }
 
+export interface MinWage {
+  amount: number;
+  currency: string;
+  period: 'hour' | 'month';
+}
+
+/** Oficjalne minimalne stawki branżowe (sector_min_wages), klucz "KRAJ:kategoria". */
+export async function getMinWages(supabase: SupabaseClient): Promise<Record<string, MinWage>> {
+  const { data } = await supabase
+    .from('sector_min_wages')
+    .select('country, category, amount, currency, period')
+    .eq('is_active', true);
+  return Object.fromEntries(
+    (data ?? []).map((w) => [`${w.country}:${w.category}`, { amount: Number(w.amount), currency: w.currency, period: w.period }]),
+  );
+}
+
+/** Minimum branżowe tylko dla ofert bez własnej stawki. */
+export const minWageFor = (
+  map: Record<string, MinWage>,
+  j: { country: string; category?: string | null; salary_min?: unknown },
+): MinWage | undefined => (j.salary_min == null && j.category ? map[`${j.country}:${j.category}`] : undefined);
+
 export const DEFAULT_HOURS = 40;
 
 export const fmtDate = (iso: string | null | undefined) =>
