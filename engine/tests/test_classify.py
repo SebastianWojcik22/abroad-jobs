@@ -16,6 +16,10 @@ from app.classify import classify
         ("Tømrer", "", {"categoryList": [{"categoryType": "STYRK08", "code": "7115"}]}, ("specialist", "construction")),
         ("Pracownik przetwórstwa rybnego", "Przeszkolimy na miejscu", None, ("none", "fish")),
         ("Kelner/kelnerka – hotel w Alpach", "", None, ("some", "hospitality")),
+        ("ZBIERACZ ZAMÓWIEŃ Z EPT (M/K) – DZIAŁ AGF – LIDL", "", None, ("none", "warehouse")),
+        ("WYKŁADANIE TOWARU (PRACA BEZ JĘZYKA) (M/K)", "", None, ("none", "warehouse")),
+        ("Osoba do prac w kamieniołomach", "", None, ("some", "construction")),
+        ("Monter instalacji fotowoltaicznych, Neuenkirchen", "", None, ("specialist", "construction")),
     ],
 )
 def test_classify(title, desc, payload, expected):

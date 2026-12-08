@@ -45,15 +45,15 @@ EXP_REQUIRED = RX(
 CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     ("fish", RX(r"ryb|łoso|loso|fisk|fish|filet|laks|salmon|sjømat|seafood")),
     (
-        "harvest",
+        "warehouse",
         RX(
-            r"zbi[óo]r|zbiera|harvest|plock|bärplock|szklarn|greenhouse|farm|gospodarstw|rolni|ogrod|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winn|lantarbet|djursköt|røkter|zwierz|bydł|krow|renifer|husky"
+            r"magazyn|warehouse|lager|order\s*picker|kompleta|zbieracz\s+zam|zam[óo]wie|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown|towar|wykładani|wykladani|reg[ałl]"
         ),
     ),
     (
-        "warehouse",
+        "harvest",
         RX(
-            r"magazyn|warehouse|lager|order\s*picker|kompleta|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown"
+            r"zbi[óo]r(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|farm|gospodarstw|rolni|ogrod|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winn|lantarbet|djursköt|røkter|zwierz|bydł|krow|renifer|husky"
         ),
     ),
     ("cleaning", RX(r"sprz[ąa]ta|cleaner|renhold|städ|lokalvård|pralni|laundry|myj|housekeep|pokojow")),
@@ -66,7 +66,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "construction",
         RX(
-            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz"
+            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo"
         ),
     ),
     ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport|c\+e|hgv|lastebil|lastbil")),
