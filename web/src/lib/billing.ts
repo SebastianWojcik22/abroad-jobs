@@ -13,7 +13,7 @@ export function stripe() {
   return new Stripe(key);
 }
 
-export const PRICE_LABEL = process.env.NEXT_PUBLIC_PRICE_LABEL ?? '39 zł / miesiąc';
+export const PRICE_LABEL = process.env.NEXT_PUBLIC_PRICE_LABEL ?? '39 zł/mies.';
 
 /** Klient z kluczem serwisowym – TYLKO po stronie serwera (webhook). Omija RLS. */
 export function supabaseAdmin() {

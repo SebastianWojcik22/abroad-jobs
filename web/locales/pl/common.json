@@ -156,7 +156,7 @@
   "site.hero": "Dobrze płatna praca za granicą. Sprawdzone oferty w jednym miejscu.",
   "site.sub": "Codziennie zbieramy oferty od legalnych agencji i urzędów pracy w Holandii, Niemczech, Austrii, Norwegii i innych krajach. Kwoty przeliczone na złotówki, tylko aktualne ogłoszenia.",
   "site.stats": "{approved} sprawdzonych ofert · {countries} krajów · {salary} z podaną stawką",
-  "site.cta": "🔓 Odblokuj wszystkie oferty – {price}",
+  "site.cta": "🔓 Odblokuj oferty · {price}",
   "site.ctaShort": "Odblokuj",
   "site.locked": "🔒 Pracodawca, opis i link do aplikowania – po odblokowaniu",
   "site.how.title": "Jak to działa",

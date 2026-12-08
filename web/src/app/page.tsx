@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 const ctaCls =
-  'flex h-14 w-full items-center justify-center rounded-2xl bg-accent px-6 text-lg font-bold text-white shadow-md active:scale-[0.98] dark:text-black';
+  'flex h-14 w-full items-center justify-center text-center rounded-2xl bg-accent px-6 text-lg font-bold text-white shadow-md active:scale-[0.98] dark:text-black';
 
 export default async function Home() {
   const supabase = await createClient();
