@@ -4,22 +4,41 @@ import { getCountries } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 
-type Search = { country?: string; q?: string };
+type Search = { country?: string; q?: string; contact?: string; page?: string };
+
+const PAGE = 100;
 
 export default async function EmployersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
-  const q = (sp.q ?? '').trim().slice(0, 60);
+  const q = (sp.q ?? '').trim().slice(0, 60).replace(/[%_,()]/g, '');
+  const contact = sp.contact === 'email' || sp.contact === 'any' ? sp.contact : null;
+  const page = Math.max(0, Math.min(500, Number.parseInt(sp.page ?? '0', 10) || 0));
   const supabase = await createClient();
   let query = supabase
     .from('employers')
     .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, jobs(count)', { count: 'exact' })
     .eq('jobs.review_status', 'pending')
     .order('last_seen_at', { ascending: false })
-    .limit(150);
+    .order('name')
+    .range(page * PAGE, page * PAGE + PAGE - 1);
   if (country) query = query.eq('country', country);
-  if (q) query = query.ilike('name', `%${q.replace(/[%_]/g, '')}%`);
+  if (q) query = query.or(`name.ilike.%${q}%,city.ilike.%${q}%,industry.ilike.%${q}%`);
+  if (contact === 'email') query = query.not('contact_email', 'is', null);
+  if (contact === 'any') query = query.or('contact_email.not.is.null,contact_phone.not.is.null');
   const [{ data: employers, count }, countries] = await Promise.all([query, getCountries(supabase)]);
+  const href = (p: Search) => {
+    const u = new URLSearchParams();
+    const c = p.country === undefined ? country : p.country;
+    if (c) u.set('country', c);
+    if (q) u.set('q', q);
+    const ct = p.contact === undefined ? contact : p.contact;
+    if (ct) u.set('contact', ct);
+    if (p.page && p.page !== '0') u.set('page', p.page);
+    const qs = u.toString();
+    return `/crm/pracodawcy${qs ? `?${qs}` : ''}`;
+  };
+  const pages = Math.ceil((count ?? 0) / PAGE);
 
   return (
     <>
@@ -35,6 +54,7 @@ export default async function EmployersPage({ searchParams }: { searchParams: Pr
       <p className="mb-3 text-xs text-muted">{t('employers.help')}</p>
       <form className="mb-3">
         {country && <input type="hidden" name="country" value={country} />}
+        {contact && <input type="hidden" name="contact" value={contact} />}
         <input
           name="q"
           defaultValue={q}
@@ -43,16 +63,27 @@ export default async function EmployersPage({ searchParams }: { searchParams: Pr
         />
       </form>
       <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        <Link href="/crm/pracodawcy" className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${!country ? 'bg-fg text-bg' : 'border border-border'}`}>
+        <Link href={href({ country: '' })} className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${!country ? 'bg-fg text-bg' : 'border border-border'}`}>
           {t('jobs.filter.allCountries')}
         </Link>
         {Object.values(countries).map((c) => (
           <Link
             key={c.country}
-            href={`/crm/pracodawcy?country=${c.country}`}
+            href={href({ country: c.country })}
             className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${country === c.country ? 'bg-fg text-bg' : 'border border-border'}`}
           >
             {c.flag} {c.name_pl}
+          </Link>
+        ))}
+      </nav>
+      <nav className="mb-3 flex gap-2 text-sm">
+        {(['', 'any', 'email'] as const).map((ct) => (
+          <Link
+            key={ct || 'all'}
+            href={href({ contact: ct })}
+            className={`rounded-full px-3 py-1.5 ${(contact ?? '') === ct ? 'bg-fg text-bg' : 'border border-border'}`}
+          >
+            {t(`employers.contact.${ct || 'all'}`)}
           </Link>
         ))}
       </nav>
@@ -107,6 +138,26 @@ export default async function EmployersPage({ searchParams }: { searchParams: Pr
           })}
         </ul>
       )}
+      {pages > 1 && (
+        <nav className="mt-4 flex items-center justify-between text-sm">
+          {page > 0 ? (
+            <Link href={href({ page: String(page - 1) })} className="flex h-11 items-center rounded-xl border border-border px-4">
+              {t('employers.prev')}
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-muted">{t('employers.page', { page: page + 1, pages })}</span>
+          {page + 1 < pages ? (
+            <Link href={href({ page: String(page + 1) })} className="flex h-11 items-center rounded-xl border border-border px-4">
+              {t('employers.next')}
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
+      <p className="mt-4 text-xs text-muted">{t('employers.osm')}</p>
     </>
   );
 }
