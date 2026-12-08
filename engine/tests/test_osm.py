@@ -1,10 +1,30 @@
-from app.osm import build_queries, clean_phone, generic_email, parse_elements
+import pytest
+
+from app.osm import clean_phone, extract_file, generic_email, parse_elements, wanted
 
 
-def test_query_targets_country_and_tourism():
-    q = "\n".join(build_queries("ch"))
-    assert '"ISO3166-1"="CH"' in q and "map_to_area" in q and "alpine_hut" in q and '"amenity"="restaurant"' in q
-    assert len(build_queries("CH", restaurants=False)) == 2
+def test_wanted_filters_tourism_with_contact():
+    assert wanted({"tourism": "hotel", "name": "A", "phone": "+41 1"})
+    assert not wanted({"tourism": "hotel", "name": "A"})  # bez kontaktu
+    assert not wanted({"amenity": "restaurant", "name": "B", "phone": "+41 1"})  # restauracja: tylko www/e-mail
+    assert wanted({"amenity": "restaurant", "name": "B", "website": "b.ch"})
+    assert not wanted({"amenity": "restaurant", "name": "B", "website": "b.ch"}, restaurants=False)
+    assert not wanted({"shop": "bakery", "name": "C", "website": "c.ch"})
+
+
+def test_extract_file(tmp_path):
+    pytest.importorskip("osmium")
+    f = tmp_path / "t.osm"
+    f.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?><osm version="0.6">'
+        '<node id="1" lat="46.0" lon="7.7" version="1"><tag k="tourism" v="hotel"/><tag k="name" v="Hotel Krone"/>'
+        '<tag k="email" v="info@krone.ch"/></node>'
+        '<node id="2" lat="46.0" lon="7.7" version="1"><tag k="shop" v="bakery"/><tag k="name" v="X"/></node>'
+        "</osm>",
+        encoding="utf-8",
+    )
+    els = extract_file(f)
+    assert [e["id"] for e in els] == [1] and els[0]["tags"]["email"] == "info@krone.ch"
 
 
 def test_generic_email_only():
