@@ -148,3 +148,18 @@ main > section { height: auto; min-height: 0; }
 .s-legal-dark { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--p-muted); }
 .s-legal-dark a { color: inherit; }
 @media (min-width: 640px) { .s-buy { max-width: 520px; margin: 0 auto; padding-top: 40px; } }
+
+/* ---------- liczby: sprzedaż skalą bazy ---------- */
+.s-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; }
+.s-stats div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 12px 10px; border-radius: 14px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .18); backdrop-filter: blur(8px); }
+.s-stats dt { font-size: 12px; line-height: 1.25; color: rgb(255 255 255 / .8); }
+.s-stats dd { margin: 0; font: 700 26px/1 var(--font-display); color: #fff; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.s-best small { margin-top: 4px; font-size: 13px; line-height: 1.4; color: rgb(255 255 255 / .85); }
+.s-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 20px; padding: 0; list-style: none; }
+.s-nums li { display: grid; align-content: start; gap: 6px; padding: 18px 16px; border-radius: 20px; background: #fff; border: 1px solid var(--s-line); }
+.s-nums b { font: 700 clamp(34px, 9vw, 52px)/1 var(--font-display); color: #a8640b; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.s-nums span { font-size: 15px; line-height: 1.35; color: var(--p-muted); }
+@media (min-width: 1024px) {
+  .s-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .s-stats { max-width: 560px; }
+}

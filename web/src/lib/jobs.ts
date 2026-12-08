@@ -8,6 +8,7 @@ export interface CountrySetting {
   name_pl: string;
   flag: string;
   hours_per_week: number;
+  showcase_rank?: number | null;
 }
 
 export interface FxSnapshot {
@@ -29,7 +30,7 @@ export async function getFx(supabase: SupabaseClient): Promise<FxSnapshot> {
 }
 
 export async function getCountries(supabase: SupabaseClient): Promise<Record<string, CountrySetting>> {
-  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week');
+  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week, showcase_rank');
   return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
 }
 

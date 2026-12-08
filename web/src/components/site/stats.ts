@@ -1,0 +1,55 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { PRICE_LABEL } from '@/lib/billing';
+
+/** Liczby na stronę sprzedażową – wyłącznie agregaty zatwierdzonych ofert z bazy. */
+export type SiteStats = {
+  approved: number;
+  countries: number;
+  with_salary: number;
+  employers: number;
+  acc_included: number;
+  no_experience: number;
+  new_week: number;
+};
+
+export async function getSiteStats(supabase: SupabaseClient): Promise<SiteStats | null> {
+  const { data } = await supabase.rpc('public_site_stats');
+  const row = (data as Record<keyof SiteStats, number | string>[] | null)?.[0];
+  if (!row) return null;
+  const n = (k: keyof SiteStats) => Number(row[k]) || 0;
+  return {
+    approved: n('approved'),
+    countries: n('countries'),
+    with_salary: n('with_salary'),
+    employers: n('employers'),
+    acc_included: n('acc_included'),
+    no_experience: n('no_experience'),
+    new_week: n('new_week'),
+  };
+}
+
+export const fmtInt = (n: number) => n.toLocaleString('pl-PL');
+
+/** Cena z etykiety („59 zł/mies.”) – do „mniej niż 2 zł dziennie”. */
+export function priceNumber(): number | null {
+  const price = Number.parseInt(PRICE_LABEL.replace(/\s/g, ''), 10);
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/** Najmniejsza pełna kwota w zł, od której dzienny koszt jest na pewno mniejszy. */
+export function dailyBelow(): number | null {
+  const price = priceNumber();
+  return price ? Math.floor(price / 30) + 1 : null;
+}
+
+/** Kraje z zatwierdzonymi ofertami: najpierw wg kolejności z panelu (najpiękniejsze), potem wg liczby ofert. */
+export async function getCountryOrder(
+  supabase: SupabaseClient,
+  known: Record<string, { showcase_rank?: number | null }>,
+): Promise<string[]> {
+  const { data } = await supabase.rpc('public_country_counts');
+  const rows = ((data as { country: string; offers: number | string }[] | null) ?? []).filter((r) => known[r.country]);
+  const n = (c: string) => Number(rows.find((r) => r.country === c)?.offers ?? 0);
+  const rank = (c: string) => known[c].showcase_rank ?? 1000;
+  return rows.map((r) => r.country).sort((a, b) => rank(a) - rank(b) || n(b) - n(a));
+}
