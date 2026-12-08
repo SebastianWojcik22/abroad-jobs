@@ -43,7 +43,7 @@ EXP_REQUIRED = RX(
 )
 
 CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
-    ("fish", RX(r"ryb|łoso|loso|fisk|fish|filet|laks|salmon|sjømat|seafood")),
+    ("fish", RX(r"\bryb|łoso|loso|\bfisk|fish|filet|\blaks|salmon|sjømat|seafood")),
     (
         "warehouse",
         RX(

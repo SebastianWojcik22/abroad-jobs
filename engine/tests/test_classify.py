@@ -17,6 +17,8 @@ from app.classify import classify
         ("Pracownik przetwórstwa rybnego", "Przeszkolimy na miejscu", None, ("none", "fish")),
         ("Kelner/kelnerka – hotel w Alpach", "", None, ("some", "hospitality")),
         ("ZBIERACZ ZAMÓWIEŃ Z EPT (M/K) – DZIAŁ AGF – LIDL", "", None, ("none", "warehouse")),
+        ("Zbieracz zamówień (M/K) – Centrum dystrybucji znanych marek", "", None, ("none", "warehouse")),
+        ("Filetowanie ryb – przetwórnia w Norwegii", "", None, ("none", "fish")),
         ("WYKŁADANIE TOWARU (PRACA BEZ JĘZYKA) (M/K)", "", None, ("none", "warehouse")),
         ("Osoba do prac w kamieniołomach", "", None, ("some", "construction")),
         ("Monter instalacji fotowoltaicznych, Neuenkirchen", "", None, ("specialist", "construction")),
