@@ -114,6 +114,8 @@ def _overpass(c: httpx.Client, query: str) -> dict[str, Any]:
             r = c.post(url, data={"data": query})
             r.raise_for_status()
             data = r.json()
+            log.info("Overpass %s: HTTP %s, %d B, remark=%s, osm_base=%s", url, r.status_code, len(r.content),
+                     (data.get("remark") or "")[:200], (data.get("osm3s") or {}).get("timestamp_osm_base"))  # fmt: skip
             if data.get("remark") and not data.get("elements"):
                 raise RuntimeError(f"Overpass: {data['remark'][:200]}")
             return data
