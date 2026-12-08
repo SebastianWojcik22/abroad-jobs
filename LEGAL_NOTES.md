@@ -25,3 +25,5 @@
 - [ ] Telefoniczny kontakt B2B: zgody marketingowe według prawa komunikacji elektronicznej (PKE).
 - [ ] Masowe maile: **wyłączone**. Ustalić, kiedy i na jakiej podstawie można wysyłać (PKE, zgoda na komunikację elektroniczną).
 - [ ] Subskrybenci: polityka prywatności, podmioty przetwarzające (Supabase, Vercel, Anthropic, Herohero/Stripe), transfery poza EOG.
+- [ ] **OpenStreetMap (katalog pracodawców, np. hotele w CH)**: licencja ODbL 1.0. Wymagane oznaczenie „© OpenStreetMap contributors”. Bierzemy tylko dane firmowe (nazwa, www, telefon firmy, e-mail ogólny – imienne odrzucamy). Gdyby baza kontaktów była udostępniana publicznie (np. subskrybentom jako lista), to jako baza pochodna podlega share-alike (udostępnienie na ODbL). Do CRM na własny użytek – bez ograniczeń.
+- [ ] **Szwajcaria**: leasing pracowników z zagranicy do CH jest zakazany (AVG). Oferty „polska agencja pracy tymczasowej → Szwajcaria” traktujemy jako ryzykowne. Patrz `sources/SZWAJCARIA.md`.

@@ -60,6 +60,33 @@ def cmd_score(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_osm(args: argparse.Namespace, settings: Settings) -> int:
+    from app.osm import fetch_osm, save_employers
+
+    total = 0
+    for country in args.country:
+        rows = fetch_osm(country, restaurants=not args.no_restaurants, user_agent=settings.user_agent)
+        with_email = sum(bool(r["contact_email"]) for r in rows)
+        log.info(
+            "OSM %s: %d firm (e-mail: %d, www: %d)",
+            country,
+            len(rows),
+            with_email,
+            sum(bool(r["website_url"]) for r in rows),
+        )
+        if args.dry_run or not settings.database_url:
+            print(json.dumps(rows[:20], ensure_ascii=False, indent=2))
+            continue
+        from app.db import connect
+
+        with connect(settings) as conn, conn.cursor() as cur:
+            cur.execute("select id from public.sources where slug = 'osm_employers'")
+            src = cur.fetchone()
+            total += save_employers(conn, str(src[0]) if src else None, rows)
+    log.info("Zapisano %d pracodawców z OSM", total)
+    return 0
+
+
 def cmd_enrich(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.enrich import enrich_employers
@@ -115,6 +142,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("enrich", help="Firmowe kontakty pracodawców ze stron www (tylko adresy ogólne)")
     p.add_argument("--limit", type=int, default=150)
     p.set_defaults(func=cmd_enrich)
+
+    p = sub.add_parser("osm", help="Katalog pracodawców (hotele, schroniska, restauracje) z OpenStreetMap")
+    p.add_argument("--country", nargs="+", default=["CH"], help="kody krajów, np. CH AT NO")
+    p.add_argument("--no-restaurants", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_osm)
 
     p = sub.add_parser("kraz", help="Import agencji kierujących do pracy za granicą z rejestru KRAZ")
     p.add_argument("--dry-run", action="store_true")
