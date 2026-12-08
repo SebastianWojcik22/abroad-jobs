@@ -1,4 +1,7 @@
-"""Katalog pracodawców z OpenStreetMap (ODbL, © OpenStreetMap contributors) przez Overpass API.
+"""Katalog pracodawców z OpenStreetMap (ODbL, © OpenStreetMap contributors).
+
+Dane: oficjalne wycinki krajów z Geofabrik (plik .osm.pbf), filtrowane lokalnie biblioteką pyosmium.
+(Publiczne serwery Overpass blokują współdzielone runnery GitHuba.)
 
 Bierzemy tylko dane FIRMOWE opublikowane w OSM: nazwa, miejscowość, strona www, telefon firmy,
 e-mail ogólny (info@, reception@...). Adresy imienne pomijamy (RODO) – tak samo jak w enrich.py.
@@ -9,6 +12,8 @@ from __future__ import annotations
 
 import logging
 import re
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -19,7 +24,12 @@ from app.pipeline import clean_website
 
 log = logging.getLogger(__name__)
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+GEOFABRIK = "https://download.geofabrik.de/{path}-latest.osm.pbf"
+GEOFABRIK_PATHS = {
+    "CH": "europe/switzerland", "AT": "europe/austria", "NO": "europe/norway", "IS": "europe/iceland",
+    "SE": "europe/sweden", "DK": "europe/denmark", "FI": "europe/finland", "NL": "europe/netherlands",
+    "BE": "europe/belgium", "LU": "europe/luxembourg", "FO": "europe/faroe-islands", "LI": "europe/liechtenstein",
+}  # fmt: skip
 OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 
 # tag OSM -> branża w katalogu pracodawców
@@ -35,19 +45,19 @@ INDUSTRY = {
 }
 
 
-def build_query(country: str, restaurants: bool = True, timeout: int = 300) -> str:
-    """Obiekty z nazwą i przynajmniej jednym kontaktem (www / e-mail / telefon)."""
-    tourism = "hotel|motel|hostel|guest_house|alpine_hut|chalet|camp_site"
-    contact = ['["website"]', '["contact:website"]', '["email"]', '["contact:email"]', '["phone"]', '["contact:phone"]']
-    parts = [f'nwr(area.a)["tourism"~"^({tourism})$"]["name"]{c};' for c in contact]
-    if restaurants:  # restauracje tylko z www lub e-mailem (jest ich bardzo dużo)
-        parts += [f'nwr(area.a)["amenity"="restaurant"]["name"]{c};' for c in contact[:4]]
-    body = "\n  ".join(parts)
-    return (
-        f"[out:json][timeout:{timeout}];\n"
-        f'area["ISO3166-1"="{country.upper()}"][admin_level=2]->.a;\n'
-        f"(\n  {body}\n);\nout center tags;"
-    )
+TOURISM = {"hotel", "motel", "hostel", "guest_house", "alpine_hut", "chalet", "camp_site"}
+CONTACT_KEYS = ("website", "contact:website", "url", "email", "contact:email", "phone", "contact:phone")
+
+
+def wanted(tags: dict[str, str], restaurants: bool = True) -> bool:
+    """Obiekt z nazwą, w turystyce, z jakimkolwiek kontaktem (restauracje: tylko z www lub e-mailem)."""
+    if not tags.get("name"):
+        return False
+    if tags.get("tourism") in TOURISM:
+        return any(tags.get(k) for k in CONTACT_KEYS)
+    if restaurants and tags.get("amenity") == "restaurant":
+        return any(tags.get(k) for k in CONTACT_KEYS[:5])
+    return False
 
 
 def _first(tags: dict[str, str], *keys: str) -> str | None:
@@ -107,12 +117,50 @@ def parse_elements(data: dict[str, Any], country: str) -> list[dict[str, Any]]:
     return list(out.values())
 
 
+def extract_file(path: str | Path, restaurants: bool = True) -> list[dict[str, Any]]:
+    """Przegląd pliku .osm.pbf / .osm – tylko tagi (bez geometrii), więc szybko i bez dużej pamięci."""
+    import osmium  # pyosmium: instalowany tylko dla kroku osm
+
+    elements: list[dict[str, Any]] = []
+
+    class H(osmium.SimpleHandler):
+        def _take(self, kind: str, o: Any) -> None:
+            tags = {t.k: t.v for t in o.tags}
+            if wanted(tags, restaurants):
+                elements.append({"type": kind, "id": o.id, "tags": tags})
+
+        def node(self, o: Any) -> None:
+            if len(o.tags):
+                self._take("node", o)
+
+        def way(self, o: Any) -> None:
+            if len(o.tags):
+                self._take("way", o)
+
+        def relation(self, o: Any) -> None:
+            if len(o.tags):
+                self._take("relation", o)
+
+    H().apply_file(str(path))
+    return elements
+
+
 def fetch_osm(country: str, restaurants: bool = True, user_agent: str = "abroad-jobs-bot/0.1") -> list[dict[str, Any]]:
-    q = build_query(country, restaurants)
-    with httpx.Client(timeout=400, headers={"User-Agent": user_agent}) as c:
-        r = c.post(OVERPASS_URL, data={"data": q})
-        r.raise_for_status()
-        return parse_elements(r.json(), country)
+    path = GEOFABRIK_PATHS.get(country.upper())
+    if not path:
+        raise ValueError(f"Brak wycinka Geofabrik dla {country} (dodaj do GEOFABRIK_PATHS)")
+    url = GEOFABRIK.format(path=path)
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "extract.osm.pbf"
+        with httpx.stream("GET", url, timeout=600, follow_redirects=True, headers={"User-Agent": user_agent}) as r:
+            r.raise_for_status()
+            with f.open("wb") as out:
+                for chunk in r.iter_bytes(1 << 20):
+                    out.write(chunk)
+        log.info("Geofabrik %s: %.0f MB", country, f.stat().st_size / 1e6)
+        elements = extract_file(f, restaurants)
+    log.info("OSM %s: %d obiektów z kontaktem", country, len(elements))
+    return parse_elements({"elements": elements}, country)
 
 
 def save_employers(conn: psycopg.Connection, source_id: str | None, rows: list[dict[str, Any]]) -> int:
