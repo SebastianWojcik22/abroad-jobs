@@ -168,3 +168,22 @@ def test_country_detection_whole_words_only():
     assert detect_country("Osoba sprzątająca, Berwang, Austria") == "AT"
     assert detect_country("Spawacz (Holandia) (m / k / n)") == "NL"
     assert detect_country("Praca w Danii przy zbiorach") == "DK"
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # pole bez okresu, a dalej w tekście "tygodniowo" z innego zdania -> nie tydzień; z wysokości: miesiąc
+        ("2880-3500 EUR brutto\nPraca 5 dni, 40 godzin tygodniowo", (Decimal("2880"), Decimal("3500"), "EUR", "month")),
+        ("Wynagrodzenie: 17 EUR brutto", (Decimal("17"), None, "EUR", "hour")),
+        ("625-725 EUR netto / tydzień", (Decimal("625"), Decimal("725"), "EUR", "week")),
+    ],
+)
+def test_period_near_amount_or_unambiguous_magnitude(text, expected):
+    s = parse_salary(text)
+    assert (s.min, s.max, s.currency, s.period) == expected
+
+
+def test_ambiguous_magnitude_is_not_guessed():
+    assert parse_salary("Wynagrodzenie 700 EUR brutto") is None  # tydzień czy miesiąc? nie zgadujemy
+    assert parse_salary("2880 EUR brutto tygodniowo") is None  # nierealne tygodniowo -> odrzucone

@@ -43,6 +43,8 @@ def test_skips_ads_outside_sweden():
 def test_swedish_salary_and_housing_phrases():
     s = parse_salary("Timlön 145 kr/tim enligt avtal", kr_currency="SEK")
     assert (s.min, s.currency, s.period) == (145, "SEK", "hour")
-    assert parse_salary("Lön 145 kr", kr_currency="SEK") is None  # bez okresu nie zgadujemy
+    # bez okresu: 145 SEK (~13 EUR) realnie może być tylko stawką godzinową
+    assert parse_salary("Lön 145 kr", kr_currency="SEK").period == "hour"
+    assert parse_salary("Lön 9000 kr", kr_currency="SEK") is None  # ~780 EUR: tydzień czy miesiąc? nie zgadujemy
     assert parse_salary("145 kr/tim") is None  # bez wskazania kraju "kr" ignorujemy
     assert detect_accommodation("Fritt boende ingår under säsongen").status == "included"
