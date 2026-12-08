@@ -143,7 +143,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           </a>
           <a className="nav__logo" href="#top">
             <span className="mark mark--initial" aria-hidden="true">
-              P
+              G
             </span>
             {t('site.brand')}
           </a>
@@ -483,7 +483,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           <div className="s-foot">
             <a className="nav__logo" href="#top">
               <span className="mark mark--initial" aria-hidden="true">
-                P
+                G
               </span>
               {t('site.brand')}
             </a>
