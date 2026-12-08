@@ -34,26 +34,28 @@
   --color-ink: var(--ink);
 }
 
-html,
-body {
-  background: var(--bg);
-  color: var(--fg);
-  -webkit-tap-highlight-color: transparent;
-}
-body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  text-rendering: optimizeLegibility;
-}
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-details > summary {
-  list-style: none;
-}
-details > summary::-webkit-details-marker {
-  display: none;
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
 @keyframes loadbar {

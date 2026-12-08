@@ -49,4 +49,15 @@ select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
 reset role;
+insert into fx_rates (rate_date, from_currency, to_currency, rate) values ('2026-01-02', 'EUR', 'PLN', 4.2) on conflict do nothing;
+set role anon;
+select pg_temp.assert((select count(*) from fx_rates) > 0, 'anon widzi kursy NBP');
+select pg_temp.assert((select count(*) from country_settings) > 0, 'anon widzi włączone kraje');
+update country_settings set hours_per_week = 1;
+delete from fx_rates;
+reset role;
+select pg_temp.assert((select count(*) from fx_rates) > 0, 'anon nie usuwa kursów');
+select pg_temp.assert((select min(hours_per_week) from country_settings) > 1, 'anon nie edytuje krajów');
+set role anon;
+reset role;
 select 'RLS OK';

@@ -5,7 +5,7 @@ import { shortDescription } from '@/lib/content';
 import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
-import { openBillingPortal } from '../kup/actions';
+import { openBillingPortal } from '../(site)/kup/actions';
 
 export const dynamic = 'force-dynamic';
 
