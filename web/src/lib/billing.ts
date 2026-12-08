@@ -24,5 +24,5 @@ export function supabaseAdmin() {
 }
 
 export function siteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://abroad-jobs.vercel.app').replace(/\/$/, '');
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://getbetterjob.eu').replace(/\/$/, '');
 }
