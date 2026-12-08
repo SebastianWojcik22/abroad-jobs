@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { t } from '@/lib/i18n';
 
@@ -11,8 +11,10 @@ const input =
 const primary =
   'h-14 rounded-2xl bg-accent text-lg font-semibold text-white active:scale-[0.98] disabled:opacity-60 dark:text-black';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const next = useSearchParams().get('next');
+  const nextQs = next ? `?next=${encodeURIComponent(next)}` : '';
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -25,7 +27,7 @@ export default function LoginPage() {
     setError('');
     const { error } = await createClient().auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback${nextQs}` },
     });
     setBusy(false);
     if (error) {
@@ -49,7 +51,7 @@ export default function LoginPage() {
       setError(t('login.codeError', { message: error.message }));
       return;
     }
-    router.replace('/oferty');
+    router.replace(`/start${nextQs}`);
     router.refresh();
   }
 
@@ -105,5 +107,13 @@ export default function LoginPage() {
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }
