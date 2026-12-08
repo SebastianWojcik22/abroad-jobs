@@ -98,6 +98,7 @@ def test_trim_text():
         ("– zakwaterowanie certyfikowane SNF (€129/tydz., pokoje 2-osobowe),", ("paid", Decimal("129"), "EUR", "week")),
         ("Zakwaterowanie 450 zł / mies.", ("paid", Decimal("450"), "PLN", "month")),
         ("Oferujemy darmowe zakwaterowanie", ("included", None, None, None)),
+        ("Opcja 2 (darmowa kwatera) 16,08 € brutto/h + 20 €/dzień", ("included", None, None, None)),
         ("Staff accommodation provided, meals included", ("included", None, None, None)),
         ("Zakwaterowanie we własnym zakresie", ("not_included", None, None, None)),
         ("Pomoc w znalezieniu zakwaterowania", ("unknown", None, None, None)),

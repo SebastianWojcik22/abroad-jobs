@@ -47,7 +47,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "warehouse",
         RX(
-            r"magazyn|warehouse|lager|order\s*picker|kompleta|zbieracz\s+zam|zam[óo]wie|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown|towar|wykładani|wykladani|reg[ałl]"
+            r"magazyn|warehouse|lager|order\s*picker|kompleta|zbieracz\s+zam|komisjon|zam[óo]wie|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown|towar|wykładani|wykladani|reg[ałl]"
         ),
     ),
     (
@@ -66,7 +66,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "construction",
         RX(
-            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo"
+            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo|hydraulik|elektroinstal|instalac\w*\s+(sanit|grzew|elektr)|\bshk\b"
         ),
     ),
     ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport|c\+e|hgv|lastebil|lastbil")),

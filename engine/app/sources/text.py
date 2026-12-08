@@ -233,7 +233,7 @@ _ACC_FREE = re.compile(
 )
 _ACC_NONE = re.compile(rf"(bez|brak|no|not)\s+{_ACC_WORD}|{_ACC_WORD}\s+(we\s+własnym\s+zakresie|not\s+provided)", re.I)
 _ACC_COST = re.compile(
-    rf"{_ACC_WORD}[^\n]{{0,60}}?(?P<c1>€|eur|zł|pln|nok|sek|dkk|chf)?\s?(?P<a>\d+(?:[.,]\d{{1,2}})?)\s?(?P<c2>€|eur|zł|pln|nok|sek|dkk|chf)?"
+    rf"{_ACC_WORD}(?:(?!\d|brutto|netto|diet|stawk|wynagr)[^\n]){{0,60}}?(?P<c1>€|eur|zł|pln|nok|sek|dkk|chf)?\s?(?P<a>\d+(?:[.,]\d{{1,2}})?)\s?(?P<c2>€|eur|zł|pln|nok|sek|dkk|chf)?"
     r"\s*(?:/|na|per|za)\s*(?P<p>tydz\w*|tydzień|week|wk|mies\w*|month|dzień|dzien|day|noc|night)",
     re.I,
 )

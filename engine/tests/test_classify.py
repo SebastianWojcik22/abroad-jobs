@@ -19,6 +19,8 @@ from app.classify import classify
         ("ZBIERACZ ZAMÓWIEŃ Z EPT (M/K) – DZIAŁ AGF – LIDL", "", None, ("none", "warehouse")),
         ("Zbieracz zamówień (M/K) – Centrum dystrybucji znanych marek", "", None, ("none", "warehouse")),
         ("Filetowanie ryb – przetwórnia w Norwegii", "", None, ("none", "fish")),
+        ("Praca komisjoner na chłodni Neu Wulmstorf Niemcy", "", None, ("some", "warehouse")),
+        ("Praca hydraulik Monachium Niemcy od zaraz", "", None, ("specialist", "construction")),
         ("WYKŁADANIE TOWARU (PRACA BEZ JĘZYKA) (M/K)", "", None, ("none", "warehouse")),
         ("Osoba do prac w kamieniołomach", "", None, ("some", "construction")),
         ("Monter instalacji fotowoltaicznych, Neuenkirchen", "", None, ("specialist", "construction")),
