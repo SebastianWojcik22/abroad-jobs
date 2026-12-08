@@ -128,7 +128,7 @@ def _num(s: str) -> Decimal:
 
 # Rząd wielkości w EUR na okres (min, max) – odrzuca błędne odczyty typu "45 000 EUR/h".
 _EUR_APPROX = {"EUR": 1, "CHF": 1.05, "PLN": 0.23, "NOK": 0.085, "SEK": 0.087, "DKK": 0.134, "ISK": 0.0073, "GBP": 1.17}
-_RANGE_EUR = {"hour": (4, 150), "day": (30, 1200), "week": (150, 6000), "month": (500, 25000), "year": (8000, 250000)}
+_RANGE_EUR = {"hour": (4, 60), "day": (30, 500), "week": (150, 1600), "month": (500, 9000), "year": (8000, 110000)}
 
 
 def _plausible(amount: Decimal, currency: str, period: str) -> bool:
@@ -137,6 +137,16 @@ def _plausible(amount: Decimal, currency: str, period: str) -> bool:
         return True
     lo, hi = _RANGE_EUR[period]
     return lo <= float(amount) * rate <= hi
+
+
+def infer_period(amount: Decimal, currency: str) -> str | None:
+    """Okres z samej wysokości kwoty – tylko gdy dokładnie jeden okres jest realny (np. 2880 EUR -> miesiąc)."""
+    rate = _EUR_APPROX.get(currency)
+    if rate is None:
+        return None
+    eur = float(amount) * rate
+    fits = [p for p, (lo, hi) in _RANGE_EUR.items() if lo <= eur <= hi]
+    return fits[0] if len(fits) == 1 else None
 
 
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
@@ -153,9 +163,14 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
             continue
         ctx = text[m.start() : m.end() + 40]
         # okres najbliższy kwocie (nie pierwszy z listy wzorców)
-        after = text[m.end() : m.end() + 40]
+        after = text[m.end() : m.end() + 22]  # okres musi stać tuż przy kwocie
         hits = [(mm.start(), p) for rx, p in _PERIOD if (mm := rx.search(after))]
         period = min(hits)[1] if hits else None
+        if not period:
+            try:  # bez okresu: tylko gdy wysokość kwoty jednoznacznie wskazuje jeden okres
+                period = infer_period(_num(m.group("a")), currency)
+            except ArithmeticError:
+                period = None
         if not period:
             continue
         low = ctx.lower()
