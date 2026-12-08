@@ -189,3 +189,11 @@ main > section { height: auto; min-height: 0; }
   .s-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .s-cat { transition: none; } }
+
+/* gwarancja zwrotu */
+.s-guarantee { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; margin: 0 0 16px; padding: 16px; border-radius: 18px;
+  background: #ecf8f0; border: 1px solid #b9e2c7; color: #1d4d2f; font-size: 15px; line-height: 1.45; }
+.s-guarantee > span:first-child { font-size: 28px; line-height: 1; }
+.s-guarantee b { display: block; font: 600 17px/1.3 var(--font-display); color: #14532d; margin-bottom: 2px; }
+.s-buy .s-guarantee { margin: 16px 0 0; }
+@media (min-width: 640px) { #dostep .s-guarantee { max-width: 560px; } }

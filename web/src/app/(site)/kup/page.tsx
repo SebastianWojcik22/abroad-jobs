@@ -70,6 +70,13 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
           </form>
         )}
       </div>
+      <div className="s-guarantee">
+        <span aria-hidden="true">🛡️</span>
+        <span>
+          <b>{t('buy.guarantee')}</b>
+          {t('buy.guarantee.p')}
+        </span>
+      </div>
       <p className="s-legal-dark">
         {t('buy.legal')} <a href="/regulamin">{t('site.footer.terms')}</a>
       </p>

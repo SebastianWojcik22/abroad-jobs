@@ -41,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const BUY = '/kup';
 const CARDS = 6;
 const GAINS = ['employer', 'apply', 'pln', 'acc', 'noexp', 'daily'] as const;
-const FAQ = [1, 2, 3, 4, 5, 6] as const;
+const FAQ = [1, 7, 2, 3, 4, 5, 6] as const;
 const CATS = 6;
 
 const Arrow = () => (
@@ -409,6 +409,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 </li>
               ))}
             </ul>
+            <div className="s-guarantee">
+              <span aria-hidden="true">🛡️</span>
+              <span>
+                <b>{t('site.guarantee')}</b>
+                {t('site.guarantee.p', { price: PRICE_LABEL.split('/')[0] })}
+              </span>
+            </div>
             <a className="btn btn--primary s-cta" href={BUY}>
               {unlock}
               <Arrow />
