@@ -1,10 +1,10 @@
-from app.osm import build_query, clean_phone, generic_email, parse_elements
+from app.osm import build_queries, clean_phone, generic_email, parse_elements
 
 
 def test_query_targets_country_and_tourism():
-    q = build_query("ch")
+    q = "\n".join(build_queries("ch"))
     assert '"ISO3166-1"="CH"' in q and "alpine_hut" in q and '"amenity"="restaurant"' in q
-    assert '"amenity"="restaurant"' not in build_query("CH", restaurants=False)
+    assert len(build_queries("CH", restaurants=False)) == 2
 
 
 def test_generic_email_only():

@@ -19,7 +19,7 @@ from app.pipeline import clean_website
 
 log = logging.getLogger(__name__)
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_URLS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
 OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 
 # tag OSM -> branża w katalogu pracodawców
@@ -35,19 +35,19 @@ INDUSTRY = {
 }
 
 
-def build_query(country: str, restaurants: bool = True, timeout: int = 300) -> str:
-    """Obiekty z nazwą i przynajmniej jednym kontaktem (www / e-mail / telefon)."""
-    tourism = "hotel|motel|hostel|guest_house|alpine_hut|chalet|camp_site"
-    contact = ['["website"]', '["contact:website"]', '["email"]', '["contact:email"]', '["phone"]', '["contact:phone"]']
-    parts = [f'nwr(area.a)["tourism"~"^({tourism})$"]["name"]{c};' for c in contact]
-    if restaurants:  # restauracje tylko z www lub e-mailem (jest ich bardzo dużo)
-        parts += [f'nwr(area.a)["amenity"="restaurant"]["name"]{c};' for c in contact[:4]]
-    body = "\n  ".join(parts)
-    return (
-        f"[out:json][timeout:{timeout}];\n"
+def build_queries(country: str, restaurants: bool = True, timeout: int = 300) -> list[str]:
+    """Osobne, małe zapytania (Overpass odrzuca zbyt duże). Kontakt filtrujemy po stronie Pythona."""
+    head = (
+        f"[out:json][timeout:{timeout}][maxsize:1073741824];\n"
         f'area["ISO3166-1"="{country.upper()}"][admin_level=2]->.a;\n'
-        f"(\n  {body}\n);\nout center tags;"
     )
+    parts = ['nwr(area.a)["tourism"~"^(hotel|motel|hostel|guest_house)$"]["name"];',
+             'nwr(area.a)["tourism"~"^(alpine_hut|chalet|camp_site)$"]["name"];']  # fmt: skip
+    if restaurants:  # restauracje tylko z www lub e-mailem (jest ich bardzo dużo)
+        parts += ['(nwr(area.a)["amenity"="restaurant"]["name"]["website"];'
+                  ' nwr(area.a)["amenity"="restaurant"]["name"]["contact:website"];'
+                  ' nwr(area.a)["amenity"="restaurant"]["name"]["email"];);']  # fmt: skip
+    return [f"{head}{p}\nout center tags;" for p in parts]
 
 
 def _first(tags: dict[str, str], *keys: str) -> str | None:
@@ -107,12 +107,30 @@ def parse_elements(data: dict[str, Any], country: str) -> list[dict[str, Any]]:
     return list(out.values())
 
 
+def _overpass(c: httpx.Client, query: str) -> dict[str, Any]:
+    last: Exception | None = None
+    for url in OVERPASS_URLS:
+        try:
+            r = c.post(url, data={"data": query})
+            r.raise_for_status()
+            data = r.json()
+            if data.get("remark") and not data.get("elements"):
+                raise RuntimeError(f"Overpass: {data['remark'][:200]}")
+            return data
+        except Exception as e:  # następny serwer
+            log.warning("Overpass %s: %s", url, e)
+            last = e
+    raise RuntimeError(f"Overpass niedostępny: {last}")
+
+
 def fetch_osm(country: str, restaurants: bool = True, user_agent: str = "abroad-jobs-bot/0.1") -> list[dict[str, Any]]:
-    q = build_query(country, restaurants)
+    elements: list[dict[str, Any]] = []
     with httpx.Client(timeout=400, headers={"User-Agent": user_agent}) as c:
-        r = c.post(OVERPASS_URL, data={"data": q})
-        r.raise_for_status()
-        return parse_elements(r.json(), country)
+        for q in build_queries(country, restaurants):
+            data = _overpass(c, q)
+            log.info("Overpass %s: %d obiektów", country, len(data.get("elements", [])))
+            elements += data.get("elements", [])
+    return parse_elements({"elements": elements}, country)
 
 
 def save_employers(conn: psycopg.Connection, source_id: str | None, rows: list[dict[str, Any]]) -> int:
