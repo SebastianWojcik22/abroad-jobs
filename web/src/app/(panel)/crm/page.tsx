@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CrmTabs } from '@/components/CrmTabs';
 import { Card, PageTitle } from '@/components/Card';
 import { createClient } from '@/lib/supabase/server';
 import { fmtDate } from '@/lib/format';
@@ -33,14 +34,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       <div className="mb-4 flex items-center justify-between gap-2">
         <PageTitle>{t('crm.title')}</PageTitle>
       </div>
-      <nav className="mb-3 grid grid-cols-2 gap-2 text-sm">
-        <span className="flex h-11 items-center justify-center rounded-xl bg-accent font-semibold text-white dark:text-black">
-          {t('crm.tab.agencies')}
-        </span>
-        <Link href="/crm/pracodawcy" className="flex h-11 items-center justify-center rounded-xl border border-border bg-card">
-          {t('crm.tab.employers')}
-        </Link>
-      </nav>
+      <CrmTabs active="agencies" />
       <Link
         href="/crm/nowa"
         className="mb-4 flex h-12 items-center justify-center rounded-xl border border-dashed border-border text-sm font-medium"
