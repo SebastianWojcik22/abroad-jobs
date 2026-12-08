@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
 import { LEVELS, parseLevel } from '@/lib/filters';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
-import { dailyBelow, fmtInt, getCountryOrder, getSiteStats, priceNumber, type SiteStats } from '@/components/site/stats';
+import { dailyBelow, fmtInt, getCategoryCounts, getCountryOrder, getSiteStats, priceNumber, type SiteStats } from '@/components/site/stats';
 
 export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
@@ -41,6 +41,8 @@ export async function generateMetadata(): Promise<Metadata> {
 const BUY = '/kup';
 const CARDS = 6;
 const GAINS = ['employer', 'apply', 'pln', 'acc', 'noexp', 'daily'] as const;
+const FAQ = [1, 2, 3, 4, 5, 6] as const;
+const CATS = 6;
 
 const Arrow = () => (
   <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -55,11 +57,12 @@ const noEmoji = (s: string) => s.replace(/^\S+ /, '');
 export default async function Home({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
   const level = parseLevel((await searchParams).level);
   const supabase = await createClient();
-  const [{ data: teaserData }, s, fx, countries] = await Promise.all([
+  const [{ data: teaserData }, s, fx, countries, cats] = await Promise.all([
     supabase.rpc('public_teasers', { max_rows: 200 }),
     getSiteStats(supabase),
     getFx(supabase),
     getCountries(supabase),
+    getCategoryCounts(supabase),
   ]);
   const teasers = (teaserData as Teaser[] | null) ?? [];
   const total = s?.approved ?? teasers.length;
@@ -82,6 +85,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     ? t('site.ctaNote', { price: PRICE_LABEL, daily: t('site.daily', { n: daily }) })
     : t('site.ctaNoteShort', { price: PRICE_LABEL });
   const price = priceNumber();
+  // najwyższa stawka w branży spośród najlepiej płatnych zajawek (tylko oferty z kwotą)
+  const catPay = new Map<string, number>();
+  for (const p of priced)
+    if (p.pay.kind === 'offer' && p.pay.monthly && p.j.category)
+      catPay.set(p.j.category, Math.max(catPay.get(p.j.category) ?? 0, p.pay.monthly));
+  const catTiles = cats.filter((c) => c.category !== 'other' && c.offers > 0).slice(0, CATS);
+  const h1 = best && best.pay.monthly! >= 5000 ? t('site.h1Pay', { pay: fmtPln(Math.floor(best.pay.monthly! / 1000) * 1000) }) : t('site.h1');
+  const faqA = (n: number) =>
+    n === 3 ? (s && s.no_experience >= 10 ? t('site.faq.a3', { noexp: fmtInt(s.no_experience) }) : t('site.faq.a3Fallback')) : t(`site.faq.a${n}`);
   const bestHourly = best ? best.pay.monthly! / ((hoursOf(best.j.country) * 52) / 12) : 0;
   const leadNames = inBase.slice(0, 3).map((c) => countries[c].name_pl);
   const rest = (s?.countries ?? 0) - leadNames.length;
@@ -112,10 +124,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
       { '@type': 'WebSite', '@id': `${siteUrl()}/#web`, name: t('site.brand'), url: siteUrl(), inLanguage: 'pl-PL', publisher: { '@id': `${siteUrl()}/#org` } },
       {
         '@type': 'FAQPage',
-        mainEntity: [1, 2, 3, 4].map((n) => ({
+        mainEntity: FAQ.map((n) => ({
           '@type': 'Question',
           name: t(`site.faq.q${n}`),
-          acceptedAnswer: { '@type': 'Answer', text: t(`site.faq.a${n}`) },
+          acceptedAnswer: { '@type': 'Answer', text: faqA(n) },
         })),
       },
     ],
@@ -192,7 +204,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                   ? t('site.pill', { n: s.countries, countries: plural(s.countries, t('site.stat.countries')) })
                   : t('site.pillDaily')}
             </p>
-            <h1 id="hero-h">{t('site.h1')}</h1>
+            <h1 id="hero-h">{h1}</h1>
             <p className="s-hero__lead">{lead}</p>
             {big && s && (
               <dl className="s-stats">
@@ -214,6 +226,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <p className="s-best">
                 <span>{t('site.best')}</span>
                 <b>{t('site.bestValue', { value: fmtPln(best.pay.monthly!) })}</b>
+                <em>{t('site.bestWhere', { title: best.j.title, country: country(best.j.country).name_pl })}</em>
                 {price && bestHourly > price && <small>{t('site.bestHour')}</small>}
               </p>
             )}
@@ -222,6 +235,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <Arrow />
             </a>
             <p className="s-hero__note">{ctaNote}</p>
+            <p className="s-closed">🔒 {t('site.closed')}</p>
           </div>
         </section>
 
@@ -293,6 +307,59 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             ) : (
               <p className="s-sub">{t('site.noOffers')}</p>
             )}
+          </div>
+        </section>
+
+        {catTiles.length >= 3 && (
+          <section className="s-sec s-sec--alt" id="branze" aria-labelledby="branze-h">
+            <div className="wrap">
+              <p className="s-eyebrow">{t('site.cats.eyebrow')}</p>
+              <h2 id="branze-h">{t('site.cats.h2')}</h2>
+              <p className="s-sub">{t('site.cats.sub')}</p>
+              <div className="s-cats">
+                {catTiles.map((c) => {
+                  const label = t(`cat.${c.category}`);
+                  const ico = label.match(/^\S+(?= )/)?.[0];
+                  const pay = catPay.get(c.category);
+                  return (
+                    <a key={c.category} className="s-cat" href={BUY}>
+                      {ico && (
+                        <span className="s-cat__ico" aria-hidden="true">
+                          {ico}
+                        </span>
+                      )}
+                      <span className="s-cat__name">{noEmoji(label)}</span>
+                      <span className="s-cat__n">
+                        {fmtInt(c.offers)} {plural(c.offers, t('site.cats.offers'))}
+                      </span>
+                      {pay && pay >= 3000 && <span className="s-cat__pay">{t('site.cats.pay', { pay: fmtPln(pay) })}</span>}
+                      {c.acc_included >= 5 && <span className="s-cat__tag">{t('site.cats.acc', { n: fmtInt(c.acc_included) })}</span>}
+                      {c.no_experience >= 5 && <span className="s-cat__tag">{t('site.cats.noexp', { n: fmtInt(c.no_experience) })}</span>}
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="s-sec" id="jak" aria-labelledby="jak-h">
+          <div className="wrap">
+            <p className="s-eyebrow">{t('site.how.eyebrow')}</p>
+            <h2 id="jak-h">{t('site.how.h2')}</h2>
+            <ol className="s-steps">
+              {[1, 2, 3].map((n) => (
+                <li key={n}>
+                  <span className="s-steps__n" aria-hidden="true">
+                    {n}
+                  </span>
+                  <span>
+                    <b>{t(`site.how.${n}`)}</b>
+                    {t(`site.how.${n}.p`, { price: PRICE_LABEL })}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -378,10 +445,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           <div className="wrap">
             <h2 id="pytania-h">{t('site.faq.title')}</h2>
             <div className="faq s-faq">
-              {[1, 2, 3, 4].map((n) => (
+              {FAQ.map((n) => (
                 <div className="faq__item" key={n}>
                   <h3>{t(`site.faq.q${n}`)}</h3>
-                  <p>{t(`site.faq.a${n}`)}</p>
+                  <p>{faqA(n)}</p>
                 </div>
               ))}
             </div>

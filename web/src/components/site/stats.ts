@@ -53,3 +53,17 @@ export async function getCountryOrder(
   const rank = (c: string) => known[c].showcase_rank ?? 1000;
   return rows.map((r) => r.country).sort((a, b) => rank(a) - rank(b) || n(b) - n(a));
 }
+
+export type CategoryCount = { category: string; offers: number; acc_included: number; no_experience: number };
+
+export async function getCategoryCounts(supabase: SupabaseClient): Promise<CategoryCount[]> {
+  const { data } = await supabase.rpc('public_category_counts');
+  return ((data as Record<string, string | number>[] | null) ?? [])
+    .map((r) => ({
+      category: String(r.category),
+      offers: Number(r.offers) || 0,
+      acc_included: Number(r.acc_included) || 0,
+      no_experience: Number(r.no_experience) || 0,
+    }))
+    .sort((a, b) => b.offers - a.offers);
+}
