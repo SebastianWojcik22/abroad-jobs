@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from app.classify import classify
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -123,8 +124,9 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
         cur.execute("select country, hours_per_week from public.country_settings")
         hours = {r["country"]: Decimal(r["hours_per_week"]) for r in cur.fetchall()}
         cur.execute(
-            "select * from public.jobs where review_status in ('pending','approved')"
-            + (" and pay_score is null" if only_unscored else "")
+            "select j.*, r.payload -> 'categoryList' as styrk from public.jobs j"
+            " left join public.raw_jobs r on r.id = j.raw_job_id"
+            " where j.review_status in ('pending','approved')" + (" and j.pay_score is null" if only_unscored else "")
         )
         jobs = cur.fetchall()
 
@@ -136,9 +138,11 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             rate = rates.get(j["salary_currency"] or "")
             j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
             val = monthly_value(j, rate, hours.get(j["country"], Decimal(40)), th) if rate else None
+            level, cat = classify(j["title"], j.get("description"), {"categoryList": j.get("styrk") or []})
             cur.execute(
-                "update public.jobs set pay_score = %s, quality_score = %s where id = %s",
-                (pay_score(val, th), quality_score(j), j["id"]),
+                "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s"
+                " where id = %s",
+                (pay_score(val, th), quality_score(j), level, cat, j["id"]),
             )
             updated += 1
     conn.commit()

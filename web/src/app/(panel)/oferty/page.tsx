@@ -7,8 +7,9 @@ import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, getCountries, getFx, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
+import { CATS, LEVELS, parseCat, parseLevel } from '@/lib/filters';
 
-type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string };
+type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string; level?: string; cat?: string };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -16,6 +17,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
   const sort = sp.sort === 'newest' ? 'newest' : 'pay'; // domyślnie najlepiej płatne
   const onlySalary = sp.salary !== 'all'; // domyślnie tylko oferty z podaną stawką
+  const level = parseLevel(sp.level);
+  const cat = parseCat(sp.cat);
 
   const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
   const { supabase, role } = await getSessionWithRole();
@@ -23,7 +26,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category',
       { count: 'exact' },
     )
     .eq('review_status', status)
@@ -31,6 +34,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     .order('published_at', { ascending: false, nullsFirst: false })
     .limit(100);
   if (onlySalary) q = q.not('salary_min', 'is', null);
+  if (level) q = q.eq('experience_level', level);
+  if (cat) q = q.eq('category', cat);
   if (country) q = q.eq('country', country);
   if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
@@ -46,6 +51,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     const sa = p.salary ?? (onlySalary ? 'only' : 'all');
     if (sa === 'all') s.set('salary', 'all');
     if (term) s.set('q', term);
+    const lv = p.level === undefined ? level : p.level;
+    if (lv) s.set('level', lv);
+    const ct = p.cat === undefined ? cat : p.cat;
+    if (ct) s.set('cat', ct);
     const qs = s.toString();
     return `/oferty${qs ? `?${qs}` : ''}`;
   };
@@ -102,6 +111,29 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
+      <nav className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1">
+        {[null, ...LEVELS].map((lv) => (
+          <Link
+            key={lv ?? 'all'}
+            href={href({ level: lv ?? '' })}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${level === lv ? 'bg-fg text-bg' : 'border border-border'}`}
+          >
+            {t(`level.${lv ?? 'all'}`)}
+          </Link>
+        ))}
+      </nav>
+      <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+        {[null, ...CATS].map((c) => (
+          <Link
+            key={c ?? 'all'}
+            href={href({ cat: c ?? '' })}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${cat === c ? 'bg-fg text-bg' : 'border border-border'}`}
+          >
+            {t(`cat.${c ?? 'all'}`)}
+          </Link>
+        ))}
+      </nav>
+
       <div className="mb-2 flex items-center justify-between text-sm">
         <span className="text-muted">{t('jobs.count', { count: count ?? 0 })}</span>
         <span className="flex gap-1">
@@ -145,6 +177,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       <SalaryLine salary={salary} rates={fx.rates} hours={c?.hours_per_week ?? DEFAULT_HOURS} />
                     </div>
                     <AccommodationLine job={j} className="mt-1 text-sm text-muted" />
+                    {j.experience_level && (
+                      <p className="mt-1 text-xs text-muted">
+                        {t(`level.${j.experience_level}`)}
+                        {j.category ? ` · ${t(`cat.${j.category}`)}` : ''}
+                      </p>
+                    )}
                     {j.pay_score != null && (
                       <p className="mt-2 flex gap-2 text-xs">
                         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">

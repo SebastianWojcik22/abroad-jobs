@@ -63,6 +63,8 @@ class NormalizedJob(BaseModel):
     drivers_license: list[str] | None = None
     job_url: str
     apply_url: str | None = None
+    experience_level: str | None = None  # none / some / specialist (app.classify)
+    category: str | None = None
 
 
 def make_dedup_hash(source_slug: str, external_id: str) -> str:
