@@ -34,7 +34,7 @@ SIMPLE_TITLE = RX(
     r"|pracownik\s+produkcji|sortow|sorting|zbi[óo]r|zbiera|harvest|picker|plock|bärplock|szklarn|greenhouse|farm|gospodarstw"
     r"|rolni|pomocnik|pomoc\s+kuchenna|kitchen\s+(porter|helper|assistant)|diskare|oppvask|zmywak|sprz[ąa]ta|cleaner|renhold"
     r"|städ|lokalvård|housekeep|pokojow|pralni|laundry|przetw[óo]rstw|fiskberedare|filet|fish\s+processing|rzeźni|rzezni"
-    r"|mi[ęe]s|drob|drób|kurcz|wieszacz|jaj|kwiat|ogrod|roślin|roslin|warzyw|owoc|szparag|truskaw|pracownik\s+fizyczny"
+    r"|mi[ęe]s|drob|drób|kurcz|wieszacz|jaj|kwiat|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|pracownik\s+fizyczny"
     r"|general\s+(worker|operative|labourer)|labourer|helper|hjelpearbeider|produktionsarbetare|lantarbetare|djurskötare|røkter"
 )
 EXP_REQUIRED = RX(
@@ -53,10 +53,10 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "harvest",
         RX(
-            r"zbi[óo]r(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|farm|gospodarstw|rolni|ogrod|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winn|lantarbet|djursköt|røkter|zwierz|bydł|krow|renifer|husky"
+            r"zbi[óo]r(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|farm|gospodarstw|rolni|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winn|lantarbet|djursköt|røkter|zwierz|bydł|krow|renifer|husky"
         ),
     ),
-    ("cleaning", RX(r"sprz[ąa]ta|cleaner|renhold|städ|lokalvård|pralni|laundry|myj|housekeep|pokojow")),
+    ("cleaning", RX(r"sprz[ąa]ta|cleaner|renhold|städ|lokalvård|pralni|laundry|\bmyj|zmywa|housekeep|pokojow")),
     (
         "hospitality",
         RX(
@@ -66,7 +66,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "construction",
         RX(
-            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo|hydraulik|elektroinstal|instalac\w*\s+(sanit|grzew|elektr)|\bshk\b"
+            r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo|ogrodze|hydraulik|elektroinstal|instalac\w*\s+(sanit|grzew|elektr)|\bshk\b"
         ),
     ),
     ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport|c\+e|hgv|lastebil|lastbil")),

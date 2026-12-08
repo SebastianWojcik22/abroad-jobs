@@ -21,6 +21,7 @@ from app.classify import classify
         ("Filetowanie ryb – przetwórnia w Norwegii", "", None, ("none", "fish")),
         ("Praca komisjoner na chłodni Neu Wulmstorf Niemcy", "", None, ("some", "warehouse")),
         ("Praca hydraulik Monachium Niemcy od zaraz", "", None, ("specialist", "construction")),
+        ("Monter ogrodzeń (K/M), od 2.900 € brutto/msc, Traunreut, Niemcy", "", None, ("some", "construction")),
         ("WYKŁADANIE TOWARU (PRACA BEZ JĘZYKA) (M/K)", "", None, ("none", "warehouse")),
         ("Osoba do prac w kamieniołomach", "", None, ("some", "construction")),
         ("Monter instalacji fotowoltaicznych, Neuenkirchen", "", None, ("specialist", "construction")),
