@@ -47,7 +47,9 @@ jobs:
         run: python -m app enrich --limit 200
       - name: Katalog pracodawców z OpenStreetMap
         if: inputs.step == 'osm'
-        run: python -m app osm --country ${{ inputs.country }}
+        run: |
+          pip install osmium
+          python -m app osm --country ${{ inputs.country }}
       - name: Tylko przeliczenie ocen i klasyfikacji (bez pobierania)
         if: inputs.step == 'score'
         run: python -m app score

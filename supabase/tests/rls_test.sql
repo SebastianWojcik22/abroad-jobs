@@ -32,7 +32,7 @@ select 'h1', id, 'Zatwierdzona', 'Firma', 'NL', 'https://x', 'approved' from sou
 insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
 select 'h2', id, 'Do przejrzenia', 'Firma', 'NL', 'https://x', 'pending' from sources where slug = 't_src';
 insert into subscribers (email, status) values ('sub@example.com', 'active'), ('old@example.com', 'canceled');
-grant execute on function public_teasers(int), public_stats() to anon;
+grant execute on function public_teasers(int), public_stats(), public_site_stats(), public_country_counts(), public_category_counts() to anon;
 set role authenticated;
 set request.jwt.claims = '{"email":"sub@example.com"}';
 select pg_temp.assert((select count(*) from jobs) = 1, 'subskrybent widzi tylko zatwierdzone');
@@ -46,7 +46,21 @@ select pg_temp.assert((select count(*) from jobs) = 0, 'wygasła subskrypcja nie
 reset role;
 set role anon;
 select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi zajawki zatwierdzonych');
+select pg_temp.assert((select approved from public_site_stats()) = 1 and (select employers from public_site_stats()) = 1, 'anon widzi liczby tylko z zatwierdzonych');
+select pg_temp.assert((select sum(offers) from public_country_counts()) = 1, 'anon widzi liczby krajów tylko z zatwierdzonych');
+select pg_temp.assert((select coalesce(sum(offers), 0) from public_category_counts()) <= 1, 'anon widzi branże tylko z zatwierdzonych');
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
+reset role;
+insert into fx_rates (rate_date, from_currency, to_currency, rate) values ('2026-01-02', 'EUR', 'PLN', 4.2) on conflict do nothing;
+set role anon;
+select pg_temp.assert((select count(*) from fx_rates) > 0, 'anon widzi kursy NBP');
+select pg_temp.assert((select count(*) from country_settings) > 0, 'anon widzi włączone kraje');
+update country_settings set hours_per_week = 1;
+delete from fx_rates;
+reset role;
+select pg_temp.assert((select count(*) from fx_rates) > 0, 'anon nie usuwa kursów');
+select pg_temp.assert((select min(hours_per_week) from country_settings) > 1, 'anon nie edytuje krajów');
+set role anon;
 reset role;
 select 'RLS OK';

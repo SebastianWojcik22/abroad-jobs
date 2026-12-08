@@ -9,7 +9,7 @@ const inp = 'h-11 w-full rounded-lg border border-border bg-bg px-2 text-base te
 export default async function SettingsPage() {
   const { supabase, user, role } = await getSessionWithRole();
   const [{ data: countries }, { data: brand }] = await Promise.all([
-    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note').order('name_pl'),
+    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank').order('name_pl'),
     supabase
       .from('brands')
       .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, accommodation_bonus, meals_bonus)')
@@ -20,7 +20,7 @@ export default async function SettingsPage() {
   const canEdit = role === 'owner' || role === 'editor';
   const rows = [
     ...(countries ?? []).map((c) => ({ ...c, key: c.country, label: `${c.flag} ${c.name_pl}` })),
-    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '' },
+    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '', showcase_rank: null },
   ];
   const def = th['*'];
 
@@ -72,6 +72,19 @@ export default async function SettingsPage() {
                       <input name="target" inputMode="numeric" defaultValue={r ? String(r.monthly_pln_target) : ''} disabled={!canEdit} className={inp} />
                     </label>
                   </div>
+                  {c.key !== '*' && (
+                    <label className="flex flex-col gap-1 text-xs text-muted">
+                      {t('settings.showcase')}
+                      <input
+                        name="showcase"
+                        inputMode="numeric"
+                        placeholder={t('settings.showcaseAuto')}
+                        defaultValue={c.showcase_rank != null ? String(c.showcase_rank) : ''}
+                        disabled={!canEdit}
+                        className={inp}
+                      />
+                    </label>
+                  )}
                   {c.hours_assumption_note && <p className="text-xs text-muted">{c.hours_assumption_note}</p>}
                   {canEdit && <button className="h-11 rounded-lg border border-border text-sm font-medium active:scale-[0.98]">{t('settings.save')}</button>}
                 </form>

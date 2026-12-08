@@ -20,7 +20,10 @@ export async function saveCountry(f: FormData) {
   if (country !== '*') {
     const { error } = await supabase
       .from('country_settings')
-      .update({ hours_per_week: num(f, 'hours', 10, 70) })
+      .update({
+        hours_per_week: num(f, 'hours', 10, 70),
+        showcase_rank: String(f.get('showcase') ?? '').trim() ? Math.round(num(f, 'showcase', 1, 99)) : null,
+      })
       .eq('country', country);
     if (error) throw new Error(error.message);
   }
@@ -32,4 +35,5 @@ export async function saveCountry(f: FormData) {
     );
   if (error) throw new Error(error.message);
   revalidatePath('/ustawienia');
+  revalidatePath('/');
 }

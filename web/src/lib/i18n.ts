@@ -13,3 +13,12 @@ export function t(key: string, vars?: Record<string, string | number>, locale: L
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }
+
+/** Polska odmiana: plural(5, 'oferta|oferty|ofert') → 'ofert'. */
+export function plural(n: number, forms: string): string {
+  const [one, few, many] = forms.split('|');
+  if (n === 1) return one;
+  const d = n % 10;
+  const dd = n % 100;
+  return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? (few ?? one) : (many ?? few ?? one);
+}
