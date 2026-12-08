@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich]
+        options: [all, fx, ingest, enrich, score]
         default: all
 
 concurrency:
@@ -41,3 +41,6 @@ jobs:
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200
+      - name: Tylko przeliczenie ocen i klasyfikacji (bez pobierania)
+        if: inputs.step == 'score'
+        run: python -m app score

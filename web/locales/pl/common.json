@@ -182,5 +182,20 @@
   "premium.apply": "Aplikuj u źródła ↗",
   "premium.employer": "Pracodawca: {name}",
   "premium.manage": "Zarządzaj subskrypcją",
-  "premium.empty": "Nowe oferty pojawią się wkrótce."
+  "premium.empty": "Nowe oferty pojawią się wkrótce.",
+  "level.all": "Wszystkie",
+  "level.none": "🟢 Bez doświadczenia",
+  "level.some": "🟡 Z przyuczeniem",
+  "level.specialist": "🔧 Specjalistyczne",
+  "cat.all": "Wszystkie branże",
+  "cat.warehouse": "📦 Magazyn",
+  "cat.production": "🏭 Produkcja",
+  "cat.harvest": "🍓 Zbiory i farmy",
+  "cat.fish": "🐟 Przetwórstwo ryb",
+  "cat.hospitality": "🏨 Hotele i gastronomia",
+  "cat.cleaning": "🧹 Sprzątanie",
+  "cat.construction": "🏗️ Budowa",
+  "cat.transport": "🚚 Transport",
+  "cat.care": "🤝 Opieka",
+  "cat.other": "Inne"
 }

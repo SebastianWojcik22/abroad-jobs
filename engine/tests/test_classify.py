@@ -1,0 +1,22 @@
+import pytest
+
+from app.classify import classify
+
+
+@pytest.mark.parametrize(
+    "title,desc,payload,expected",
+    [
+        ("ORDER PICKER – ARVATO", "Kompletowanie zamówień. Brak wymaganego doświadczenia", None, ("none", "warehouse")),
+        ("Pracownik / Pracowniczka produkcji naleśników (M/K)", "", None, ("none", "production")),
+        ("Osoba do prac przy zbiorze szparagów", "", None, ("none", "harvest")),
+        ("Spawacz TIG (Holandia) (m / k / n)", "Doświadczenie wymagane", None, ("specialist", "production")),
+        ("Kierowca cysterny C+E, Husum, Niemcy", "", None, ("specialist", "transport")),
+        ("Operator/ operatorka wózka widłowego (M/K)", "", None, ("some", "warehouse")),
+        ("Renholder hotell", "", {"categoryList": [{"categoryType": "STYRK08", "code": "9112"}]}, ("none", "cleaning")),
+        ("Tømrer", "", {"categoryList": [{"categoryType": "STYRK08", "code": "7115"}]}, ("specialist", "construction")),
+        ("Pracownik przetwórstwa rybnego", "Przeszkolimy na miejscu", None, ("none", "fish")),
+        ("Kelner/kelnerka – hotel w Alpach", "", None, ("some", "hospitality")),
+    ],
+)
+def test_classify(title, desc, payload, expected):
+    assert classify(title, desc, payload) == expected

@@ -12,6 +12,8 @@ export interface Teaser {
   salary_period: SalaryInput['period'];
   salary_type: SalaryInput['type'];
   accommodation: string | null;
+  experience_level?: string | null;
+  category?: string | null;
 }
 
 export function TeaserCard({
@@ -42,6 +44,11 @@ export function TeaserCard({
         {country?.flag ?? '🌍'} {country?.name_pl ?? job.country}
       </p>
       <h3 className="mt-0.5 text-lg leading-snug font-semibold">{job.title}</h3>
+      {job.experience_level === 'none' && (
+        <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
+          {t('level.none')}
+        </span>
+      )}
       {sv ? (
         <p className="mt-2 text-xl font-bold text-accent">{sv.text}</p>
       ) : (

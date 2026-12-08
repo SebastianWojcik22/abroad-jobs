@@ -5,8 +5,9 @@ import { PRICE_LABEL } from '@/lib/billing';
 import { DEFAULT_HOURS, getCountries, getFx } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
+import { LEVELS, parseLevel } from '@/lib/filters';
 
-export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min
+export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
 export const metadata: Metadata = {
   title: t('site.title'),
@@ -18,10 +19,11 @@ export const metadata: Metadata = {
 const ctaCls =
   'flex h-14 w-full items-center justify-center text-center rounded-2xl bg-accent px-6 text-lg font-bold text-white shadow-md active:scale-[0.98] dark:text-black';
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
+  const level = parseLevel((await searchParams).level);
   const supabase = await createClient();
   const [{ data: teasers }, { data: stats }, fx, countries] = await Promise.all([
-    supabase.rpc('public_teasers', { max_rows: 40 }),
+    supabase.rpc('public_teasers', { max_rows: 120 }),
     supabase.rpc('public_stats'),
     getFx(supabase),
     getCountries(supabase),
@@ -47,11 +49,23 @@ export default async function Home() {
         </Link>
       </header>
 
+      <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+        {[null, ...LEVELS].map((lv) => (
+          <Link
+            key={lv ?? 'all'}
+            href={lv ? `/?level=${lv}` : '/'}
+            scroll={false}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${level === lv ? 'bg-fg text-bg' : 'border border-border bg-card'}`}
+          >
+            {t(`level.${lv ?? 'all'}`)}
+          </Link>
+        ))}
+      </nav>
       <section className="flex flex-col gap-3">
         {!(teasers as Teaser[] | null)?.length ? (
           <p className="rounded-2xl border border-border bg-card p-4 text-muted">{t('site.noOffers')}</p>
         ) : (
-          (teasers as Teaser[]).map((j, i) => (
+          (teasers as Teaser[]).filter((j) => !level || j.experience_level === level).slice(0, 40).map((j, i) => (
             <div key={j.id}>
               <TeaserCard
                 job={j}
