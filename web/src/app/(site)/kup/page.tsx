@@ -57,17 +57,17 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
         </ul>
         {!ready || sp.soon ? (
           <p className="s-soon">{t('buy.soon')}</p>
-        ) : !user ? (
-          <>
-            <p className="s-plan__login">{t('buy.loginFirst')}</p>
-            <a href="/login?next=/kup" className="btn btn--primary s-cta">
-              {t('buy.login')}
-            </a>
-          </>
         ) : (
-          <form action={startCheckout}>
-            <button className="btn btn--primary s-cta">{t('buy.go')}</button>
-          </form>
+          <>
+            <form action={startCheckout}>
+              <button className="btn btn--primary s-cta">{t('buy.go')}</button>
+            </form>
+            {!user && (
+              <p className="s-plan__after">
+                {t('buy.noAccount')} <a href="/login?next=/premium">{t('buy.haveAccess')}</a>
+              </p>
+            )}
+          </>
         )}
       </div>
       <div className="s-guarantee">

@@ -16,9 +16,16 @@ export default async function PremiumPage() {
   } = await supabase.auth.getUser();
   if (!user) {
     return (
-      <main className="mx-auto max-w-md px-5 pt-16">
-        <Link href="/login?next=/premium" className="text-accent underline">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-5">
+        <p className="text-lg">{t('premium.loggedOut')}</p>
+        <Link
+          href="/login?next=/premium"
+          className="flex h-14 items-center justify-center rounded-2xl bg-accent text-lg font-bold text-white dark:text-black"
+        >
           {t('login.title')}
+        </Link>
+        <Link href="/kup" className="text-center text-accent underline">
+          {t('site.ctaShort')}
         </Link>
       </main>
     );
