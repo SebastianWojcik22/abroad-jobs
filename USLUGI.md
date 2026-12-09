@@ -6,7 +6,7 @@ Jedno miejsce, gdzie jest **wszystko**: skąd domena, gdzie hosting, jakie klucz
 
 > Zasada: każda nowa usługa, konto albo klucz → dopisz tutaj w tym samym PR.
 
-Ostatnia aktualizacja: 2026-12-09
+Ostatnia aktualizacja: 2026-12-09 (wieczór)
 
 ---
 
@@ -33,6 +33,8 @@ Panel: Vercel → **Domains** → `getbetterjob.eu` → **DNS Records**
 | CNAME | `rsend` | `rsend-euw1.forge.rmta.net` | poczta: wysyłka (Resend) |
 | CNAME | `send` | `send.forge.rmta.net` | poczta: wysyłka (Resend) |
 | TXT | `_dmarc` | `v=DMARC1; p=none;` | poczta: ochrona przed podszywaniem |
+| MX | (puste) | `mx1.improvmx.com` (10), `mx2.improvmx.com` (20) | poczta przychodząca → ImprovMX |
+| TXT | (puste) | `v=spf1 include:spf.improvmx.com ~all` | poczta przychodząca: SPF |
 
 ## 3. Hosting strony – Vercel
 
@@ -85,6 +87,15 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 | Klucze API | `supabase-smtp` (Sending access, tylko getbetterjob.eu) – wpisany w Supabase SMTP. Pierwszy klucz z ekranu powitalnego – **nieużywany, do usunięcia** |
 | Darmowy limit | 3000 maili/mies., 100/dzień |
 
+## 5a. Poczta przychodząca – ImprovMX (darmowy)
+
+| Co | Wartość |
+|---|---|
+| Panel | https://app.improvmx.com |
+| Działanie | każdy adres `*@getbetterjob.eu` (np. **kontakt@getbetterjob.eu**) → przekierowanie na Gmail właściciela |
+| Mail kontaktowy na stronie | `kontakt@getbetterjob.eu` (w kodzie `web/src/lib/contact.ts`, nadpisywalny zmienną `NEXT_PUBLIC_CONTACT_EMAIL`) |
+| Odpowiadanie jako kontakt@ | Gmail → Ustawienia → Konta → „Wyślij jako” przez SMTP Resend (`smtp.resend.com`, 465, user `resend`, hasło = osobny klucz Resend „gmail-send-as”) – **do zrobienia** |
+
 ## 6. Płatności – Stripe (tryb LIVE)
 
 | Co | Wartość |
@@ -123,4 +134,7 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 - [ ] Resend: usunąć nieużywany pierwszy klucz API.
 - [ ] Regulamin: dane sprzedawcy (działalność nierejestrowana) + usunąć „wersja robocza”.
 - [ ] OVH: zwrot pieniędzy za nieudane zamówienia (jeśli pobrali).
-- [ ] Poczta kontaktowa `kontakt@getbetterjob.eu` (odbiór maili – np. Zoho / ImprovMX).
+- [x] Poczta kontaktowa `kontakt@getbetterjob.eu` – odbiór przez ImprovMX.
+- [ ] Gmail „Wyślij jako” kontakt@getbetterjob.eu (przez Resend SMTP).
+- [ ] Stripe: Settings → Customer emails → włączyć potwierdzenia udanych płatności (klient widzi, jakim mailem kupił).
+- [ ] Test zakupu kuponem 100% (zakup bez logowania → automatyczne odblokowanie).
