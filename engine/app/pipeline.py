@@ -206,7 +206,8 @@ def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source)
                     cur.execute("update public.jobs set employer_id = %s where id = %s", (emp_id, job_id))
             res.expired = expire_inactive(cur, row["slug"], getattr(source, "inactive_external_ids", set()))
             if getattr(source, "full_listing", False) and raws:
-                seen = {make_dedup_hash(row["slug"], r.external_id) for r in raws if r.external_id}
+                listed = getattr(source, "listed_external_ids", None) or {r.external_id for r in raws if r.external_id}
+                seen = {make_dedup_hash(row["slug"], x) for x in listed}
                 res.expired += expire_missing(cur, row["id"], seen)
             cur.execute(
                 "update public.sources set last_fetched_at = now(), last_error = null where id = %s",
