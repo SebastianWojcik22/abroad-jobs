@@ -31,4 +31,4 @@ jobs:
         with: { name: 'db-backup-${{ github.sha }}', path: backup/, retention-days: 30 }
       - name: Zastosuj nowe migracje
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
-        run: supabase db push --db-url "$SUPABASE_DB_URL" --include-all
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes
