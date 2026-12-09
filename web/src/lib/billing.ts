@@ -26,3 +26,37 @@ export function supabaseAdmin() {
 export function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://getbetterjob.eu').replace(/\/$/, '');
 }
+
+const STATUS: Record<string, string> = {
+  active: 'active',
+  trialing: 'trialing',
+  past_due: 'past_due',
+  canceled: 'canceled',
+  unpaid: 'inactive',
+  incomplete: 'inactive',
+  incomplete_expired: 'inactive',
+  paused: 'inactive',
+};
+
+/** Zapisuje/aktualizuje subskrybenta (po mailu) na podstawie subskrypcji Stripe. */
+export async function upsertFromSubscription(sub: Stripe.Subscription, email?: string | null) {
+  const db = supabaseAdmin();
+  let mail = email?.toLowerCase() ?? null;
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
+  if (!mail) {
+    const cust = await stripe().customers.retrieve(customerId);
+    mail = !cust.deleted && cust.email ? cust.email.toLowerCase() : null;
+  }
+  if (!mail) return;
+  const periodEnd = sub.items.data[0]?.current_period_end;
+  await db.from('subscribers').upsert(
+    {
+      email: mail,
+      status: STATUS[sub.status] ?? 'inactive',
+      stripe_customer_id: customerId,
+      stripe_subscription_id: sub.id,
+      current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+    },
+    { onConflict: 'email' },
+  );
+}

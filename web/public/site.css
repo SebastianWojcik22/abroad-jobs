@@ -145,6 +145,8 @@ main > section { height: auto; min-height: 0; }
 .s-plan .btn.s-cta { width: 100%; margin-top: 0; }
 .s-soon { margin: 0; padding: 16px; border-radius: 16px; background: rgb(255 255 255 / .08); border: 1px solid rgb(244 183 64 / .4); font-size: 15px; line-height: 1.5; }
 .s-plan__login { margin: 0 0 12px; font-size: 15px; color: rgb(255 255 255 / .8); }
+.s-plan__after { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .75); }
+.s-plan__after a { color: inherit; text-decoration: underline; white-space: nowrap; }
 .s-legal-dark { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--p-muted); }
 .s-legal-dark a { color: inherit; }
 @media (min-width: 640px) { .s-buy { max-width: 520px; margin: 0 auto; padding-top: 40px; } }
