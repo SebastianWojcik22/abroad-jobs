@@ -1,7 +1,7 @@
 import { t } from '@/lib/i18n';
 
 // Twarde blokery (silnik: app/requirements.py) – na czerwono; reszta (język, krótkie doświadczenie) – neutralnie.
-const HARD = /^(studia|zawód z dyplomem|stanowisko kierownicze|papiery zawodowe|uprawnienia$|prawo jazdy|[2-9]\d* lat|[2-9] lata)/;
+export const HARD = /^(studia|zawód z dyplomem|stanowisko kierownicze|papiery zawodowe|uprawnienia$|prawo jazdy|[2-9]\d* lat|[2-9] lata)/;
 
 /** Wymagania z ogłoszenia jako etykiety – żeby przy akceptacji nie trzeba było otwierać oryginału. */
 export function Requirements({ list, className = '' }: { list?: string[] | null; className?: string }) {
