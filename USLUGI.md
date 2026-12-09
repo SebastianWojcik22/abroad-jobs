@@ -142,4 +142,4 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 - [x] Gmail „Wyślij jako” kontakt@getbetterjob.eu (przez Resend SMTP), nadawca „GetBetterJob”.
 - [x] Stripe: potwierdzenia udanych płatności i zwrotów włączone.
 - [x] Test zakupu kuponem 100% (zakup bez logowania → automatyczne odblokowanie) – działa.
-- [ ] Anulować testową subskrypcję TEST101 w Stripe.
+- [x] Testowa subskrypcja TEST101 anulowana (webhook na nowej domenie działa).
