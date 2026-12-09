@@ -95,6 +95,7 @@ TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"elektryk|electrician|elektriker|elektroinstal|hydraulik|plumber|rørlegger|monter (konstrukcji|rur|instalacji|wind|dźwig|dzwig|zraszacz|ogrodze|okien|drzwi)"
             r"|murarz|cie[śs]la|zbrojarz|tynkarz|płytkarz|plytkarz|dekarz|malarz|operator (koparki|koparek|koparko|ładowarki|dźwigu|żurawia)"
             r"|robót drogowych|budownictw|tiefbau|tømrer|snickare|maler\b|betoniarz|rusztowa"
+            r"|parkie[ct]|posadzk|wykończeni|wykonczeni|suchej zabudow|sucha zabudow"
         ),
     ),
 ]
