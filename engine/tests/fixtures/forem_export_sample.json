@@ -1,0 +1,609 @@
+[
+ {
+  "numerooffreforem": "2177809",
+  "titreoffre": "Magasinier (F/H/X)",
+  "lieuxtravaillocalite": [
+   "NIVELLES"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Brabant Wallon",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "1400"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE31",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.331909,
+    "lat": 50.589162
+   }
+  ],
+  "typecontrat": "Intérimaire avec option sur durée indéterminée",
+  "nomemployeur": "Accent",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": null,
+  "niveauxetudesisced2011": null,
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Construction de maisons individuelles \"clés en mains\""
+  ],
+  "secteurscodenace": [
+   "4120102"
+  ],
+  "source": "Accent Job",
+  "referenceexterne": "989028476",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2177809",
+  "datedebutdiffusion": "2026-12-08",
+  "datefindiffusion": "2027-01-19",
+  "metier": "Magasinier / Magasinière",
+  "metiercodedimeco": "N110301-1"
+ },
+ {
+  "numerooffreforem": "2177729",
+  "titreoffre": "Agent d'entretien (F/H/X)",
+  "lieuxtravaillocalite": [
+   "ATH",
+   "TOURNAI"
+  ],
+  "lieuxtravailregion": [
+   "Province du Hainaut",
+   "Belgique",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "7800",
+   "7500"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE32",
+   "BE",
+   "BE3"
+  ],
+  "lieuxtravailgeo": null,
+  "typecontrat": "Offre de contrat à durée indéterminée",
+  "nomemployeur": "Bossuyt, Hugo - NetOp",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": null,
+  "niveauxetudesisced2011": null,
+  "langues": null,
+  "languescodeiso2": null,
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Institutions financières qui offrent des formes de financement spécifique: capital à haut risque ou venture capital, investmentbanking etc."
+  ],
+  "secteurscodenace": [
+   "6499902"
+  ],
+  "source": "Via site Forem",
+  "referenceexterne": null,
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2177729",
+  "datedebutdiffusion": "2026-12-08",
+  "datefindiffusion": "2026-12-10",
+  "metier": "Agent / Agente de nettoyage industriel",
+  "metiercodedimeco": "K220401-2"
+ },
+ {
+  "numerooffreforem": "2178430",
+  "titreoffre": "Electricien (F/H/X)",
+  "lieuxtravaillocalite": [
+   "COMINES-WARNETON"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Hainaut",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "7782"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE32",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 2.880051,
+    "lat": 50.725967
+   }
+  ],
+  "typecontrat": "Intérimaire avec option sur durée indéterminée",
+  "nomemployeur": "UNIQUE",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Enseignement secondaire (deuxième cycle)"
+  ],
+  "niveauxetudesisced2011": [
+   "04"
+  ],
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Services administratifs de bureau et autres activités de soutien aux entreprises"
+  ],
+  "secteurscodenace": [
+   "82"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15828632_FR",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178430",
+  "datedebutdiffusion": "2026-12-09",
+  "datefindiffusion": "2027-01-06",
+  "metier": "Électricité bâtiment",
+  "metiercodedimeco": "F1602"
+ },
+ {
+  "numerooffreforem": "2178463",
+  "titreoffre": "Chauffeur CE (F/H/X)",
+  "lieuxtravaillocalite": [
+   "NAMUR"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province de Namur",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "5022"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE35",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.903878,
+    "lat": 50.514088
+   }
+  ],
+  "typecontrat": "Intérimaire avec option sur durée indéterminée",
+  "nomemployeur": "ACCENT Jobs For People",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": null,
+  "niveauxetudesisced2011": null,
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "C+E"
+  ],
+  "secteurs": [
+   "Activités liées à l'emploi"
+  ],
+  "secteurscodenace": [
+   "78"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15829216_FR",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178463",
+  "datedebutdiffusion": "2026-12-09",
+  "datefindiffusion": "2027-01-06",
+  "metier": "Conduite de transport de marchandises sur longue distance",
+  "metiercodedimeco": "N4101"
+ },
+ {
+  "numerooffreforem": "2178020",
+  "titreoffre": "Etudiant(e) Horeca (/X) – Barvaux (F/H/X)",
+  "lieuxtravaillocalite": [
+   "DURBUY"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Luxembourg",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "6940"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE34",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 5.456248,
+    "lat": 50.352411
+   }
+  ],
+  "typecontrat": "Etudiant",
+  "nomemployeur": "DaJobs",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Enseignement secondaire (deuxième cycle)"
+  ],
+  "niveauxetudesisced2011": [
+   "04"
+  ],
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Restauration"
+  ],
+  "secteurscodenace": [
+   "56"
+  ],
+  "source": "DaJobs",
+  "referenceexterne": "256872-LEFOREM-BE-081217",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178020",
+  "datedebutdiffusion": "2026-12-08",
+  "datefindiffusion": "2027-01-19",
+  "metier": "Service en restauration",
+  "metiercodedimeco": "G1803"
+ },
+ {
+  "numerooffreforem": "2178562",
+  "titreoffre": "ASSISTANT ADMINISTRATIF - MISSION TEMPORAIRE (/X) (F/H/X)",
+  "lieuxtravaillocalite": [
+   "ENGHIEN"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Hainaut",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "7850"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE32",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.037376,
+    "lat": 50.692699
+   }
+  ],
+  "typecontrat": "Intérimaire",
+  "nomemployeur": "DaJobs",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Primaire"
+  ],
+  "niveauxetudesisced2011": [
+   "02"
+  ],
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Fabrication d'autres produits minéraux non métalliques"
+  ],
+  "secteurscodenace": [
+   "23"
+  ],
+  "source": "DaJobs",
+  "referenceexterne": "256875-LEFOREM-BE-091208",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178562",
+  "datedebutdiffusion": "2026-12-09",
+  "datefindiffusion": "2027-01-20",
+  "metier": "Opérations administratives",
+  "metiercodedimeco": "M1602"
+ },
+ {
+  "numerooffreforem": "2178110",
+  "titreoffre": "Ouvrier de Production /x) (F/H/X)",
+  "lieuxtravaillocalite": [
+   "PROFONDEVILLE"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province de Namur",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "5170"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE35",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.869711,
+    "lat": 50.377789
+   }
+  ],
+  "typecontrat": "Durée déterminée",
+  "nomemployeur": "Start People",
+  "regimetravail": "Temps partiel",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Enseignement secondaire (deuxième cycle)"
+  ],
+  "niveauxetudesisced2011": [
+   "04"
+  ],
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Industries alimentaires"
+  ],
+  "secteurscodenace": [
+   "10"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15822504_FR",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178110",
+  "datedebutdiffusion": "2026-12-08",
+  "datefindiffusion": "2027-01-05",
+  "metier": "Conduite d'équipement de production alimentaire",
+  "metiercodedimeco": "H2102"
+ },
+ {
+  "numerooffreforem": "2178546",
+  "titreoffre": "Preventiadviseur Niveau 1 - Kampenhout (F/H/X)",
+  "lieuxtravaillocalite": [
+   "KAMPENHOUT"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Brabant Flamand",
+   "RÉGION FLAMANDE"
+  ],
+  "lieuxtravailcodepostal": [
+   "1910"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE24",
+   "BE2"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.549225,
+    "lat": 50.942051
+   }
+  ],
+  "typecontrat": "Durée indéterminée",
+  "nomemployeur": "THE PROFILE GROUP",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Maîtrise universitaire ou équivalent"
+  ],
+  "niveauxetudesisced2011": [
+   "08"
+  ],
+  "langues": [
+   "Néerlandais",
+   "Français"
+  ],
+  "languescodeiso2": [
+   "NL",
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": null,
+  "secteurs": [
+   "Activités liées à l'emploi"
+  ],
+  "secteurscodenace": [
+   "78"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15824206_NL",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178546",
+  "datedebutdiffusion": "2026-12-08",
+  "datefindiffusion": "2027-02-02",
+  "metier": "Intervention technique en Hygiène Sécurité Environnement -HSE- industriel",
+  "metiercodedimeco": "H1303"
+ },
+ {
+  "numerooffreforem": "2178407",
+  "titreoffre": "Chef de partie (F/H/X)",
+  "lieuxtravaillocalite": [
+   "DURBUY"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Luxembourg",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "6941"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE34",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 5.414042,
+    "lat": 50.417435
+   }
+  ],
+  "typecontrat": "Intérimaire",
+  "nomemployeur": "Quality Jobs@work",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": null,
+  "niveauxetudesisced2011": null,
+  "langues": null,
+  "languescodeiso2": null,
+  "experiencerequise": null,
+  "permisdeconduire": null,
+  "secteurs": [
+   "Activités liées à l'emploi"
+  ],
+  "secteurscodenace": [
+   "78"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15828252_FR",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178407",
+  "datedebutdiffusion": "2026-12-09",
+  "datefindiffusion": "2027-01-06",
+  "metier": "Personnel de cuisine",
+  "metiercodedimeco": "G1602"
+ },
+ {
+  "numerooffreforem": "2178275",
+  "titreoffre": "Ouvrier polyvalent - 2 equipes (F/H/X)",
+  "lieuxtravaillocalite": null,
+  "lieuxtravailregion": [
+   "Province de Flandre Occidentale",
+   "Belgique",
+   "RÉGION FLAMANDE"
+  ],
+  "lieuxtravailcodepostal": null,
+  "lieuxtravailregionnuts": [
+   "BE25",
+   "BE",
+   "BE2"
+  ],
+  "lieuxtravailgeo": null,
+  "typecontrat": "Durée déterminée",
+  "nomemployeur": "AIB",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Enseignement secondaire (deuxième cycle)"
+  ],
+  "niveauxetudesisced2011": [
+   "04"
+  ],
+  "langues": [
+   "Français"
+  ],
+  "languescodeiso2": [
+   "FR"
+  ],
+  "experiencerequise": null,
+  "permisdeconduire": null,
+  "secteurs": [
+   "Activités liées à l'emploi"
+  ],
+  "secteurscodenace": [
+   "78"
+  ],
+  "source": "Jobat",
+  "referenceexterne": "15629705_FR",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/2178275",
+  "datedebutdiffusion": "2026-11-19",
+  "datefindiffusion": "2027-01-18",
+  "metier": "Opérations manuelles d'assemblage, tri ou emballage",
+  "metiercodedimeco": "H3302"
+ },
+ {
+  "numerooffreforem": "1622435",
+  "titreoffre": "Laqueur (H/F/X)",
+  "lieuxtravaillocalite": [
+   "Châtelet",
+   "CHÂTELET"
+  ],
+  "lieuxtravailregion": [
+   "Belgique",
+   "Province du Hainaut",
+   "RÉGION WALLONNE"
+  ],
+  "lieuxtravailcodepostal": [
+   "6200",
+   "6200"
+  ],
+  "lieuxtravailregionnuts": [
+   "BE",
+   "BE32",
+   "BE3"
+  ],
+  "lieuxtravailgeo": [
+   {
+    "lon": 4.524351,
+    "lat": 50.404607
+   }
+  ],
+  "typecontrat": "Intérimaire avec option sur durée indéterminée",
+  "nomemployeur": "Gosselies",
+  "regimetravail": "Temps plein",
+  "nombrepostes": 1,
+  "niveauxetudes": [
+   "Primaire"
+  ],
+  "niveauxetudesisced2011": [
+   "02"
+  ],
+  "langues": null,
+  "languescodeiso2": null,
+  "experiencerequise": null,
+  "permisdeconduire": [
+   "B"
+  ],
+  "secteurs": [
+   "Travaux de construction spécialisés"
+  ],
+  "secteurscodenace": [
+   "43"
+  ],
+  "source": "Synergie Interim",
+  "referenceexterne": "893027237",
+  "url": "https://www.leforem.be/recherche-offres/offre-detail/1622435",
+  "datedebutdiffusion": "2025-11-15",
+  "datefindiffusion": "2025-12-14",
+  "metier": "Peintre en carrosserie",
+  "metiercodedimeco": "I160601-4"
+ }
+]
