@@ -366,5 +366,17 @@
   "buy.guarantee": "7 dni na zwrot pieniędzy",
   "buy.guarantee.p": "Nie spodoba Ci się? Napisz w ciągu 7 dni od pierwszej płatności, a oddamy całą kwotę, bez pytań.",
   "jobs.saveError": "Nie zapisało się – spróbuj jeszcze raz",
-  "jobs.requirements": "Wymagania z ogłoszenia"
+  "jobs.requirements": "Wymagania z ogłoszenia",
+  "pin.set": "Ustaw PIN do logowania (6–12 cyfr)",
+  "pin.save": "Zapisz",
+  "pin.help": "Potem logujesz się samym PIN-em na stronie /zespol (zapisz ją sobie w zakładkach). Tylko dla zespołu.",
+  "pin.saved": "PIN zapisany ✓",
+  "pin.error": "Nie udało się zapisać PIN-u: {message}",
+  "team.title": "Panel zespołu",
+  "team.email": "E-mail konta zespołu (tylko za pierwszym razem na tym telefonie)",
+  "team.pin": "PIN",
+  "team.submit": "Wejdź",
+  "team.error": "Zły PIN.",
+  "team.notStaff": "To konto nie należy do zespołu.",
+  "team.otherEmail": "Inny e-mail"
 }

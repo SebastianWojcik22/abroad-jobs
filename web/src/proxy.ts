@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/auth/callback', '/manifest.webmanifest', '/sw.js', '/kup', '/regulamin', '/api/stripe', '/premium', '/start'];
+const PUBLIC_PATHS = ['/login', '/auth/callback', '/manifest.webmanifest', '/sw.js', '/kup', '/regulamin', '/api/stripe', '/premium', '/start', '/zespol'];
 const PUBLIC_EXACT = ['/', '/pl'];
 
 export async function proxy(request: NextRequest) {
