@@ -85,7 +85,8 @@ TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         RX(
             r"spawacz|welder|sveiser|svetsare|schwei[ßs]er|mechani[kc]|mekaniker|mechatroni|lakiernik|blacharz|tokarz|frezer"
             r"|ślusarz|slusarz|\bcnc\b|operator maszyn|operator linii|lutowacz|piaskarz|szlifierz|elektryk (przemysłow|okrętow|stoczniow|utrzymania|samochod)"
-            r"|elektromechanik|automatyk|monter (kadłub|kadlub|maszyn|transformator|szaf)"
+            r"|elektromechanik|automatyk|monter (kadłub|kadlub|maszyn|transformator|szaf)|odlewnik|formierz|rzeźni|rzezni|masarz"
+            r"|pracownik\w* produkcji|operator\w* produkcji|produktionsmedarbet|produktionsarbet|production worker|drukarz"
         ),
     ),
     (

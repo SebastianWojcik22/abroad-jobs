@@ -1,36 +1,90 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
 import { setReviewStatus } from '@/app/(panel)/oferty/actions';
+import { Card } from '@/components/Card';
 import { t } from '@/lib/i18n';
 import type { ReviewStatus } from '@/lib/jobs';
 
-export function ReviewButtons({ id, status, canEdit = true }: { id: string; status: ReviewStatus; canEdit?: boolean }) {
+type Props = { id: string; status: ReviewStatus; canEdit?: boolean };
+
+/** Przyciski przeglądu. Zapis idzie w tle – nie czekamy na serwer (onDone wywołujemy od razu). */
+function Buttons({ status, canEdit = true, onDone }: Props & { onDone: (s: ReviewStatus) => void | Promise<void> }) {
   if (!canEdit) return null;
-  if (status !== 'pending') {
-    return (
-      <form action={setReviewStatus}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="status" value="pending" />
-        <button className="h-12 w-full rounded-xl border border-border text-sm active:scale-[0.98]">
-          {t('jobs.restore')}
-        </button>
-      </form>
-    );
-  }
+  const btn = (to: ReviewStatus, cls: string, label: string) => (
+    <button type="button" onClick={() => onDone(to)} className={`w-full rounded-xl active:scale-[0.98] ${cls}`}>
+      {label}
+    </button>
+  );
+  if (status !== 'pending') return btn('pending', 'h-12 border border-border text-sm', t('jobs.restore'));
   return (
     <div className="grid grid-cols-2 gap-2">
-      <form action={setReviewStatus}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="status" value="rejected" />
-        <button className="h-14 w-full rounded-xl border border-border text-base font-medium active:scale-[0.98]">
-          ✕ {t('jobs.reject')}
-        </button>
-      </form>
-      <form action={setReviewStatus}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="status" value="approved" />
-        <button className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white active:scale-[0.98] dark:text-black">
-          ✓ {t('jobs.approve')}
-        </button>
-      </form>
+      {btn('rejected', 'h-14 border border-border text-base font-medium', `✕ ${t('jobs.reject')}`)}
+      {btn('approved', 'h-14 bg-accent text-base font-semibold text-white dark:text-black', `✓ ${t('jobs.approve')}`)}
     </div>
+  );
+}
+
+async function save(id: string, status: ReviewStatus) {
+  const fd = new FormData();
+  fd.set('id', id);
+  fd.set('status', status);
+  await setReviewStatus(fd);
+}
+
+/** Strona oferty: zapis, potem odświeżenie statusu. */
+export function ReviewButtons(props: Props) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState(false);
+  return (
+    <div className={pending ? 'opacity-60' : ''}>
+      <Buttons
+        {...props}
+        onDone={(s) =>
+          start(async () => {
+            setError(false);
+            try {
+              await save(props.id, s);
+              router.refresh();
+            } catch {
+              setError(true);
+            }
+          })
+        }
+      />
+      {error && <p className="mt-2 text-sm text-red-600">{t('jobs.saveError')}</p>}
+    </div>
+  );
+}
+
+/** Karta na liście: po kliknięciu znika od razu, zapis leci w tle; przy błędzie wraca z komunikatem. */
+export function ReviewCard({ children, ...props }: Props & { children: React.ReactNode }) {
+  const [hidden, setHidden] = useState(false);
+  const [error, setError] = useState(false);
+  const [, start] = useTransition();
+  if (hidden) return null;
+  return (
+    <Card>
+      {children}
+      <div className="mt-3">
+        <Buttons
+          {...props}
+          onDone={(s) => {
+            setHidden(true);
+            setError(false);
+            start(async () => {
+              try {
+                await save(props.id, s);
+              } catch {
+                setHidden(false);
+                setError(true);
+              }
+            });
+          }}
+        />
+        {error && <p className="mt-2 text-sm text-red-600">{t('jobs.saveError')}</p>}
+      </div>
+    </Card>
   );
 }

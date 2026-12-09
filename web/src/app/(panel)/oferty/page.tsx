@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card, PageTitle } from '@/components/Card';
-import { ReviewButtons } from '@/components/ReviewButtons';
+import { ReviewCard } from '@/components/ReviewButtons';
+import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
@@ -26,7 +27,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, requirements',
       { count: 'exact' },
     )
     .eq('review_status', status)
@@ -179,7 +180,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             };
             return (
               <li key={j.id}>
-                <Card>
+                <ReviewCard id={j.id} status={j.review_status} canEdit={canEdit}>
                   <Link href={`/oferty/${j.id}`} className="block">
                     <p className="text-sm text-muted">
                       {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
@@ -201,6 +202,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                         {j.category ? ` · ${t(`cat.${j.category}`)}` : ''}
                       </p>
                     )}
+                    <Requirements list={j.requirements} className="mt-2" />
                     {j.pay_score != null && (
                       <p className="mt-2 flex gap-2 text-xs">
                         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">
@@ -212,10 +214,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       </p>
                     )}
                   </Link>
-                  <div className="mt-3">
-                    <ReviewButtons id={j.id} status={j.review_status} canEdit={canEdit} />
-                  </div>
-                </Card>
+                </ReviewCard>
               </li>
             );
           })}

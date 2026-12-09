@@ -86,7 +86,7 @@ DEGREE_TITLE = RX(
 )
 MANAGER_TITLE = RX(
     r"kierownik|brygadzist|koordynator|manager|supervisor|foreman|lider\b|team ?lead|leder\b|leiar\b|sjef\b|ansvarlig"
-    r"|avdelingsleder|teamleder|skiftleder|formann|\bchef\b|ansvarig|arbetsledare|f[öo]rman|samordnare|leiter\b|meister\b"
+    r"|avdelingsleder|teamleder|skiftleder|formann|\bchef\b|ansvarig|arbetsledare|f[öo]rman|samordnare|(?<!haus)leiter\b|(?<!haus)meister\b"
     r"|vorarbeiter|polier|ploegleider|teamleider|chef d'[ée]quipe|responsable"
 )
 
@@ -104,13 +104,14 @@ TRADE_PAPERS = RX(
     r"|cap\b.{0,20}(exig|requis)|autorisasjon som|legitimation som"
 )
 CERTS = RX(
-    r"uprawnieni\w* (sep|elektryczn|gazow|spawalnicz|na koparkę|na koparke|na [żz]uraw|operatora|do obs[łl]ugi (koparki|d[źz]wigu|[żz]urawia|suwnicy))"
+    r"uprawnieni\w* (sep|elektryczn|gazow|spawalnicz|na koparkę|na koparke|na [żz]uraw|do obs[łl]ugi (koparki|d[źz]wigu|[żz]urawia|suwnicy))"
     r"|\bsep\b|\bdsb\b|certyfikat\w* spawalnicz|en ?iso ?9606|\bsvetsl?icens|sveisesertifikat|schwei[ßs]zertifikat|schwei[ßs]schein"
-    r"|\bvca\b|kranf[øo]rerbevis|maskinf[øo]rerbevis|f[øo]rerkort for (kran|maskin)|bevis for (kran|maskin)"
+    r"|kranf[øo]rerbevis|maskinf[øo]rerbevis|f[øo]rerkort for (kran|maskin)|bevis for (kran|maskin)"
 )
 FORKLIFT_CERT = RX(
-    r"\budt\b|uprawnieni\w* (na )?w[óo]zk|truckkort|truckbevis|staplerschein|heftruckcertificaat|reachtruckcertificaat"
+    r"\budt\b|uprawnieni\w* (na )?w[óo]zk|truckkort|truckbevis|staplerschein|heftruckcertificaat|reachtruckcertificaat|uprawnieni\w* operatora w[óo]zk"
 )
+VCA = RX(r"\bvca\b")
 HEAVY_LICENCE = RX(
     r"prawo jazdy kat\w*\.? ?(c\b|c ?\+ ?e|ce\b|d\b)|kat\.? ?(c\+e|ce|c|d)\b(?!\w)|\bc ?\+ ?e\b|kod 95|karta kierowcy"
     r"|f[øo]rerkort klasse (c|ce|d)\b|k[öo]rkort (c|ce|d)\b|f[üu]hrerschein (klasse )?(c|ce|d)\b|rijbewijs (c|ce|d)\b"
@@ -121,7 +122,7 @@ YEARS = RX(
     r"|do[śs]wiadczeni\w*[^.\n]{0,40}?(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)\s*(lat|lata|rok)"
     r"|(\d+)\s*\+?\s*(lat|lata)\s*do[śs]wiadcz"
     r"|(\d+)\+?\s*(years?|jahre?|[åa]rs?|jaar)\w*\s*(of\s*)?(relevant\w* |einschl[äa]gig\w* |relevant |werk)?(experience|berufserfahrung|erfahrung|erfaring|erfarenhet|ervaring)"
-    r"|(mindestens|minimum|minst|minimaal)\s*(\d+)\s*(jahre?|[åa]rs?|years?|jaar)"
+    r"|(mindestens|minimum|minst|minimaal)\s*(\d+)\s*(jahre?|[åa]rs?|years?|jaar)\w*\s*(\w+\s+){0,3}?(berufs)?(erfahrung|erfaring|erfarenhet|ervaring|experience|praxis)"
 )
 EXPERIENCE = RX(
     r"do[śs]wiadczeni\w* (na (podobnym|tym|ww\.?|w/w)|w (zawodzie|bran[żz]y|pracy jako|spawaniu|budownictwie)|jako|zawodow)"
@@ -163,6 +164,28 @@ def _years(m: re.Match[str]) -> int | None:
     return nums[0] if nums else None
 
 
+# Na tej samej linii: "mile widziane / atut" albo "nie jest wymagane" – to nie wymóg.
+NICE_OR_NOT = RX(
+    r"mile widzian|atut|\bplus\b|dodatkow\w* (atut|plus)|nie jest wymagan|niewymagan|nie wymagamy|bez (potrzeby|konieczno)"
+    r"|fordel|[øo]nskelig|ikke (et )?krav|meriterande|[äa]r ett plus|inget krav|von vorteil|w[üu]nschenswert|nicht (erforderlich|notwendig)"
+    r"|pre\b|pr[ée]f[ée]r|is een pr|niet vereist|nice to have|is a plus|not required|an advantage|advantageous"
+)
+AGE = RX(
+    r"(alder|[åa]lder|alter|wiek|age|fylt|fyllt|ukończon)\w*[^\n]{0,25}$|\b(år gammel|år och|jahre alt|lat\b.{0,10}wiek)"
+)
+
+
+def _line(text: str, m: re.Match[str]) -> str:
+    start = text.rfind("\n", 0, m.start()) + 1
+    end = text.find("\n", m.end())
+    return text[start : end if end != -1 else len(text)]
+
+
+def _required(rx: re.Pattern[str], text: str) -> bool:
+    """Czy wzorzec występuje jako wymóg (nie "mile widziane", nie zaprzeczony)."""
+    return any(not NICE_OR_NOT.search(_line(text, m)) for m in rx.finditer(text))
+
+
 def extract(title: str, description: str | None) -> Requirements:
     req = requirements_text(description)
     full = f"{title}\n{req}"
@@ -177,30 +200,34 @@ def extract(title: str, description: str | None) -> Requirements:
         add("zawód z dyplomem", True)
     if MANAGER_TITLE.search(title):
         add("stanowisko kierownicze", True)
-    if DEGREE.search(req):
+    if _required(DEGREE, req):
         add("studia", True)
-    if TRADE_PAPERS.search(req):
+    if _required(TRADE_PAPERS, req):
         add("papiery zawodowe", True)
-    if CERTS.search(full):
+    if _required(CERTS, full):
         add("uprawnienia", True)
-    if HEAVY_LICENCE.search(full):
+    if _required(HEAVY_LICENCE, full):
         add("prawo jazdy C/CE/D", True)
-    if FORKLIFT_CERT.search(full):
+    if _required(FORKLIFT_CERT, full):
         add("uprawnienia na wózek")
-    years = [y for m in YEARS.finditer(req) if (y := _years(m)) and 0 < y < 30]
+    if _required(VCA, full):
+        add("kurs VCA")
+    years = [
+        y
+        for m in YEARS.finditer(req)
+        if (y := _years(m)) and 0 < y <= 15 and not NICE_OR_NOT.search(ln := _line(req, m)) and not AGE.search(ln)
+    ]
     if years:
         y = max(years)
         add(f"{y} {'rok' if y == 1 else 'lata' if y < 5 else 'lat'} doświadczenia", y >= 2)
         r.experience = True
-    elif EXPERIENCE.search(req) and not NO_EXPERIENCE.search(req):
+    elif _required(EXPERIENCE, req) and not NO_EXPERIENCE.search(req):
         add("doświadczenie")
         r.experience = True
     for name, pat in LANGS:
         for m in re.finditer(pat, req, re.I):
             window = req[max(0, m.start() - 60) : m.end() + 60]
-            if LANG_LEVEL.search(window) and not re.search(
-                r"mile widzian|atutem|plus\b|fordel|meriter|von vorteil|pr[ée]f[ée]r", window, re.I
-            ):
+            if LANG_LEVEL.search(window) and not NICE_OR_NOT.search(_line(req, m)):
                 lvl = re.search(r"\b([abc][12])\b", window, re.I)
                 add(f"{name} {lvl.group(1).upper()}" if lvl else f"{name} komunikatywny")
                 break

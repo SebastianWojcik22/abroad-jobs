@@ -119,3 +119,27 @@ def test_labels(text, label):
 
 def test_language_nice_to_have_is_not_a_requirement():
     assert extract("Pracownik", "Wymagania:\nznajomość języka niemieckiego B1 mile widziana").labels == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Wymagania:\nważny certyfikat VCA – atut;\nprawo jazdy kategorii B",
+        "Wymagania:\nniewielkie doświadczenie w manewrowaniu (prawo jazdy kat. C/CE nie jest wymagane)",
+        "Kvalifikasjoner:\nDu må ha fylt minst 18 år",
+        "Wymagania:\ndoświadczenie w pracy na magazynie mile widziane",
+    ],
+)
+def test_not_hard_requirements(text):
+    r = extract("Pracownik", text)
+    assert not r.hard and not any(lb[0].isdigit() for lb in r.labels), r.labels
+
+
+def test_hausmeister_is_not_a_manager():
+    assert "stanowisko kierownicze" not in extract("Hausmeister, Korb, Niemcy", "").labels
+
+
+def test_experience_on_listed_position_makes_simple_job_some():
+    desc = "Wymagania:\nznajomość języka polskiego\ndoświadczenie na ww. stanowisku"
+    level, cat, labels = classify_full("Pracownik produkcji (Niemcy) (m / k / n)", desc)
+    assert (level, cat) == ("some", "production") and labels == ["doświadczenie"]

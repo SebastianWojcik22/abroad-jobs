@@ -17,8 +17,8 @@ export async function setReviewStatus(formData: FormData) {
     .update({ review_status: status, reviewed_at: status === 'pending' ? null : new Date().toISOString() })
     .eq('id', id);
   if (error) throw new Error(error.message);
-  revalidatePath('/oferty');
-  revalidatePath(`/oferty/${id}`);
+  // Bez revalidatePath('/oferty'): lista jest dynamiczna, a przerysowanie 100 kart po każdym kliknięciu zamulało panel.
+  // Karta znika po stronie klienta; strona oferty odświeża się sama (router.refresh).
 }
 
 const CURRENCIES = ['EUR', 'CHF', 'NOK', 'SEK', 'DKK', 'ISK', 'GBP', 'PLN'] as const;
