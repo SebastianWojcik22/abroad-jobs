@@ -59,7 +59,8 @@ export async function POST(request: NextRequest) {
     }
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
-      await upsertFromSubscription(event.data.object);
+      // Pobieramy subskrypcję przez SDK, żeby kształt danych nie zależał od wersji API webhooka.
+      await upsertFromSubscription(await stripe().subscriptions.retrieve(event.data.object.id));
       break;
   }
   return NextResponse.json({ received: true });
