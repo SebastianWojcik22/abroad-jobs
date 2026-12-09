@@ -492,10 +492,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <a href="#dostep">{t('site.nav.access')}</a>
               <a href="#pytania">{t('site.nav.faq')}</a>
               <a href="/login">{t('site.signIn')}</a>
-              <a href="/regulamin">{t('site.footer.terms')}</a>
             </nav>
             <p className="s-legal">
-              © {new Date().getFullYear()} {t('site.brand')} · {t('site.footer.note')}
+              © {new Date().getFullYear()} {t('site.brand')} · {t('site.footer.note')} ·{' '}
+              <a href="/regulamin">{t('site.footer.terms')}</a> · <a href="/polityka-prywatnosci">{t('site.footer.privacy')}</a>
             </p>
             <p className="s-legal">
               {t('site.credits')}{' '}

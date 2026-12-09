@@ -33,6 +33,14 @@ export async function startCheckout() {
     success_url: `${origin}/kup/gotowe?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/kup`,
     locale: 'pl',
+    // Zgoda na regulamin + żądanie natychmiastowego dostępu (treść cyfrowa, art. 38 pkt 13 u.p.k.).
+    // Wymaga adresu regulaminu w Stripe → Settings → Public details (ustawiony: getbetterjob.eu/regulamin).
+    consent_collection: { terms_of_service: 'required' },
+    custom_text: {
+      terms_of_service_acceptance: {
+        message: `Akceptuję [regulamin](${origin}/regulamin) i chcę dostęp od razu. Wiem, że tracę wtedy 14-dniowe prawo odstąpienia od umowy – gwarancja zwrotu w ciągu 7 dni nadal obowiązuje.`,
+      },
+    },
   });
   redirect(session.url!);
 }

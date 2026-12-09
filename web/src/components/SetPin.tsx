@@ -33,8 +33,8 @@ export function SetPin() {
           inputMode="numeric"
           autoComplete="new-password"
           type="password"
-          pattern="[0-9]{6,12}"
-          minLength={6}
+          pattern="[0-9]{8,12}"
+          minLength={8}
           maxLength={12}
           required
           value={pin}
@@ -43,7 +43,7 @@ export function SetPin() {
           className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 text-center text-xl tracking-[0.3em] outline-none focus:border-accent"
         />
         <button
-          disabled={state === "busy" || pin.length < 6}
+          disabled={state === "busy" || pin.length < 8}
           className="h-12 rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50 dark:text-black"
         >
           {t("pin.save")}

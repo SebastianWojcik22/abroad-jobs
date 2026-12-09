@@ -78,7 +78,7 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
         </span>
       </div>
       <p className="s-legal-dark">
-        {t('buy.legal')} <a href="/regulamin">{t('site.footer.terms')}</a>
+        {t('buy.legal')} <a href="/regulamin">{t('site.footer.terms')}</a> · <a href="/polityka-prywatnosci">{t('site.footer.privacy')}</a>
       </p>
     </main>
   );

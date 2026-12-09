@@ -235,3 +235,23 @@ main > section { height: auto; min-height: 0; }
 .s-gate .s-sub { margin: 0; }
 .s-gate__alt { text-align: center; color: var(--s-navy); font-weight: 600; min-height: 44px; display: grid; place-items: center; }
 @media (min-width: 760px) { .s-prem .s-offers { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+/* ---------- regulamin, polityka prywatności ---------- */
+.s-docmain { display: block; }
+.s-doc { max-width: 680px; margin-inline: auto; padding: 28px 0 72px; font: 400 16px/1.65 var(--font-text); color: var(--p-ink); overflow-wrap: anywhere; }
+.s-doc h1 { margin: 0; font: 600 clamp(32px, 8vw, 46px)/1.08 var(--font-display); letter-spacing: -0.03em; }
+.s-doc__date { margin: 10px 0 0; font-size: 14px; color: var(--p-muted); }
+.s-doc section { margin-top: 20px; padding: 20px; border-radius: 18px; background: #fff; border: 1px solid var(--s-line); }
+.s-doc h2 { margin: 0 0 10px; font: 600 19px/1.3 var(--font-display); letter-spacing: -0.01em; }
+.s-doc p { margin: 0 0 10px; }
+.s-doc p:last-child, .s-doc li:last-child { margin-bottom: 0; }
+.s-doc ol, .s-doc ul { margin: 0 0 10px; padding-left: 22px; }
+.s-doc ol { list-style: decimal; }
+.s-doc ul { list-style: disc; }
+.s-doc li { margin-bottom: 8px; padding-left: 2px; }
+.s-doc li::marker { color: #b7791f; font-weight: 600; }
+.s-doc b { font-weight: 600; }
+.s-doc a { color: var(--s-navy); text-decoration: underline; text-underline-offset: 2px; }
+.s-doc__links { margin: 28px 0 0; font-size: 13px; color: var(--p-muted); text-align: center; }
+.s-doc__links a { color: inherit; }
+@media (min-width: 640px) { .s-doc { padding-top: 48px; } .s-doc section { padding: 24px 28px; } }
