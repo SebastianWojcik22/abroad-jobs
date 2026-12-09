@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t } from '@/lib/i18n';
 
 /** Prosty pasek z logo dla podstron (premium, regulamin, polityka). `right` – opcjonalny element po prawej. */
 export function SiteHead({ right }: { right?: React.ReactNode }) {
@@ -9,7 +9,7 @@ export function SiteHead({ right }: { right?: React.ReactNode }) {
           <span className="mark mark--initial" aria-hidden="true">
             G
           </span>
-          {t("site.brand")}
+          {t('site.brand')}
         </a>
         {right}
       </div>

@@ -1,20 +1,8 @@
-import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = [
-  "/login",
-  "/auth/callback",
-  "/manifest.webmanifest",
-  "/sw.js",
-  "/kup",
-  "/regulamin",
-  "/polityka-prywatnosci",
-  "/api/stripe",
-  "/premium",
-  "/start",
-  "/zespol",
-];
-const PUBLIC_EXACT = ["/", "/pl"];
+const PUBLIC_PATHS = ['/login', '/auth/callback', '/manifest.webmanifest', '/sw.js', '/kup', '/regulamin', '/polityka-prywatnosci', '/api/stripe', '/premium', '/start', '/zespol'];
+const PUBLIC_EXACT = ['/', '/pl'];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -28,9 +16,7 @@ export async function proxy(request: NextRequest) {
       setAll: (toSet) => {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        toSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options),
-        );
+        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },
   });
@@ -40,20 +26,14 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  if (
-    !user &&
-    !PUBLIC_EXACT.includes(path) &&
-    !PUBLIC_PATHS.some((p) => path.startsWith(p))
-  ) {
+  if (!user && !PUBLIC_EXACT.includes(path) && !PUBLIC_PATHS.some((p) => path.startsWith(p))) {
     const login = request.nextUrl.clone();
-    login.pathname = "/login";
+    login.pathname = '/login';
     return NextResponse.redirect(login);
   }
   return response;
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|icons/|kit/|img/|site\.css|robots\.txt|sitemap\.xml).*)",
-  ],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|icons/|kit/|img/|site\.css|robots\.txt|sitemap\.xml).*)'],
 };
