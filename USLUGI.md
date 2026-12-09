@@ -56,6 +56,8 @@ Panel: Vercel → **Domains** → `getbetterjob.eu` → **DNS Records**
 | `STRIPE_PRICE_ID` | Stripe → produkt → cena (`price_1UkoeRBhOq85Bsf1KwY84PA7`) | nie |
 | `STRIPE_WEBHOOK_SECRET` | Stripe → Webhooks → „getbetterjob” → Signing secret | **TAK** |
 | `NEXT_PUBLIC_SITE_URL` | opcjonalna; domyślnie `https://getbetterjob.eu` | nie |
+| `SELLER_NAME` | opcjonalna; nazwa sprzedawcy w regulaminie i polityce prywatności (puste = „osoba fizyczna prowadząca działalność nierejestrowaną pod nazwą GetBetterJob”) | nie |
+| `SELLER_ADDRESS` | opcjonalna; adres do korespondencji w regulaminie (np. wirtualne biuro). Puste = adres nie jest pokazywany | nie |
 
 Po każdej zmianie zmiennych: **Deployments → ⋯ → Redeploy**.
 
@@ -128,13 +130,16 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 
 ## Do zrobienia
 
-- [ ] Stripe: zapisać **Customer portal** (Settings → Billing → Customer portal → Save).
-- [ ] Stripe: zmienić URL webhooka na `https://getbetterjob.eu/api/stripe/webhook`.
-- [ ] Stripe: Public details → Website i regulamin na `getbetterjob.eu`.
+- [x] Stripe: Customer portal zapisany.
+- [x] Stripe: webhook na `https://getbetterjob.eu/api/stripe/webhook`.
+- [x] Stripe: Public details → Website i regulamin na `getbetterjob.eu`.
+- [x] Regulamin + polityka prywatności (`/regulamin`, `/polityka-prywatnosci`), zgoda na regulamin w Stripe Checkout.
+- [ ] Regulamin: dane sprzedawcy. Prawo konsumenckie wymaga imienia i nazwiska (albo firmy) oraz adresu – wpisać w Vercelu `SELLER_NAME` / `SELLER_ADDRESS` (można adres wirtualnego biura). Przed kampaniami – przegląd przez prawnika.
 - [ ] Resend: usunąć nieużywany pierwszy klucz API.
-- [ ] Regulamin: dane sprzedawcy (działalność nierejestrowana) + usunąć „wersja robocza”.
+- [ ] Supabase: Authentication → Sign In / Providers → Email → włączyć „Prevent use of leaked passwords” (jeśli dostępne w planie).
 - [ ] OVH: zwrot pieniędzy za nieudane zamówienia (jeśli pobrali).
 - [x] Poczta kontaktowa `kontakt@getbetterjob.eu` – odbiór przez ImprovMX.
-- [ ] Gmail „Wyślij jako” kontakt@getbetterjob.eu (przez Resend SMTP).
-- [ ] Stripe: Settings → Customer emails → włączyć potwierdzenia udanych płatności (klient widzi, jakim mailem kupił).
-- [ ] Test zakupu kuponem 100% (zakup bez logowania → automatyczne odblokowanie).
+- [x] Gmail „Wyślij jako” kontakt@getbetterjob.eu (przez Resend SMTP), nadawca „GetBetterJob”.
+- [x] Stripe: potwierdzenia udanych płatności i zwrotów włączone.
+- [x] Test zakupu kuponem 100% (zakup bez logowania → automatyczne odblokowanie) – działa.
+- [ ] Anulować testową subskrypcję TEST101 w Stripe.
