@@ -65,6 +65,7 @@ class NormalizedJob(BaseModel):
     apply_url: str | None = None
     experience_level: str | None = None  # none / some / specialist (app.classify)
     category: str | None = None
+    requirements: list[str] | None = None  # twarde wymagania (app.requirements), np. ["studia", "prawo jazdy C/CE/D"]
 
 
 def make_dedup_hash(source_slug: str, external_id: str) -> str:

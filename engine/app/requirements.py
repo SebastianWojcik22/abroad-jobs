@@ -1,0 +1,234 @@
+# ruff: noqa: E501  (tabele wzorców – czytelniej w jednej linii)
+"""Twarde wymagania z ogłoszenia (deterministycznie, bez LLM): studia, papiery zawodowe, uprawnienia, prawo jazdy,
+lata doświadczenia, język. Wynik: krótkie polskie etykiety do panelu + informacja, czy to blokery "specjalisty".
+
+Czytamy przede wszystkim sekcję wymagań (Wymagania / Krav / Anforderungen / Profiel...), bez sekcji "Oferujemy",
+bo agencje opisują tam benefity (hotel, transport), które myliły klasyfikację.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+RX = lambda p: re.compile(p, re.I)  # noqa: E731
+
+REQ_START = RX(
+    r"^\W*(wymagania|wymagamy|oczekujemy|oczekiwania|czego oczekujemy|od kandydat|profil kandydata|szukamy os[óo]b"
+    r"|kvalifikasjoner|kvalifikationer|krav\b|vi s[øö]ker deg som|vi s[öo]ker dig som|vi ser g[äa]rna att|[öo]nskv[äa]rd"
+    r"|anforderungen|ihr profil|dein profil|das bringst du mit|was du mitbringst|wir erwarten"
+    r"|wat vragen wij|wat wij vragen|profiel|functie-eisen|requirements|qualifications|your profile|who you are"
+    r"|profil recherch|votre profil|exigences)"
+)
+SECTION_END = RX(
+    r"^\W*(oferujemy|co oferujemy|zapewniamy|benefity|vi tilbyr|vi erbjuder|wir bieten|unser angebot|das bieten wir"
+    r"|wat bieden wij|wij bieden|we offer|what we offer|nous offrons|zakres obowi[ąa]zk|obowi[ąa]zki|arbeidsoppgaver"
+    r"|arbetsuppgifter|deine aufgaben|ihre aufgaben|taken|werkzaamheden|responsibilities)"
+)
+OFFER_START = RX(
+    r"^\W*(oferujemy|co oferujemy|zapewniamy|benefity|vi tilbyr|vi erbjuder|wir bieten|unser angebot|wat bieden wij|we offer)"
+)
+DUTIES_START = RX(
+    r"^\W*(zakres obowi[ąa]zk|obowi[ąa]zki|do g[łl][óo]wnych zada|twoje zadania|arbeidsoppgaver|arbetsuppgifter"
+    r"|deine aufgaben|ihre aufgaben|aufgaben|taken|werkzaamheden|wat ga je doen|responsibilities|your tasks|missions?)"
+)
+
+
+def _section(text: str, start: re.Pattern[str], limit: int = 2500) -> str | None:
+    lines = text.splitlines()
+    for i, ln in enumerate(lines):
+        if start.search(ln):
+            out = []
+            for nxt in lines[i + 1 :]:
+                if SECTION_END.search(nxt) and not start.search(nxt):
+                    break
+                out.append(nxt)
+            body = "\n".join([ln, *out])
+            return body[:limit]
+    return None
+
+
+def requirements_text(text: str | None) -> str:
+    """Sekcja wymagań; bez niej – cały tekst bez sekcji "Oferujemy"."""
+    text = text or ""
+    if sec := _section(text, REQ_START):
+        return sec
+    keep, skip = [], False
+    for ln in text.splitlines():
+        if OFFER_START.search(ln):
+            skip = True
+        elif SECTION_END.search(ln) or REQ_START.search(ln):
+            skip = False
+        if not skip:
+            keep.append(ln)
+    return "\n".join(keep)[:4000]
+
+
+def duties_text(text: str | None) -> str:
+    """Zakres obowiązków (do kategorii); bez niego – pierwsze linie bez benefitów."""
+    text = text or ""
+    if sec := _section(text, DUTIES_START, 1500):
+        return sec
+    lines = [ln for ln in requirements_text(text).splitlines() if not BENEFIT_LINE.search(ln)]
+    return "\n".join(lines)[:800]
+
+
+BENEFIT_LINE = RX(
+    r"zakwaterowan|transport\w* (do|z) pracy|dojazd|hotel|mieszkani|ubezpiecz|losji|bolig|boende|unterkunft|huisvesting"
+)
+
+# Zawody regulowane / wymagające dyplomu (tytuł sam w sobie jest blokerem).
+DEGREE_TITLE = RX(
+    r"fizjoterapeut|physiotherap|fysioterapeut|piel[ęe]gniar|nurse\b|sykepleier|sjuksk[öo]terska|krankenpfleg|lekarz|doctor"
+    r"|\blege\b|l[äa]kare|arzt|in[żz]ynier|engineer|ingeni[øoe]r|kosztorys|planista|planner|\bqa\b|qa/qc|bhp\b|hse\b"
+    r"|programist|developer|architekt|ksi[ęe]gow|accountant|nauczyciel|teacher|l[æa]rer|pedagog|farmaceut|weterynar"
+    r"|vernepleier|helsefagarbeider|undersk[öo]terska|barnsk[öo]tare|fagarbeider|erzieher|apotek"
+)
+MANAGER_TITLE = RX(
+    r"kierownik|brygadzist|koordynator|manager|supervisor|foreman|lider\b|team ?lead|leder\b|leiar\b|sjef\b|ansvarlig"
+    r"|avdelingsleder|teamleder|skiftleder|formann|\bchef\b|ansvarig|arbetsledare|f[öo]rman|samordnare|(?<!haus)leiter\b|(?<!haus)meister\b"
+    r"|vorarbeiter|polier|ploegleider|teamleider|chef d'[ée]quipe|responsable"
+)
+
+DEGREE = RX(
+    r"wykszta[łl]ceni\w* wy[żz]sz|studi\w* (wy[żz]sz|in[żz]ynier|techniczn|kierunkow|magistersk)|dyplom\w* (in[żz]ynier|uko[ńn]czenia stud)"
+    r"|tytu[łl] (in[żz]yniera|magistra)|bachelor|master'?s? degree|university degree|degree in"
+    r"|abgeschlossene\w* (fach)?hochschul|abgeschlossene\w* studium|studium der|hochschulabschluss|bachelor of"
+    r"|h[øo]yere utdanning|h[øo]gskole|universitet|h[öo]gskola|eftergymnasial|yrkesh[öo]gskol"
+    r"|\bhbo\b|\bwo[- ]niveau|\bhbo[- ]niveau|bac ?\+ ?[2-5]|dipl[ôo]me d'ing[ée]nieur"
+)
+TRADE_PAPERS = RX(
+    r"fagbrev|svennebrev|yrkesbevis|abgeschlossene\w* (berufs)?ausbildung|ausbildung als|gesellenbrief|meisterbrief"
+    r"|dyplom czeladnik|[śs]wiadectw\w* czeladnicz|tytu[łl] czeladnika|wykszta[łl]ceni\w* (kierunkow|zawodow\w* (w|na) kierunku)"
+    r"|uko[ńn]czon\w* szko[łl]\w* zawodow\w* (o profilu|w zawodzie|kierunkow)|vakdiploma|\bmbo[- ]?(niveau )?[234]\b"
+    r"|cap\b.{0,20}(exig|requis)|autorisasjon som|legitimation som"
+)
+CERTS = RX(
+    r"uprawnieni\w* (sep|elektryczn|gazow|spawalnicz|na koparkę|na koparke|na [żz]uraw|do obs[łl]ugi (koparki|d[źz]wigu|[żz]urawia|suwnicy))"
+    r"|\bsep\b|\bdsb\b|certyfikat\w* spawalnicz|en ?iso ?9606|\bsvetsl?icens|sveisesertifikat|schwei[ßs]zertifikat|schwei[ßs]schein"
+    r"|kranf[øo]rerbevis|maskinf[øo]rerbevis|f[øo]rerkort for (kran|maskin)|bevis for (kran|maskin)"
+)
+FORKLIFT_CERT = RX(
+    r"\budt\b|uprawnieni\w* (na )?w[óo]zk|truckkort|truckbevis|staplerschein|heftruckcertificaat|reachtruckcertificaat|uprawnieni\w* operatora w[óo]zk"
+)
+VCA = RX(r"\bvca\b")
+HEAVY_LICENCE = RX(
+    r"prawo jazdy kat\w*\.? ?(c\b|c ?\+ ?e|ce\b|d\b)|kat\.? ?(c\+e|ce|c|d)\b(?!\w)|\bc ?\+ ?e\b|kod 95|karta kierowcy"
+    r"|f[øo]rerkort klasse (c|ce|d)\b|k[öo]rkort (c|ce|d)\b|f[üu]hrerschein (klasse )?(c|ce|d)\b|rijbewijs (c|ce|d)\b"
+    r"|yrkessj[åa]f[øo]rkompetanse|ykb\b|code 95|\bhgv\b|\bcpc\b"
+)
+YEARS = RX(
+    r"(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)\s*(\+\s*)?(lat|lata|rok|rocznego|letni)\w*\s*(do[śs]wiadcz|pracy|sta[żz])"
+    r"|do[śs]wiadczeni\w*[^.\n]{0,40}?(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)\s*(lat|lata|rok)"
+    r"|(\d+)\s*\+?\s*(lat|lata)\s*do[śs]wiadcz"
+    r"|(\d+)\+?\s*(years?|jahre?|[åa]rs?|jaar)\w*\s*(of\s*)?(relevant\w* |einschl[äa]gig\w* |relevant |werk)?(experience|berufserfahrung|erfahrung|erfaring|erfarenhet|ervaring)"
+    r"|(mindestens|minimum|minst|minimaal)\s*(\d+)\s*(jahre?|[åa]rs?|years?|jaar)\w*\s*(\w+\s+){0,3}?(berufs)?(erfahrung|erfaring|erfarenhet|ervaring|experience|praxis)"
+)
+EXPERIENCE = RX(
+    r"do[śs]wiadczeni\w* (na (podobnym|tym|ww\.?|w/w)|w (zawodzie|bran[żz]y|pracy jako|spawaniu|budownictwie)|jako|zawodow)"
+    r"|wymagane do[śs]wiadczenie|do[śs]wiadczenie wymagane|relevant erfaring|erfaring (som|fra|med|innen)"
+    r"|erfarenhet (av|som|fr[åa]n|inom)|berufserfahrung|erfahrung (als|im|in der)|werkervaring|ervaring (als|in|met)"
+    r"|proven experience|experience (as|in) a|exp[ée]rience (exig|requise|confirm)"
+)
+NO_EXPERIENCE = RX(
+    r"bez\s+do[śs]wiadczeni|nie\s+wymagamy\s+do[śs]wiadczeni|do[śs]wiadczenie\s+nie\s+jest\s+wymagane|brak\s+wymaganego\s+do[śs]wiadczenia"
+    r"|do[śs]wiadczenie\s+(mile\s+widziane|b[ęe]dzie\s+atutem)|przeszkolimy|przyuczymy|szkolenie\s+na\s+miejscu"
+    r"|no\s+experience|experience\s+not\s+required|training\s+provided|ingen\s+erfaring|erfaring\s+er\s+ikke\s+n[øo]dvendig"
+    r"|oppl[æa]ring\s+gis|ingen\s+erfarenhet|vi\s+l[äa]r\s+upp|keine\s+erfahrung|quereinsteiger|geen\s+ervaring|sans\s+exp[ée]rience"
+)
+LANGS = [
+    ("niemiecki", r"niemieck|deutsch|german|tysk"),
+    ("angielski", r"angielsk|english|engelsk|englisch"),
+    ("niderlandzki", r"niderlandzk|holendersk|nederlands|dutch"),
+    ("norweski", r"norwesk|norsk|norwegian|skandinavisk"),
+    ("szwedzki", r"szwedzk|svenska|swedish"),
+    ("francuski", r"francusk|fran[çc]ais|french"),
+    ("duński", r"du[ńn]sk|dansk|danish"),
+    ("islandzki", r"islandzk|[íi]slensk|icelandic"),
+]
+LANG_LEVEL = RX(
+    r"\b([abc][12])\b|gode?\s+\w*kunn?skap|goda\s+\w*kunskap|muntlig\w* (og|och) skriftlig|in wort und schrift|komunikatywn|dobr\w* znajomo|biegł|bardzo dobr|flytende|godt muntlig|god (muntlig|skriftlig)|flytande|fließend|gute\w* (deutsch|sprach)|goede beheersing|vloeiend|fluent|good command|courant"
+)
+
+
+@dataclass
+class Requirements:
+    labels: list[str] = field(default_factory=list)
+    hard: bool = False  # blokery "specjalisty": studia, papiery, uprawnienia, prawo jazdy C/D, 2+ lata, kierownicze
+    experience: bool = False  # wymagane doświadczenie (bez liczby lat albo poniżej 2 lat)
+    no_experience: bool = False  # ogłoszenie wprost mówi, że doświadczenie niepotrzebne / przyuczą
+
+
+def _years(m: re.Match[str]) -> int | None:
+    nums = [int(g) for g in m.groups() if g and g.isdigit()]
+    return nums[0] if nums else None
+
+
+# Na tej samej linii: "mile widziane / atut" albo "nie jest wymagane" – to nie wymóg.
+NICE_OR_NOT = RX(
+    r"mile widzian|atut|\bplus\b|dodatkow\w* (atut|plus)|nie jest wymagan|niewymagan|nie wymagamy|bez (potrzeby|konieczno)"
+    r"|fordel|[øo]nskelig|ikke (et )?krav|meriterande|[äa]r ett plus|inget krav|von vorteil|w[üu]nschenswert|nicht (erforderlich|notwendig)"
+    r"|pre\b|pr[ée]f[ée]r|is een pr|niet vereist|nice to have|is a plus|not required|an advantage|advantageous"
+)
+AGE = RX(
+    r"(alder|[åa]lder|alter|wiek|age|fylt|fyllt|ukończon)\w*[^\n]{0,25}$|\b(år gammel|år och|jahre alt|lat\b.{0,10}wiek)"
+)
+
+
+def _line(text: str, m: re.Match[str]) -> str:
+    start = text.rfind("\n", 0, m.start()) + 1
+    end = text.find("\n", m.end())
+    return text[start : end if end != -1 else len(text)]
+
+
+def _required(rx: re.Pattern[str], text: str) -> bool:
+    """Czy wzorzec występuje jako wymóg (nie "mile widziane", nie zaprzeczony)."""
+    return any(not NICE_OR_NOT.search(_line(text, m)) for m in rx.finditer(text))
+
+
+def extract(title: str, description: str | None) -> Requirements:
+    req = requirements_text(description)
+    full = f"{title}\n{req}"
+    r = Requirements(no_experience=bool(NO_EXPERIENCE.search(f"{title}\n{description or ''}")))
+
+    def add(label: str, hard: bool = False) -> None:
+        if label not in r.labels:
+            r.labels.append(label)
+        r.hard = r.hard or hard
+
+    if DEGREE_TITLE.search(title):
+        add("zawód z dyplomem", True)
+    if MANAGER_TITLE.search(title):
+        add("stanowisko kierownicze", True)
+    if _required(DEGREE, req):
+        add("studia", True)
+    if _required(TRADE_PAPERS, req):
+        add("papiery zawodowe", True)
+    if _required(CERTS, full):
+        add("uprawnienia", True)
+    if _required(HEAVY_LICENCE, full):
+        add("prawo jazdy C/CE/D", True)
+    if _required(FORKLIFT_CERT, full):
+        add("uprawnienia na wózek")
+    if _required(VCA, full):
+        add("kurs VCA")
+    years = [
+        y
+        for m in YEARS.finditer(req)
+        if (y := _years(m)) and 0 < y <= 15 and not NICE_OR_NOT.search(ln := _line(req, m)) and not AGE.search(ln)
+    ]
+    if years:
+        y = max(years)
+        add(f"{y} {'rok' if y == 1 else 'lata' if y < 5 else 'lat'} doświadczenia", y >= 2)
+        r.experience = True
+    elif _required(EXPERIENCE, req) and not NO_EXPERIENCE.search(req):
+        add("doświadczenie")
+        r.experience = True
+    for name, pat in LANGS:
+        for m in re.finditer(pat, req, re.I):
+            window = req[max(0, m.start() - 60) : m.end() + 60]
+            if LANG_LEVEL.search(window) and not NICE_OR_NOT.search(_line(req, m)):
+                lvl = re.search(r"\b([abc][12])\b", window, re.I)
+                add(f"{name} {lvl.group(1).upper()}" if lvl else f"{name} komunikatywny")
+                break
+    return r

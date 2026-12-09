@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card } from '@/components/Card';
 import { ReviewButtons } from '@/components/ReviewButtons';
+import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor } from '@/lib/jobs';
@@ -59,6 +60,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           {j.start_date && <li>{t('jobs.start', { date: fmtDate(j.start_date) })}</li>}
           <li className="text-muted">{j.employer_name}</li>
         </ul>
+        <Requirements list={j.requirements} className="mt-3" />
       </Card>
 
       <div className="mb-3">

@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, osm]
+        options: [all, fx, ingest, enrich, score, osm, audit]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
@@ -53,3 +53,6 @@ jobs:
       - name: Tylko przeliczenie ocen i klasyfikacji (bez pobierania)
         if: inputs.step == 'score'
         run: python -m app score
+      - name: Audyt klasyfikacji ofert (tylko odczyt, raport w logu)
+        if: inputs.step == 'audit'
+        run: python -m app audit --examples 60

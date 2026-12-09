@@ -208,7 +208,7 @@
   "level.all": "Wszystkie",
   "level.none": "🟢 Bez doświadczenia",
   "level.some": "🟡 Z przyuczeniem",
-  "level.specialist": "🔧 Specjalistyczne",
+  "level.specialist": "🔧 Dla fachowców",
   "cat.all": "Wszystkie branże",
   "cat.warehouse": "📦 Magazyn",
   "cat.production": "🏭 Produkcja",
@@ -364,5 +364,7 @@
   "site.faq.q7": "Co jeśli baza mi się nie spodoba?",
   "site.faq.a7": "Napisz w ciągu 7 dni od pierwszej płatności, a oddamy całą kwotę. Bez pytań i bez tłumaczenia się.",
   "buy.guarantee": "7 dni na zwrot pieniędzy",
-  "buy.guarantee.p": "Nie spodoba Ci się? Napisz w ciągu 7 dni od pierwszej płatności, a oddamy całą kwotę, bez pytań."
+  "buy.guarantee.p": "Nie spodoba Ci się? Napisz w ciągu 7 dni od pierwszej płatności, a oddamy całą kwotę, bez pytań.",
+  "jobs.saveError": "Nie zapisało się – spróbuj jeszcze raz",
+  "jobs.requirements": "Wymagania z ogłoszenia"
 }
