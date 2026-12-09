@@ -1,4 +1,5 @@
 import { Card, PageTitle } from '@/components/Card';
+import { SetPin } from '@/components/SetPin';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 import { logout } from '../actions';
@@ -30,6 +31,7 @@ export default async function SettingsPage() {
       <Card className="mb-4">
         <p className="text-sm text-muted">{user?.email}</p>
         <p>{t('settings.role', { role: t(`role.${role}`) })}</p>
+        {role === 'owner' && <SetPin />}
         <form action={logout} className="mt-3">
           <button className="h-12 w-full rounded-xl border border-border">{t('auth.logout')}</button>
         </form>

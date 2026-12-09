@@ -43,6 +43,11 @@ update sector_min_wages set amount = 1 where country = 'NO' and category = 'fish
 select pg_temp.assert((select min(amount) from sector_min_wages) > 1, 'subskrybent nie edytuje stawek minimalnych');
 set request.jwt.claims = '{"email":"old@example.com"}';
 select pg_temp.assert((select count(*) from jobs) = 0, 'wygasła subskrypcja nie widzi ofert');
+select pg_temp.assert(not public.is_subscriber(), 'wygasła subskrypcja to nie subskrybent');
+set request.jwt.claims = '{"email":"stranger@example.com"}';
+select pg_temp.assert(not public.is_subscriber(), 'obcy to nie subskrybent');
+set request.jwt.claims = '{"email":"view@example.com"}';
+select pg_temp.assert(public.is_subscriber(), 'zespół widzi strefę subskrybenta');
 reset role;
 set role anon;
 select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi zajawki zatwierdzonych');
