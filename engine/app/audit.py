@@ -1,0 +1,65 @@
+"""Audyt klasyfikacji: przelicza poziom, kategorię i twarde wymagania dla aktywnych ofert i pokazuje różnice
+względem bazy. Nic nie zapisuje (zapis robi `python -m app score`)."""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+from app.scoring import reclassify
+
+LEVEL_PL = {"none": "bez doświadczenia", "some": "z przyuczeniem", "specialist": "fachowiec"}
+
+
+def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
+    import psycopg
+
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        cur.execute(
+            "select j.id, j.title, j.description, j.review_status, j.experience_level, j.category, j.country,"
+            " j.salary_min, s.slug, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
+            " from public.jobs j join public.sources s on s.id = j.primary_source_id"
+            " left join public.raw_jobs r on r.id = j.raw_job_id"
+            " where j.review_status in ('pending', 'approved')"
+        )
+        rows = cur.fetchall()
+
+    stats: Counter[str] = Counter()
+    labels: Counter[str] = Counter()
+    by_source: dict[str, Counter[str]] = {}
+    examples: list[dict[str, Any]] = []
+    approved_blocked: list[dict[str, Any]] = []
+    for j in rows:
+        level, cat, reqs = reclassify(j)
+        st = j["review_status"]
+        stats[f"{st}:total"] += 1
+        src = by_source.setdefault(j["slug"], Counter())
+        src["total"] += 1
+        for lb in reqs:
+            labels[lb.split(" ")[0] if lb[0].isdigit() else lb] += 1
+        lv_changed = level != j["experience_level"]
+        cat_changed = cat != j["category"]
+        if lv_changed:
+            stats[f"{st}:level {j['experience_level']}->{level}"] += 1
+            src["level_changed"] += 1
+        if cat_changed:
+            stats[f"{st}:category_changed"] += 1
+            src["category_changed"] += 1
+        if reqs:
+            src["with_requirements"] += 1
+        row = {
+            "id": str(j["id"])[:8], "src": j["slug"], "st": st, "title": (j["title"] or "")[:80],
+            "level": f"{j['experience_level']}->{level}" if lv_changed else level,
+            "cat": f"{j['category']}->{cat}" if cat_changed else cat, "req": reqs,
+        }  # fmt: skip
+        if st == "approved" and j["experience_level"] in ("none", "some") and level == "specialist":
+            approved_blocked.append(row)
+        if (lv_changed or cat_changed) and len(examples) < limit_examples and st == "approved":
+            examples.append(row)
+    return {
+        "stats": dict(sorted(stats.items())),
+        "labels": dict(labels.most_common()),
+        "by_source": {k: dict(v) for k, v in sorted(by_source.items())},
+        "approved_was_simple_now_specialist": approved_blocked,
+        "examples": examples,
+    }

@@ -60,6 +60,16 @@ def cmd_score(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_audit(args: argparse.Namespace, settings: Settings) -> int:
+    from app.audit import audit_jobs
+    from app.db import connect
+
+    with connect(settings) as conn:
+        report = audit_jobs(conn, limit_examples=args.examples)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 0
+
+
 def cmd_osm(args: argparse.Namespace, settings: Settings) -> int:
     from app.osm import fetch_osm, save_employers
 
@@ -138,6 +148,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("score", help="Przelicz pay_score i quality_score (progi marki, najnowsze kursy)")
     p.add_argument("--brand", default="pl")
     p.set_defaults(func=cmd_score)
+
+    p = sub.add_parser("audit", help="Audyt klasyfikacji aktywnych ofert (bez zapisu): różnice i twarde wymagania")
+    p.add_argument("--examples", type=int, default=40)
+    p.set_defaults(func=cmd_audit)
 
     p = sub.add_parser("enrich", help="Firmowe kontakty pracodawców ze stron www (tylko adresy ogólne)")
     p.add_argument("--limit", type=int, default=150)

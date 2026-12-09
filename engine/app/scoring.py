@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from app.classify import classify
+from app.classify import classify_full
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -98,6 +98,16 @@ def quality_score(job: dict[str, Any]) -> Decimal:
     return min(Decimal(1), s).quantize(Decimal("0.001"))
 
 
+def reclassify(j: dict) -> tuple[str, str, list[str]]:
+    """Klasyfikacja aktywnej oferty z bazy. Źródła z własnym kodem zawodu (Le Forem/DIMECO) zachowują swoją
+    kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist)."""
+    level, cat, reqs = classify_full(j["title"], j.get("description"), {"categoryList": j.get("styrk") or []})
+    if j.get("dimeco") and j.get("experience_level"):
+        keep = "specialist" if level == "specialist" and reqs else j["experience_level"]
+        return keep, j.get("category") or cat, reqs
+    return level, cat, reqs
+
+
 def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int:
     """Przelicza oceny dla aktywnych ofert (pending/approved) wg progów marki i najnowszych kursów."""
     import psycopg
@@ -124,7 +134,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
         cur.execute("select country, hours_per_week from public.country_settings")
         hours = {r["country"]: Decimal(r["hours_per_week"]) for r in cur.fetchall()}
         cur.execute(
-            "select j.*, r.payload -> 'categoryList' as styrk from public.jobs j"
+            "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
+            " from public.jobs j"
             " left join public.raw_jobs r on r.id = j.raw_job_id"
             " where j.review_status in ('pending','approved')" + (" and j.pay_score is null" if only_unscored else "")
         )
@@ -138,11 +149,11 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             rate = rates.get(j["salary_currency"] or "")
             j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
             val = monthly_value(j, rate, hours.get(j["country"], Decimal(40)), th) if rate else None
-            level, cat = classify(j["title"], j.get("description"), {"categoryList": j.get("styrk") or []})
+            level, cat, reqs = reclassify(j)
             cur.execute(
-                "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s"
-                " where id = %s",
-                (pay_score(val, th), quality_score(j), level, cat, j["id"]),
+                "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
+                " requirements = %s where id = %s",
+                (pay_score(val, th), quality_score(j), level, cat, reqs, j["id"]),
             )
             updated += 1
     conn.commit()
