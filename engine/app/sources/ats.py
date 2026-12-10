@@ -48,7 +48,7 @@ EXCLUDE_TITLE = re.compile(
     r"|réception|reception|rezeption|front\s+office|guest\s+relation|concierge|night\s+audit|sommelier|barkeeper"
     r"|bartender|einkäufer|buyer|purchas|quality|qualität|qhse|hse\b|safety|sicherheitsfachkraft|teacher|lehrer"
     r"|arzt|ärzt|doctor|nurse|pflegefach|therap|apothe|pharma|elektriker|electricien|mechatroni|techniker|technicien"
-    r"|(?<!haus)meister|polier|filialleit|store\s+manager|shop\s+manager|area|regional|district|national|global|corporate",
+    r"|(?<!haus)meister|polier|filialleit|hoofd\b|teamleider|leidinggevend|co[öo]rdinat|inkoper|tender|strateeg|forwarder|administrat|leerling|\bbbl\b|stagiair|adviseur|planner|werkvoorbereid|calculat|klantenservice|customer\s+service|store\s+manager|shop\s+manager|area|regional|district|national|global|corporate",
     re.I,
 )
 
