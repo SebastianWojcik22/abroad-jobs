@@ -1,7 +1,7 @@
 """Strony kariery pracodawców z mapą ofert (sitemap.xml) i danymi JobPosting (schema.org JSON-LD).
 
 Pracodawcy publikują te dane właśnie po to, żeby oferty trafiały do wyszukiwarek ofert (Google for Jobs).
-Bierzemy tylko adresy z sitemapy, na które pozwala robots.txt (PoliteClient), i tylko proste stanowiska
+Bierzemy tylko adresy z sitemapy, na które pozwala robots.txt (PoliteClient); praktyki i naukę zawodu odrzucamy
 (EXCLUDE_TITLE sprawdzamy już na adresie URL, zanim pobierzemy stronę oferty).
 
 Opis = opis z JSON-LD + (opcjonalnie) wycinek strony od `body_start` do `body_end` – bez sekcji z benefitami

@@ -5,7 +5,18 @@ import { accommodationText } from "@/components/AccommodationLine";
 import { teaserPay } from "@/components/site/pay";
 import type { Teaser } from "@/components/site/TeaserCard";
 import { shortDescription } from "@/lib/content";
-import { LEVELS, parseCat, parseLevel } from "@/lib/filters";
+import {
+  IT_SUBS,
+  LEVELS,
+  PRO_CATS,
+  parseCat,
+  parseItSub,
+  parseLevel,
+  parseProCat,
+  parseSegment,
+  parseSort,
+} from "@/lib/filters";
+import { salaryView } from "@/lib/salary";
 import {
   DEFAULT_HOURS,
   getCountries,
@@ -28,6 +39,10 @@ const PAGE = 40;
 const noEmoji = (s: string) => s.replace(/^\S+ /, "");
 
 type SP = {
+  sekcja?: string;
+  spec?: string;
+  sort?: string;
+  zestawka?: string;
   kraj?: string;
   poziom?: string;
   branza?: string;
@@ -120,14 +135,42 @@ export default async function PremiumPage({
   const { data: light } = await supabase
     .from("jobs")
     .select(
-      "id, country, experience_level, category, accommodation, requirements",
+      "id, country, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
     )
     .eq("review_status", "approved")
     .order("pay_score", { ascending: false, nullsFirst: false })
     .limit(2000);
-  const all = light ?? [];
-  const level = parseLevel(sp.poziom);
-  const cat = parseCat(sp.branza);
+  const seg = parseSegment(sp.sekcja);
+  const pro = seg === "pro";
+  const segCount = (s: string) =>
+    (light ?? []).filter((j) => j.segment === s).length;
+  const level = pro ? null : parseLevel(sp.poziom);
+  const cat = pro ? parseProCat(sp.branza) : parseCat(sp.branza);
+  const spec = pro && cat === "it" ? parseItSub(sp.spec) : null;
+  const sort = parseSort(sp.sort);
+  const withSalary = pro && sp.zestawka === "1";
+  const monthly = (j: NonNullable<typeof light>[number]) =>
+    salaryView(
+      {
+        min: j.salary_min != null ? Number(j.salary_min) : null,
+        max: j.salary_max != null ? Number(j.salary_max) : null,
+        currency: j.salary_currency,
+        period: j.salary_period,
+        type: j.salary_type,
+      },
+      fx.rates,
+      countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
+    )?.monthlyMin ?? null;
+  // proste prace: kolejność z bazy (najlepiej płatne wg progów); specjaliści: wg pensji w zł albo daty
+  const all = (light ?? [])
+    .filter((j) => j.segment === seg)
+    .map((j) => ({ ...j, monthly: pro ? monthly(j) : null }));
+  if (pro && sort === "pay")
+    all.sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1));
+  if (sort === "new")
+    all.sort((a, b) =>
+      (b.published_at ?? "").localeCompare(a.published_at ?? ""),
+    );
   const kraj = sp.kraj && countries[sp.kraj] ? sp.kraj : null;
   const zakw = sp.zakw === "1";
   const bezwym = sp.bezwym === "1";
@@ -140,6 +183,8 @@ export default async function PremiumPage({
     (skip === "kraj" || !kraj || j.country === kraj) &&
     (skip === "poziom" || !level || j.experience_level === level) &&
     (skip === "branza" || !cat || j.category === cat) &&
+    (!spec || j.subcategory === spec) &&
+    (!withSalary || j.salary_min != null) &&
     (!zakw || j.accommodation === "included") &&
     (!bezwym || isHardFree(j.requirements));
   const hits = all.filter((j) => match(j));
@@ -151,7 +196,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, description, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, experience_level, requirements",
+          "id, title, employer_name, country, city, description, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -178,6 +223,10 @@ export default async function PremiumPage({
     return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   };
   const cur: Record<string, string | undefined> = {
+    sekcja: pro ? "pro" : undefined,
+    spec: spec ?? undefined,
+    sort: sort === "pay" ? undefined : sort,
+    zestawka: withSalary ? "1" : undefined,
     kraj: kraj ?? undefined,
     poziom: level ?? undefined,
     branza: cat ?? undefined,
@@ -191,7 +240,12 @@ export default async function PremiumPage({
     const s = q.toString();
     return `/premium${s ? `?${s}` : ""}#oferty`;
   };
-  const anyFilter = Object.values(cur).some(Boolean);
+  const anyFilter = Object.entries(cur).some(([k, v]) => k !== "sekcja" && v);
+  const clearHref = pro ? "/premium?sekcja=pro#oferty" : "/premium#oferty";
+  const specCount = (sub: string) =>
+    all.filter(
+      (j) => match(j, "branza") && j.category === "it" && j.subcategory === sub,
+    ).length;
 
   return (
     <>
@@ -204,29 +258,53 @@ export default async function PremiumPage({
             </p>
           )}
           <h1>{t("premium.title")}</h1>
+          <div
+            className="s-tabs s-segs"
+            role="list"
+            aria-label={t("premium.seg.label")}
+          >
+            {(["basic", "pro"] as const).map((s) => (
+              <a
+                key={s}
+                role="listitem"
+                href={
+                  s === "pro" ? "/premium?sekcja=pro#oferty" : "/premium#oferty"
+                }
+                aria-current={seg === s ? "page" : undefined}
+                className={`s-tab s-seg${seg === s ? " is-on" : ""}`}
+              >
+                {t(`premium.seg.${s}`)}
+                <span>{segCount(s).toLocaleString("pl-PL")}</span>
+              </a>
+            ))}
+          </div>
           <p className="s-sub">
-            {t("premium.sub", { n: hits.length.toLocaleString("pl-PL") })}
+            {pro
+              ? `${t("premium.subPro", { n: hits.length.toLocaleString("pl-PL") })} ${t("premium.proIntro")}`
+              : t("premium.sub", { n: hits.length.toLocaleString("pl-PL") })}
           </p>
 
           <div className="s-filters" id="oferty">
-            <div
-              className="s-tabs"
-              role="list"
-              aria-label={t("premium.f.level")}
-            >
-              {[null, ...LEVELS].map((lv) => (
-                <a
-                  key={lv ?? "all"}
-                  role="listitem"
-                  href={href({ poziom: lv ?? undefined })}
-                  aria-current={level === lv ? "page" : undefined}
-                  className={`s-tab${level === lv ? " is-on" : ""}`}
-                >
-                  {noEmoji(t(`level.${lv ?? "all"}`))}
-                  {lv && <span>{count("poziom", lv)}</span>}
-                </a>
-              ))}
-            </div>
+            {!pro && (
+              <div
+                className="s-tabs"
+                role="list"
+                aria-label={t("premium.f.level")}
+              >
+                {[null, ...LEVELS].map((lv) => (
+                  <a
+                    key={lv ?? "all"}
+                    role="listitem"
+                    href={href({ poziom: lv ?? undefined })}
+                    aria-current={level === lv ? "page" : undefined}
+                    className={`s-tab${level === lv ? " is-on" : ""}`}
+                  >
+                    {noEmoji(t(`level.${lv ?? "all"}`))}
+                    {lv && <span>{count("poziom", lv)}</span>}
+                  </a>
+                ))}
+              </div>
+            )}
             <div
               className="s-tabs"
               role="list"
@@ -263,28 +341,84 @@ export default async function PremiumPage({
               >
                 {t("premium.f.allCats")}
               </a>
-              {tally("category")
-                .filter((c) => c !== "other")
-                .map((c) => (
+              {(pro
+                ? PRO_CATS.filter((c) => tally("category").includes(c))
+                : tally("category").filter((c) => c !== "other")
+              ).map((c) => (
+                <a
+                  key={c}
+                  role="listitem"
+                  href={href({ branza: c })}
+                  className={`s-tab${cat === c ? " is-on" : ""}`}
+                >
+                  {noEmoji(t(`cat.${c}`))}
+                  <span>{count("branza", c)}</span>
+                </a>
+              ))}
+            </div>
+            {pro && cat === "it" && (
+              <div
+                className="s-tabs"
+                role="list"
+                aria-label={t("premium.f.spec")}
+              >
+                <a
+                  role="listitem"
+                  href={href({ spec: undefined })}
+                  className={`s-tab${!spec ? " is-on" : ""}`}
+                >
+                  {t("premium.f.allSpecs")}
+                </a>
+                {IT_SUBS.filter((s) => specCount(s) > 0).map((s) => (
                   <a
-                    key={c}
+                    key={s}
                     role="listitem"
-                    href={href({ branza: c })}
-                    className={`s-tab${cat === c ? " is-on" : ""}`}
+                    href={href({ spec: s })}
+                    className={`s-tab${spec === s ? " is-on" : ""}`}
                   >
-                    {noEmoji(t(`cat.${c}`))}
-                    <span>{count("branza", c)}</span>
+                    {t(`sub.${s}`)}
+                    <span>{specCount(s)}</span>
                   </a>
                 ))}
-            </div>
-            <div className="s-toggles">
-              <a
-                href={href({ zakw: zakw ? undefined : "1" })}
-                className={`s-toggle${zakw ? " is-on" : ""}`}
+              </div>
+            )}
+            {pro && (
+              <div
+                className="s-tabs"
+                role="list"
+                aria-label={t("premium.f.sort")}
               >
-                {zakw ? "✓ " : ""}
-                {t("premium.f.acc")}
-              </a>
+                {(["pay", "new"] as const).map((o) => (
+                  <a
+                    key={o}
+                    role="listitem"
+                    href={href({ sort: o === "pay" ? undefined : o })}
+                    className={`s-tab${sort === o ? " is-on" : ""}`}
+                  >
+                    {t(`premium.sort.${o}`)}
+                  </a>
+                ))}
+              </div>
+            )}
+            <div className="s-toggles">
+              {pro && (
+                <a
+                  href={href({ zestawka: withSalary ? undefined : "1" })}
+                  className={`s-toggle${withSalary ? " is-on" : ""}`}
+                >
+                  {withSalary ? "✓ " : ""}
+                  {t("premium.f.withSalary")}
+                </a>
+              )}
+              {!pro && (
+                <a
+                  href={href({ zakw: zakw ? undefined : "1" })}
+                  className={`s-toggle${zakw ? " is-on" : ""}`}
+                >
+                  {zakw ? "✓ " : ""}
+                  {t("premium.f.acc")}
+                </a>
+              )}
               <a
                 href={href({ bezwym: bezwym ? undefined : "1" })}
                 className={`s-toggle${bezwym ? " is-on" : ""}`}
@@ -293,7 +427,7 @@ export default async function PremiumPage({
                 {t("premium.f.noHard")}
               </a>
               {anyFilter && (
-                <a href="/premium#oferty" className="s-toggle s-toggle--clear">
+                <a href={clearHref} className="s-toggle s-toggle--clear">
                   {t("premium.f.clear")}
                 </a>
               )}
@@ -334,6 +468,9 @@ export default async function PremiumPage({
                         <span className="s-muted">
                           {" "}
                           · {noEmoji(t(`cat.${j.category}`))}
+                          {j.subcategory
+                            ? ` · ${t(`sub.${j.subcategory}`)}`
+                            : ""}
                         </span>
                       )}
                     </span>

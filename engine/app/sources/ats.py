@@ -5,8 +5,9 @@ To oficjalne, publiczne interfejsy, które firmy udostępniają do publikacji of
 - Greenhouse Job Board API:     https://developers.greenhouse.io/job-board.html  (bez klucza)
 - Personio XML feed:            https://developer.personio.de/docs/retrieving-open-job-positions  (bez klucza)
 
-Jedno źródło = jeden pracodawca (config.company). Bierzemy tylko kraje z config.countries i tylko proste prace:
-tytuł nie może pasować do EXCLUDE_TITLE (biuro, kadra, staże, nauka zawodu). Stawki tylko z ogłoszenia
+Jedno źródło = jeden pracodawca (config.company). Bierzemy tylko kraje z config.countries; tytuł nie może pasować
+do EXCLUDE_TITLE (praktyki, nauka zawodu, studenci). Specjalistów (IT, biuro, kierownictwo) oznacza silnik.
+Stawki tylko z ogłoszenia
 (pole salary w Recruitee albo kwota w opisie) – nic nie dopisujemy.
 
 SmartRecruiters NIE: robots.txt api.smartrecruiters.com zabrania wszystkim poza LinkedInBot (sprawdzone 2026-12-10).
@@ -26,6 +27,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.classify import DROP_TITLE
 from app.config import Settings
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.http import PoliteClient
@@ -34,23 +36,9 @@ from app.sources.text import detect_accommodation, html_to_text, parse_salary
 
 log = logging.getLogger(__name__)
 
-# Stanowiska, których nie pokazujemy (nie są „prostą pracą za granicą”): biuro, kadra, IT, staże, nauka zawodu.
-EXCLUDE_TITLE = re.compile(
-    r"manager|managerin|director|directeur|direktor|head\s+of|\bhead\b|leiter|leitung|responsable|lead\b|teamlead"
-    r"|supervisor|superviseur|coordinator|koordinator|coordinat|engineer|ingenieur|ingénieur|developer|entwickler"
-    r"|analyst|account|controller|buchhalt|comptab|finance|finanz|marketing|sales|vertrieb|verkaufsberater|vente"
-    r"|commercial|recruit|talent|\bhr\b|human\s+resources|personal(?:referent|berater|leiter)|consultant|berater"
-    r"|specialist|spezialist|spécialiste|expert|architect|designer|legal|jurist|(?-i:\bIT\b)|software|data\b"
-    r"|product\s+owner|project|projekt|projet|assistant\s+manager|assistent(?:in)?\s+der|executive|officer|chef\b"
-    r"|souschef|sous-chef|chef\s+de|küchenchef|chef\s+de\s+partie|demi\s+chef|commis\s+de\s+rang\s+senior"
-    r"|intern\b|internship|praktik|stagiaire|\bstage\b|apprenti|lehrling|lernende|ausbildung|azubi|trainee|werkstudent"
-    r"|student|duales|apprentice|freelance|freiberuf|\bceo\b|\bcfo\b|\bcoo\b|revenue|reservation|reservierung"
-    r"|réception|reception|rezeption|front\s+office|guest\s+relation|concierge|night\s+audit|sommelier|barkeeper"
-    r"|bartender|einkäufer|buyer|purchas|quality|qualität|qhse|hse\b|safety|sicherheitsfachkraft|teacher|lehrer"
-    r"|arzt|ärzt|doctor|nurse|pflegefach|therap|apothe|pharma|elektriker|electricien|mechatroni|techniker|technicien"
-    r"|(?<!haus)meister|polier|filialleit|hoofd\b|teamleider|leidinggevend|co[öo]rdinat|inkoper|tender|strateeg|forwarder|administrat|leerling|\bbbl\b|stagiair|adviseur|planner|werkvoorbereid|calculat|klantenservice|customer\s+service|store\s+manager|shop\s+manager|area|regional|district|national|global|corporate",
-    re.I,
-)
+# Odrzucamy tylko praktyki, naukę zawodu, studentów i freelance. IT, biuro i kierownictwo zostają – silnik oznacza je
+# jako sekcję „Specjaliści” (classify_segment), a proste prace jako sekcję podstawową.
+EXCLUDE_TITLE = DROP_TITLE
 
 COUNTRY_NAMES = {
     "CH": r"switzerland|schweiz|suisse|svizzera|zürich|zurich|genève|geneva|genf|basel|bern|lausanne|luzern|lucerne"

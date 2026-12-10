@@ -16,10 +16,10 @@ def client():
     return PoliteClient(Settings.from_env(), delay_s=0)
 
 
-def test_exclude_title_keeps_simple_jobs():
-    for t in ["Küchenhilfe (m/w/d)", "Room Attendant 100%", "Hausmeister", "Lagermitarbeiter", "Femme de chambre"]:
+def test_exclude_title_drops_only_trainees():
+    for t in ["Küchenhilfe (m/w/d)", "Store Manager", "IT Support", "Receptionist", "Sales Advisor", "Chef de Partie"]:
         assert not EXCLUDE_TITLE.search(t), t
-    for t in ["Store Manager", "Chef de Partie", "IT Support", "Werkstudent Lager", "Receptionist", "Sales Advisor"]:
+    for t in ["Werkstudent Lager", "Lernende/r Detailhandel", "Praktikum Marketing", "Trainee", "Stage cuisine"]:
         assert EXCLUDE_TITLE.search(t), t
 
 
@@ -39,7 +39,7 @@ def test_recruitee_uses_structured_salary():
              "description": "<p>Werk in ons magazijn.</p>", "requirements": "", "careers_url": "https://acme.recruitee.com/o/m",
              "careers_apply_url": "https://acme.recruitee.com/o/m/c/new", "published_at": "2026-12-01 10:00:00 UTC",
              "salary": {"min": "14.5", "max": "16", "currency": "EUR", "period": "hour"}, "mailbox_email": "x@y.z"},
-            {"id": 8, "title": "Recruiter", "country_code": "NL", "status": "published", "careers_url": "u"},
+            {"id": 8, "title": "Stagiair HR", "country_code": "NL", "status": "published", "careers_url": "u"},
         ]
     }  # fmt: skip
     respx.get("https://acme.recruitee.com/api/offers/").mock(return_value=httpx.Response(200, json=offers))

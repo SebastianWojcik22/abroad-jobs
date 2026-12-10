@@ -153,3 +153,92 @@ def classify_full(
 def classify(title: str, description: str | None, payload: dict[str, Any] | None = None) -> tuple[str, str]:
     level, cat, _ = classify_full(title, description, payload)
     return level, cat
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Sekcja „Specjaliści” (IT, inżynieria, biuro, sprzedaż, zdrowie, kierownictwo) – osobna zakładka na stronie.
+# Kolejność ma znaczenie: najpierw dziedzina (IT manager -> it), na końcu ogólne kierownictwo.
+# ---------------------------------------------------------------------------------------------------------------
+_IT = (
+    r"developer|entwickler|développeu|ontwikkelaar|utvikler|utvecklare|programmer|programista|programmierer|software"
+    r"|devops|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
+    r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|it[\s-]+(support|specialist|spezialist|admin|consultant"
+    r"|manager|engineer|architect|security|technician|techniker)|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level"
+    r"|frontend|front-end|backend|back-end|full[\s-]?stack|\bios\b|android|mobile\s+dev|web\s*dev|data\s+(scien|engineer"
+    r"|analyst|architect)|datenanaly|machine\s+learning|\bml\b|\bai\b|künstliche\s+intelligenz|cyber|security\s+(analyst"
+    r"|engineer)|informationssicherheit|penetration|\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat"
+    r"|scrum\s+master|product\s+owner|ux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
+    r"|(?-i:\bIT\b)"
+)
+_IT_SUB: list[tuple[str, str]] = [
+    ("security", r"cyber|security|sicherheit|penetration|soc\b"),
+    ("data", r"data|daten|machine\s+learning|\bml\b|\bai\b|künstliche|analytics|\bbi\b|business\s+intelligence"),
+    (
+        "devops",
+        r"devops|\bsre\b|reliability|cloud|kubernetes|sysadmin|system\s*admin|systemadmin|netzwerk|network|infra",
+    ),
+    ("qa", r"\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat|quality\s+assurance"),
+    ("support", r"support|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level|technician|techniker"),
+    ("product", r"product\s+(owner|manager)|scrum|ux|ui\s+designer|designer|projekt|project"),
+    ("dev", r"."),
+]
+PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
+    ("it", RX(_IT)),
+    (
+        "health",
+        RX(
+            r"\barzt|ärztin|doctor|physician|médecin|\blege\b|läkare|nurse|pflegefach|krankenpfleg|infirmi|sykepleier"
+            r"|sjuksköterska|verpleegkundig|therap|apothe|pharmac|physio|zahnarzt|dentist|hebamme|midwife|psycholog"
+        ),
+    ),
+    (
+        "engineering",
+        RX(
+            r"ingenieur|ingénieur|engineer|ingeniør|ingenjör|konstrukteur|bauingenieur|statiker|architekt|architect"
+            r"|projektingenieur|verfahrenstechn|elektroingenieur|maschinenbau"
+        ),
+    ),
+    (
+        "sales",
+        RX(
+            r"\bsales\b|vertrieb|verkaufsberater|aussendienst|außendienst|key\s+account|account\s+(manager|executive)"
+            r"|business\s+develop|marketing|commercial|kundenberater|conseiller\s+de\s+vente|accountmanager|selger\s+b2b"
+        ),
+    ),
+    (
+        "office",
+        RX(
+            r"buchhalt|accountant|accounting|comptab|finance|finanz|controller|controlling|treasury|payroll|lohnbuchh"
+            r"|\bhr\b|human\s+resources|recruit|talent|personalreferent|personalsachbearbeit|admin|assistenz"
+            r"|(office|executive|administrative|management|personal|team|sales|marketing|hr|project)\s+assistant"
+            r"|assistant\s+to\b|assistent\w*\s+(der|des)\s+(geschäfts|direktion|leitung)|direktionsassist"
+            r"|sekretär|secretary|office|kaufm|sachbearbeit|customer\s+service|kundendienst|klantenservice|kundenservice"
+            r"|legal|jurist|lawyer|anwalt|einkäufer|einkauf|buyer|purchas|disponent|planner|planer\b|logistics\s+coord"
+            r"|administrat|backoffice|back\s+office|receptionist\s+office|inkoper|adviseur|calculat|werkvoorbereid"
+        ),
+    ),
+    (
+        "management",
+        RX(
+            r"manager|managerin|director|directeur|direktor|head\s+of|\bhead\b|leiter|leitung|responsable|teamlead"
+            r"|team\s+lead|supervisor|superviseur|coordinator|koordinator|kierownik|hoofd\b|teamleider|leidinggevend"
+            r"|\bceo\b|\bcfo\b|\bcoo\b|\bcto\b|geschäftsführ|filialleit|store\s+manager|shop\s+manager|daglig\s+leder"
+            r"|avdelingsleder|chef\s+de\s+service|chef\s+d'équipe|gérant"
+        ),
+    ),
+]
+# Tego nie pokazujemy wcale: praktyki, nauka zawodu, studenci, freelance (to nie praca za granicą dla dorosłych).
+DROP_TITLE = RX(
+    r"intern\b|internship|praktik|stagiaire|\bstage\b|apprenti|lehrling|lernende|lehrstelle|\blehre\b|ausbildung|azubi"
+    r"|trainee|werkstudent|student|duales|apprentice|leerling|\bbbl\b|stagiair|freelance|freiberuf|\bmbo[\s-]?stage"
+)
+
+
+def classify_segment(title: str) -> tuple[str, str | None, str | None]:
+    """(sekcja, kategoria specjalisty, specjalizacja IT). Sekcja 'basic' = proste i fachowe prace, 'pro' = specjaliści."""
+    t = title or ""
+    for name, rx in PRO_CATEGORIES:
+        if rx.search(t):
+            sub = next(s for s, p in _IT_SUB if re.search(p, t, re.I)) if name == "it" else None
+            return "pro", name, sub
+    return "basic", None, None

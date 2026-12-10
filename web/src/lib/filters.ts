@@ -5,3 +5,21 @@ export type Cat = (typeof CATS)[number];
 
 export const parseLevel = (v?: string): Level | null => (LEVELS.includes(v as Level) ? (v as Level) : null);
 export const parseCat = (v?: string): Cat | null => (CATS.includes(v as Cat) ? (v as Cat) : null);
+
+// Sekcja „Specjaliści”: IT, inżynieria, biuro i finanse, sprzedaż i marketing, zdrowie, kierownictwo.
+export const SEGMENTS = ['basic', 'pro'] as const;
+export type Segment = (typeof SEGMENTS)[number];
+export const PRO_CATS = ['it', 'engineering', 'office', 'sales', 'health', 'management'] as const;
+export type ProCat = (typeof PRO_CATS)[number];
+export const IT_SUBS = ['dev', 'data', 'devops', 'support', 'qa', 'security', 'product'] as const;
+export type ItSub = (typeof IT_SUBS)[number];
+export const SORTS = ['pay', 'new'] as const;
+export type Sort = (typeof SORTS)[number];
+export const ALL_CATS = [...CATS, ...PRO_CATS] as const;
+
+const pick = <T extends string>(list: readonly T[], v?: string): T | null => (list.includes(v as T) ? (v as T) : null);
+export const parseSegment = (v?: string): Segment => pick(SEGMENTS, v) ?? 'basic';
+export const parseProCat = (v?: string): ProCat | null => pick(PRO_CATS, v);
+export const parseItSub = (v?: string): ItSub | null => pick(IT_SUBS, v);
+export const parseSort = (v?: string): Sort => pick(SORTS, v) ?? 'pay';
+export const parseAnyCat = (v?: string) => pick(ALL_CATS, v);

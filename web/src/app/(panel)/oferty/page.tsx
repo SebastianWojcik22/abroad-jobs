@@ -8,7 +8,7 @@ import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
-import { CATS, LEVELS, parseCat, parseLevel } from '@/lib/filters';
+import { ALL_CATS, LEVELS, parseAnyCat, parseLevel } from '@/lib/filters';
 
 type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string; level?: string; cat?: string };
 
@@ -19,7 +19,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const sort = sp.sort === 'newest' ? 'newest' : 'pay'; // domyślnie najlepiej płatne
   const onlySalary = sp.salary !== 'all'; // domyślnie tylko oferty z podaną stawką
   const level = parseLevel(sp.level);
-  const cat = parseCat(sp.cat);
+  const cat = parseAnyCat(sp.cat);
 
   const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
   const { supabase, role } = await getSessionWithRole();
@@ -137,7 +137,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
       <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[null, ...CATS].map((c) => (
+        {[null, ...ALL_CATS].map((c) => (
           <Link
             key={c ?? 'all'}
             href={href({ cat: c ?? '' })}
