@@ -32,7 +32,7 @@ select 'h1', id, 'Zatwierdzona', 'Firma', 'NL', 'https://x', 'approved' from sou
 insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
 select 'h2', id, 'Do przejrzenia', 'Firma', 'NL', 'https://x', 'pending' from sources where slug = 't_src';
 insert into subscribers (email, status) values ('sub@example.com', 'active'), ('old@example.com', 'canceled');
-grant execute on function public_teasers(int), public_stats(), public_site_stats(), public_country_counts(), public_category_counts() to anon;
+grant execute on function public_teasers(int), public_stats(), public_site_stats(), public_country_counts(), public_category_counts(), public_pro_counts() to anon;
 set role authenticated;
 set request.jwt.claims = '{"email":"sub@example.com"}';
 select pg_temp.assert((select count(*) from jobs) = 1, 'subskrybent widzi tylko zatwierdzone');
@@ -54,6 +54,15 @@ select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi
 select pg_temp.assert((select approved from public_site_stats()) = 1 and (select employers from public_site_stats()) = 1, 'anon widzi liczby tylko z zatwierdzonych');
 select pg_temp.assert((select sum(offers) from public_country_counts()) = 1, 'anon widzi liczby krajów tylko z zatwierdzonych');
 select pg_temp.assert((select coalesce(sum(offers), 0) from public_category_counts()) <= 1, 'anon widzi branże tylko z zatwierdzonych');
+select pg_temp.assert((select coalesce(sum(offers), 0) from public_pro_counts()) = 0, 'anon: brak zatwierdzonych specjalistów');
+reset role;
+update jobs set segment = 'pro', category = 'it' where dedup_hash = 'h1';
+set role anon;
+select pg_temp.assert((select count(*) from public_teasers(10)) = 0, 'zajawki pokazują tylko proste prace');
+select pg_temp.assert((select sum(offers) from public_pro_counts()) = 1, 'licznik specjalistów z zatwierdzonych');
+reset role;
+update jobs set segment = 'basic', category = null where dedup_hash = 'h1';
+set role anon;
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
 reset role;

@@ -255,3 +255,6 @@ main > section { height: auto; min-height: 0; }
 .s-doc__links { margin: 28px 0 0; font-size: 13px; color: var(--p-muted); text-align: center; }
 .s-doc__links a { color: inherit; }
 @media (min-width: 640px) { .s-doc { padding-top: 48px; } .s-doc section { padding: 24px 28px; } }
+.s-segs { margin-top: 16px; }
+.s-segs .s-seg { font-size: 1rem; padding: 12px 18px; font-weight: 600; }
+.s-pro-note { margin-top: 20px; }

@@ -13,7 +13,7 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.classify import classify_full
+from app.classify import classify_full, classify_segment
 from app.sources import registry
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.text import scrub_contacts
@@ -26,7 +26,7 @@ JOB_COLUMNS = [
     "salary_max", "salary_currency", "salary_period", "salary_type", "salary_raw_text", "accommodation",
     "accommodation_cost", "accommodation_currency", "accommodation_cost_period",
     "meals_included", "languages_required", "experience_years_min", "drivers_license", "job_url", "apply_url",
-    "experience_level", "category", "requirements",
+    "experience_level", "category", "requirements", "segment", "subcategory",
 ]  # fmt: skip
 
 
@@ -97,6 +97,9 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
     elif reqs and level == "specialist":  # źródło podało poziom, ale ogłoszenie ma twarde blokery
         data["experience_level"] = "specialist"
     data["requirements"] = data.get("requirements") or reqs
+    data["segment"], pro_cat, data["subcategory"] = classify_segment(job.title)
+    if pro_cat:  # specjalista (IT, biuro, kierownictwo...): osobna zakładka i własne kategorie
+        data["experience_level"], data["category"] = "specialist", pro_cat
     values = [Jsonb(data[c]) if c == "languages_required" and data[c] is not None else data[c] for c in JOB_COLUMNS]
     cols = ", ".join(JOB_COLUMNS)
     sets = ", ".join(f"{c} = excluded.{c}" for c in JOB_COLUMNS)

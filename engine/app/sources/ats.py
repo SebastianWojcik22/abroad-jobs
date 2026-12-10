@@ -5,8 +5,9 @@ To oficjalne, publiczne interfejsy, które firmy udostępniają do publikacji of
 - Greenhouse Job Board API:     https://developers.greenhouse.io/job-board.html  (bez klucza)
 - Personio XML feed:            https://developer.personio.de/docs/retrieving-open-job-positions  (bez klucza)
 
-Jedno źródło = jeden pracodawca (config.company). Bierzemy tylko kraje z config.countries i tylko proste prace:
-tytuł nie może pasować do EXCLUDE_TITLE (biuro, kadra, staże, nauka zawodu). Stawki tylko z ogłoszenia
+Jedno źródło = jeden pracodawca (config.company). Bierzemy tylko kraje z config.countries; tytuł nie może pasować
+do EXCLUDE_TITLE (praktyki, nauka zawodu, studenci). Specjalistów (IT, biuro, kierownictwo) oznacza silnik.
+Stawki tylko z ogłoszenia
 (pole salary w Recruitee albo kwota w opisie) – nic nie dopisujemy.
 
 SmartRecruiters NIE: robots.txt api.smartrecruiters.com zabrania wszystkim poza LinkedInBot (sprawdzone 2026-12-10).
@@ -26,6 +27,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.classify import DROP_TITLE
 from app.config import Settings
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.http import PoliteClient
@@ -34,23 +36,9 @@ from app.sources.text import detect_accommodation, html_to_text, parse_salary
 
 log = logging.getLogger(__name__)
 
-# Stanowiska, których nie pokazujemy (nie są „prostą pracą za granicą”): biuro, kadra, IT, staże, nauka zawodu.
-EXCLUDE_TITLE = re.compile(
-    r"manager|managerin|director|directeur|direktor|head\s+of|\bhead\b|leiter|leitung|responsable|lead\b|teamlead"
-    r"|supervisor|superviseur|coordinator|koordinator|coordinat|engineer|ingenieur|ingénieur|developer|entwickler"
-    r"|analyst|account|controller|buchhalt|comptab|finance|finanz|marketing|sales|vertrieb|verkaufsberater|vente"
-    r"|commercial|recruit|talent|\bhr\b|human\s+resources|personal(?:referent|berater|leiter)|consultant|berater"
-    r"|specialist|spezialist|spécialiste|expert|architect|designer|legal|jurist|(?-i:\bIT\b)|software|data\b"
-    r"|product\s+owner|project|projekt|projet|assistant\s+manager|assistent(?:in)?\s+der|executive|officer|chef\b"
-    r"|souschef|sous-chef|chef\s+de|küchenchef|chef\s+de\s+partie|demi\s+chef|commis\s+de\s+rang\s+senior"
-    r"|intern\b|internship|praktik|stagiaire|\bstage\b|apprenti|lehrling|lernende|ausbildung|azubi|trainee|werkstudent"
-    r"|student|duales|apprentice|freelance|freiberuf|\bceo\b|\bcfo\b|\bcoo\b|revenue|reservation|reservierung"
-    r"|réception|reception|rezeption|front\s+office|guest\s+relation|concierge|night\s+audit|sommelier|barkeeper"
-    r"|bartender|einkäufer|buyer|purchas|quality|qualität|qhse|hse\b|safety|sicherheitsfachkraft|teacher|lehrer"
-    r"|arzt|ärzt|doctor|nurse|pflegefach|therap|apothe|pharma|elektriker|electricien|mechatroni|techniker|technicien"
-    r"|(?<!haus)meister|polier|filialleit|hoofd\b|teamleider|leidinggevend|co[öo]rdinat|inkoper|tender|strateeg|forwarder|administrat|leerling|\bbbl\b|stagiair|adviseur|planner|werkvoorbereid|calculat|klantenservice|customer\s+service|store\s+manager|shop\s+manager|area|regional|district|national|global|corporate",
-    re.I,
-)
+# Odrzucamy tylko praktyki, naukę zawodu, studentów i freelance. IT, biuro i kierownictwo zostają – silnik oznacza je
+# jako sekcję „Specjaliści” (classify_segment), a proste prace jako sekcję podstawową.
+EXCLUDE_TITLE = DROP_TITLE
 
 COUNTRY_NAMES = {
     "CH": r"switzerland|schweiz|suisse|svizzera|zürich|zurich|genève|geneva|genf|basel|bern|lausanne|luzern|lucerne"
@@ -70,6 +58,65 @@ COUNTRY_NAMES = {
     "LU": r"luxembourg|luxemburg",
 }
 _COUNTRY_RX = {k: re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I) for k, v in COUNTRY_NAMES.items()}
+# Miejsca spoza naszych krajów – tylko po to, żeby rozpoznać stawkę albo ofertę dla innego kraju (np. „Paris: €51k”).
+# Bez Polski: polskie agencje stale piszą o wyjeździe „z Polski”, a stawki i tak dotyczą pracy za granicą.
+FOREIGN_NAMES = {
+    "ES": r"spain|españa|espana|barcelona|madrid|valencia|málaga|malaga|sevilla",
+    "PT": r"portugal|lisbon|lisboa|porto",
+    "IT": r"italy|italia|milan|milano|rome|roma|turin|torino",
+    "UK": r"united\s+kingdom|\buk\b|england|scotland|london|manchester|edinburgh",
+    "US": r"united\s+states|\busa\b|\bu\.s\.|new\s+york|san\s+francisco|seattle|boston|austin|chicago|los\s+angeles",
+    "CA": r"canada|toronto|vancouver|montreal",
+    "IN": r"india|bangalore|bengaluru|hyderabad|pune",
+    "CZ": r"czech|czechia|prague|praha|brno",
+    "EE": r"estonia|tallinn",
+    "LT": r"lithuania|vilnius",
+    "RO": r"romania|bucharest",
+    "GR": r"greece|athens",
+    "IL": r"israel|tel\s+aviv",
+    "AU": r"australia|sydney|melbourne",
+    "SG": r"singapore",
+    "JP": r"japan|tokyo",
+}
+_ANY_PLACE_RX = [(k, re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I)) for k, v in {**COUNTRY_NAMES, **FOREIGN_NAMES}.items()]
+
+
+def places_in(text: str | None) -> list[tuple[int, str]]:
+    """Wszystkie wzmianki o krajach/miastach: [(pozycja, kod kraju)], posortowane wg pozycji."""
+    if not text:
+        return []
+    return sorted((m.start(), code) for code, rx in _ANY_PLACE_RX for m in rx.finditer(text))
+
+
+def salary_for_country(desc: str, country: str, kr_currency: str | None = None):
+    """Stawka z opisu, ale tylko jeśli dotyczy kraju oferty.
+
+    Firmy z wieloma biurami piszą „Barcelona: €49k–80k, Geneva: …” – bierzemy kwotę tylko wtedy, gdy najbliższa
+    wzmianka o miejscu PRZED kwotą to kraj oferty (albo żadnego miejsca nie ma). Inaczej szukamy fragmentu po nazwie
+    kraju oferty; jeśli i tam nic, stawki nie ma (lepiej brak niż cudza kwota).
+    """
+    if not desc:
+        return None
+
+    def check(text: str):
+        sal = parse_salary(text, kr_currency=kr_currency)
+        if not sal:
+            return None
+        pos = text.find(sal.raw)
+        before = places_in(text[max(0, pos - 200) : pos]) if pos >= 0 else []
+        return sal if (not before or before[-1][1] == country) else False
+
+    first = check(desc)
+    if first:
+        return first
+    if first is None:
+        return None
+    for pos, code in places_in(desc):
+        if code == country and (sal := check(desc[pos : pos + 400])):
+            return sal
+    return None
+
+
 CURRENCY = {"CH": "CHF", "NO": "NOK", "SE": "SEK", "DK": "DKK", "IS": "ISK"}  # reszta: EUR
 
 
@@ -80,6 +127,12 @@ def country_from_text(text: str | None) -> str | None:
         if rx.search(text):
             return code
     return None
+
+
+def title_fits_country(title: str, country: str) -> bool:
+    """Tytuł typu „Analyst | Spain” przy ofercie oznaczonej jako DE: kraj z tytułu wygrywa -> to nie nasza oferta."""
+    found = {code for _, code in places_in(title)}
+    return not found or country in found
 
 
 def _dt(v: Any) -> datetime | None:
@@ -158,8 +211,10 @@ class AtsSource(Source):
         desc = html_to_text(html.unescape(description_html or "")) if description_html else ""
         smin, smax, scur, sper = salary or (None, None, None, None)
         sraw = styp = None
+        if not title_fits_country(title, country):
+            return None
         if smin is None:
-            sal = parse_salary(desc, kr_currency=CURRENCY.get(country))
+            sal = salary_for_country(desc, country, kr_currency=CURRENCY.get(country))
             if sal:
                 smin, smax, scur, sper, sraw, styp = sal.min, sal.max, sal.currency, sal.period, sal.raw, sal.type
         acc = detect_accommodation(desc)

@@ -57,13 +57,15 @@ const noEmoji = (s: string) => s.replace(/^\S+ /, '');
 export default async function Home({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
   const level = parseLevel((await searchParams).level);
   const supabase = await createClient();
-  const [{ data: teaserData }, s, fx, countries, cats] = await Promise.all([
+  const [{ data: teaserData }, s, fx, countries, cats, { data: proData }] = await Promise.all([
     supabase.rpc('public_teasers', { max_rows: 200 }),
     getSiteStats(supabase),
     getFx(supabase),
     getCountries(supabase),
     getCategoryCounts(supabase),
+    supabase.rpc('public_pro_counts'),
   ]);
+  const proTotal = ((proData as { offers: number | string }[] | null) ?? []).reduce((n, r) => n + Number(r.offers || 0), 0);
   const teasers = (teaserData as Teaser[] | null) ?? [];
   const total = s?.approved ?? teasers.length;
   const { offers, offersWord } = copyFor(s);
@@ -339,6 +341,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                   );
                 })}
               </div>
+              {proTotal >= 10 && (
+                <p className="s-sub s-pro-note">
+                  {t('site.pro.note', { n: fmtInt(proTotal) })} <a href={BUY}>{t('site.pro.cta')}</a>
+                </p>
+              )}
             </div>
           </section>
         )}

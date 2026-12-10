@@ -16,10 +16,10 @@ def client():
     return PoliteClient(Settings.from_env(), delay_s=0)
 
 
-def test_exclude_title_keeps_simple_jobs():
-    for t in ["Küchenhilfe (m/w/d)", "Room Attendant 100%", "Hausmeister", "Lagermitarbeiter", "Femme de chambre"]:
+def test_exclude_title_drops_only_trainees():
+    for t in ["Küchenhilfe (m/w/d)", "Store Manager", "IT Support", "Receptionist", "Sales Advisor", "Chef de Partie"]:
         assert not EXCLUDE_TITLE.search(t), t
-    for t in ["Store Manager", "Chef de Partie", "IT Support", "Werkstudent Lager", "Receptionist", "Sales Advisor"]:
+    for t in ["Werkstudent Lager", "Lernende/r Detailhandel", "Praktikum Marketing", "Trainee", "Stage cuisine"]:
         assert EXCLUDE_TITLE.search(t), t
 
 
@@ -39,7 +39,7 @@ def test_recruitee_uses_structured_salary():
              "description": "<p>Werk in ons magazijn.</p>", "requirements": "", "careers_url": "https://acme.recruitee.com/o/m",
              "careers_apply_url": "https://acme.recruitee.com/o/m/c/new", "published_at": "2026-12-01 10:00:00 UTC",
              "salary": {"min": "14.5", "max": "16", "currency": "EUR", "period": "hour"}, "mailbox_email": "x@y.z"},
-            {"id": 8, "title": "Recruiter", "country_code": "NL", "status": "published", "careers_url": "u"},
+            {"id": 8, "title": "Stagiair HR", "country_code": "NL", "status": "published", "careers_url": "u"},
         ]
     }  # fmt: skip
     respx.get("https://acme.recruitee.com/api/offers/").mock(return_value=httpx.Response(200, json=offers))
@@ -85,3 +85,15 @@ def test_personio_xml():
     job = s.normalize(raws[0])
     assert job.country == "CH" and job.employer_name == "Acme AG" and "Verpackung" in job.description
     assert job.job_url == "https://acme.jobs.personio.de/job/42"
+
+
+def test_salary_must_belong_to_job_country():
+    from app.sources.ats import salary_for_country, title_fits_country
+
+    multi = "Compensation range:\nParis:\n€51,000–€76,000 gross annually.\nGeneva: CHF 95,000 - 120,000 per year"
+    assert salary_for_country(multi, "CH").currency == "CHF"
+    assert salary_for_country("Barcelona: €49,000–€80,000 gross annually\nOther locations: tbd", "CH") is None
+    assert salary_for_country("In Germany, the base salary range is EUR 61,000 - 74,000.", "DE").min == 61000
+    assert salary_for_country("Praca z Polski do Holandii, stawka 15 EUR/h brutto", "NL").min == 15
+    assert not title_fits_country("People Technology Analyst | Spain", "DE")
+    assert title_fits_country("Kellner (m/w/d) Zürich", "CH")
