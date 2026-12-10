@@ -81,7 +81,9 @@ _CUR = {
     "isk": "ISK",
     "kr": None,
 }
-_NUM = r"(?<![\d.,])(?:\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"
+_NUM = (
+    r"(?<![\d.,])(?:\d{1,3}(?:[ .,'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"  # 3'800 = zapis szwajcarski
+)
 _SAL = re.compile(
     rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
     rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
@@ -115,7 +117,7 @@ _PERIOD = [
 
 def _num(s: str) -> Decimal:
     """'1 250', '1.250', '1,250.50', '1.250,50', '17,33' -> Decimal."""
-    s = s.replace(" ", "").replace("\xa0", "")
+    s = s.replace(" ", "").replace("\xa0", "").replace("'", "").replace("’", "")
     if "," in s and "." in s:  # ostatni separator = dziesiętny
         dec = "," if s.rfind(",") > s.rfind(".") else "."
         s = s.replace("." if dec == "," else ",", "").replace(dec, ".")
