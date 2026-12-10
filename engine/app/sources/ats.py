@@ -200,7 +200,7 @@ class AtsSource(Source):
 def _contract(low: str) -> str | None:
     if re.search(r"saison|season|sesong|säsong", low):
         return "seasonal"
-    if re.search(r"befrist|tempor|aushilf|temp\b|interim|zeitarbeit|cdd\b|tijdelijk", low):
+    if re.search(r"(?<!un)befrist|tempor|aushilf|temp\b|interim|zeitarbeit|cdd\b|tijdelijk", low):
         return "temporary"
     if re.search(r"teilzeit|part[\s-]?time|deltid|temps\s+partiel|parttime|\b[1-7]\d\s?%", low):
         return "part_time"
