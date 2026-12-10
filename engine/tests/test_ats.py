@@ -85,3 +85,15 @@ def test_personio_xml():
     job = s.normalize(raws[0])
     assert job.country == "CH" and job.employer_name == "Acme AG" and "Verpackung" in job.description
     assert job.job_url == "https://acme.jobs.personio.de/job/42"
+
+
+def test_salary_must_belong_to_job_country():
+    from app.sources.ats import salary_for_country, title_fits_country
+
+    multi = "Compensation range:\nParis:\n€51,000–€76,000 gross annually.\nGeneva: CHF 95,000 - 120,000 per year"
+    assert salary_for_country(multi, "CH").currency == "CHF"
+    assert salary_for_country("Barcelona: €49,000–€80,000 gross annually\nOther locations: tbd", "CH") is None
+    assert salary_for_country("In Germany, the base salary range is EUR 61,000 - 74,000.", "DE").min == 61000
+    assert salary_for_country("Praca z Polski do Holandii, stawka 15 EUR/h brutto", "NL").min == 15
+    assert not title_fits_country("People Technology Analyst | Spain", "DE")
+    assert title_fits_country("Kellner (m/w/d) Zürich", "CH")

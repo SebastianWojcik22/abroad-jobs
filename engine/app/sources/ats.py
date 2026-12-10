@@ -58,6 +58,65 @@ COUNTRY_NAMES = {
     "LU": r"luxembourg|luxemburg",
 }
 _COUNTRY_RX = {k: re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I) for k, v in COUNTRY_NAMES.items()}
+# Miejsca spoza naszych krajów – tylko po to, żeby rozpoznać stawkę albo ofertę dla innego kraju (np. „Paris: €51k”).
+# Bez Polski: polskie agencje stale piszą o wyjeździe „z Polski”, a stawki i tak dotyczą pracy za granicą.
+FOREIGN_NAMES = {
+    "ES": r"spain|españa|espana|barcelona|madrid|valencia|málaga|malaga|sevilla",
+    "PT": r"portugal|lisbon|lisboa|porto",
+    "IT": r"italy|italia|milan|milano|rome|roma|turin|torino",
+    "UK": r"united\s+kingdom|\buk\b|england|scotland|london|manchester|edinburgh",
+    "US": r"united\s+states|\busa\b|\bu\.s\.|new\s+york|san\s+francisco|seattle|boston|austin|chicago|los\s+angeles",
+    "CA": r"canada|toronto|vancouver|montreal",
+    "IN": r"india|bangalore|bengaluru|hyderabad|pune",
+    "CZ": r"czech|czechia|prague|praha|brno",
+    "EE": r"estonia|tallinn",
+    "LT": r"lithuania|vilnius",
+    "RO": r"romania|bucharest",
+    "GR": r"greece|athens",
+    "IL": r"israel|tel\s+aviv",
+    "AU": r"australia|sydney|melbourne",
+    "SG": r"singapore",
+    "JP": r"japan|tokyo",
+}
+_ANY_PLACE_RX = [(k, re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I)) for k, v in {**COUNTRY_NAMES, **FOREIGN_NAMES}.items()]
+
+
+def places_in(text: str | None) -> list[tuple[int, str]]:
+    """Wszystkie wzmianki o krajach/miastach: [(pozycja, kod kraju)], posortowane wg pozycji."""
+    if not text:
+        return []
+    return sorted((m.start(), code) for code, rx in _ANY_PLACE_RX for m in rx.finditer(text))
+
+
+def salary_for_country(desc: str, country: str, kr_currency: str | None = None):
+    """Stawka z opisu, ale tylko jeśli dotyczy kraju oferty.
+
+    Firmy z wieloma biurami piszą „Barcelona: €49k–80k, Geneva: …” – bierzemy kwotę tylko wtedy, gdy najbliższa
+    wzmianka o miejscu PRZED kwotą to kraj oferty (albo żadnego miejsca nie ma). Inaczej szukamy fragmentu po nazwie
+    kraju oferty; jeśli i tam nic, stawki nie ma (lepiej brak niż cudza kwota).
+    """
+    if not desc:
+        return None
+
+    def check(text: str):
+        sal = parse_salary(text, kr_currency=kr_currency)
+        if not sal:
+            return None
+        pos = text.find(sal.raw)
+        before = places_in(text[max(0, pos - 200) : pos]) if pos >= 0 else []
+        return sal if (not before or before[-1][1] == country) else False
+
+    first = check(desc)
+    if first:
+        return first
+    if first is None:
+        return None
+    for pos, code in places_in(desc):
+        if code == country and (sal := check(desc[pos : pos + 400])):
+            return sal
+    return None
+
+
 CURRENCY = {"CH": "CHF", "NO": "NOK", "SE": "SEK", "DK": "DKK", "IS": "ISK"}  # reszta: EUR
 
 
@@ -68,6 +127,12 @@ def country_from_text(text: str | None) -> str | None:
         if rx.search(text):
             return code
     return None
+
+
+def title_fits_country(title: str, country: str) -> bool:
+    """Tytuł typu „Analyst | Spain” przy ofercie oznaczonej jako DE: kraj z tytułu wygrywa -> to nie nasza oferta."""
+    found = {code for _, code in places_in(title)}
+    return not found or country in found
 
 
 def _dt(v: Any) -> datetime | None:
@@ -146,8 +211,10 @@ class AtsSource(Source):
         desc = html_to_text(html.unescape(description_html or "")) if description_html else ""
         smin, smax, scur, sper = salary or (None, None, None, None)
         sraw = styp = None
+        if not title_fits_country(title, country):
+            return None
         if smin is None:
-            sal = parse_salary(desc, kr_currency=CURRENCY.get(country))
+            sal = salary_for_country(desc, country, kr_currency=CURRENCY.get(country))
             if sal:
                 smin, smax, scur, sper, sraw, styp = sal.min, sal.max, sal.currency, sal.period, sal.raw, sal.type
         acc = detect_accommodation(desc)
