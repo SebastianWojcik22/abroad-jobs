@@ -65,3 +65,23 @@ def test_retail_title_is_not_cleaning():
 
     _, cat, _ = classify_full("Mitarbeiter Verkauf (m/w/d)", "Aufgaben\nKassieren\nReinigung der Filiale")
     assert cat == "other"
+
+
+def test_benefit_amounts_are_not_salary():
+    from app.sources.text import parse_salary
+
+    assert parse_salary("a yearly learning budget (2,000 EUR)\n28 days paid leave") is None
+    assert parse_salary("Employee Development Budget of €2,000 and four training days") is None
+    assert parse_salary("You’ll receive a €100 Catavoucher when you join") is None
+    assert parse_salary("Maaltijdcheques van €10\nEen eindejaarspremie") is None
+    assert parse_salary("helped brands do over €15 billion’s worth of business") is None
+    assert parse_salary("Commission-only | €100K + potential") is None
+
+
+def test_salary_range_with_em_dash_and_newlines():
+    from app.sources.text import parse_salary
+
+    s = parse_salary("The typical starting salary range for this role is:\n€61.100\n—\n€96.600 EUR")
+    assert s and s.min == 61100 and s.max == 96600 and s.period == "year"
+    s = parse_salary("Pay Range:\n€5.507\n—\n€6.884 EUR")
+    assert s and s.min == 5507 and s.max == 6884 and s.period == "month"
