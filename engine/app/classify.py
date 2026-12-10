@@ -114,6 +114,13 @@ TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+RETAIL_TITLE = re.compile(
+    r"verkauf|verkäufer|vendeu|vente\b|kasse|kassier|cashier|caissi|detailhandel|retail|shop\s+assistant"
+    r"|winkelmedewerker|verkoopmedewerker|butikk|butiks|säljare|selger",
+    re.I,
+)
+
+
 def classify_full(
     title: str, description: str | None, payload: dict[str, Any] | None = None
 ) -> tuple[str, str, list[str]]:
@@ -123,6 +130,8 @@ def classify_full(
     cat = (
         next((name for name, rx in TRADE_CATEGORIES if rx.search(title)), None)
         or next((name for name, rx in CATEGORIES if rx.search(title)), None)
+        # sprzedawca w sklepie: „sprzątanie sklepu” w obowiązkach nie robi z niego sprzątacza
+        or ("other" if RETAIL_TITLE.search(title) else None)
         or next((name for name, rx in CATEGORIES if rx.search(duties)), "other")
     )
     codes = _styrk(payload)

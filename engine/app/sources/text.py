@@ -133,10 +133,22 @@ _EUR_APPROX = {"EUR": 1, "CHF": 1.05, "PLN": 0.23, "NOK": 0.085, "SEK": 0.087, "
 _RANGE_EUR = {"hour": (4, 60), "day": (30, 500), "week": (150, 1600), "month": (500, 9000), "year": (8000, 110000)}
 
 
+# Szwajcaria: poniżej tych kwot to dodatek, a nie pensja (najniższe minima branżowe to ok. 3700 CHF / 20 CHF/h).
+_FLOOR = {("CHF", "month"): 2000, ("CHF", "hour"): 15}
+# Kwota tuż po takich słowach to dodatek albo bonus, a nie stawka („Entschädigung von bis zu CHF 600.– pro Monat”).
+_BENEFIT = re.compile(
+    r"(entschädigung|zulage|bonus|prämie|zuschuss|gutschein|rabatt|vergünstigung|beitrag|beteilig|allowance"
+    r"|indemnité|prime|toeslag|vergoeding|tillegg|tillägg|ersättning|rabat)\W*(?:\w+\W+){0,4}$",
+    re.I,
+)
+
+
 def _plausible(amount: Decimal, currency: str, period: str) -> bool:
     rate = _EUR_APPROX.get(currency)
     if rate is None:
         return True
+    if float(amount) < _FLOOR.get((currency, period), 0):
+        return False
     lo, hi = _RANGE_EUR[period]
     return lo <= float(amount) * rate <= hi
 
@@ -188,6 +200,8 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
         except ArithmeticError:
             continue
         if a <= 0 or not _plausible(a, currency, period):
+            continue
+        if _BENEFIT.search(text[max(0, m.start() - 60) : m.start()]):
             continue
         if b is not None and b < a:
             a, b = b, a
