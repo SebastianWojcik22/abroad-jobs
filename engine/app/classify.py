@@ -29,6 +29,14 @@ SIMPLE_TITLE = RX(
     r"|mi[ęe]s|drob|drób|kurcz|wieszacz|jaj|kwiat|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|pracownik\s+fizyczny"
     r"|general\s+(worker|operative|labourer)|labourer|helper|hjelpearbeider|produktionsarbetare|lantarbetare|djurskötare|røkter"
     r"|wyk[łl]adani|uzupe[łl]nian\w*\s+towar"
+    # DE / FR / NL / EN (pracodawcy z CH, DE, AT, NL, BE)
+    r"|küchenhilfe|kuechenhilfe|küchenmitarbeit|spüler|spülkraft|abwasch|plongeu|\bsteward(?!ess)|zimmermädchen|zimmerfrau"
+    r"|room\s+attendant|femme\s+de\s+chambre|valet\s+de\s+chambre|etagen|housekeeping|reinigung|nettoyage|nettoyeu"
+    r"|schoonmaak|lagermitarbeit|lagerhelfer|lagerist|kommissionier|préparat\w*\s+de\s+commande|magasinier|orderpicker"
+    r"|productiemedewerker|produktionsmitarbeit|produktionshelfer|\w*helfer\b|aushilfe|hilfskraft|hilfsarbeit"
+    r"|aide[\s-]+(de\s+)?cuisine|servicemitarbeit|mitarbeiter\w*\s+(im\s+)?(service|küche|reinigung|lager|logistik|produktion)"
+    r"|food\s+runner|dishwasher|kitchen\s+porter|frühstück|breakfast|verpackung|emballage|logistiekmedewerker"
+    r"|magazijnmedewerker|inpakker|heftruck"
 )
 
 CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
@@ -36,7 +44,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "warehouse",
         RX(
-            r"magazyn|warehouse|lager|order\s*picker|kompleta|zbieracz\s+zam|komisjon|zam[óo]wie|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown|\btowar(?!owych)|wykładani|wykladani|reg[ałl]"
+            r"magazyn|warehouse|lager|order\s*picker|kompleta|zbieracz\s+zam|komisjon|zam[óo]wie|logisty|w[óo]zk|forklift|reachtruck|\bept\b|kurier|courier|sortown|\btowar(?!owych)|wykładani|wykladani|reg[ałl]|kommission|magasin|préparat|logistique|logistik|entrepôt|magazijn|orderpick|lagerist|lagerhelfer|heftruck"
         ),
     ),
     (
@@ -45,11 +53,16 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"zbi[óo]r(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|\bfarm(?!ac)|gospodarstw|rolni|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winnic|winogr|lantarbet|djursköt|røkter|zwierz|bydł|\bkrow|renifer|husky"
         ),
     ),
-    ("cleaning", RX(r"sprz[ąa]ta|cleaner|renhold|städ|lokalvård|pralni|laundry|\bmyj|zmywa|housekeep|pokojow")),
+    (
+        "cleaning",
+        RX(
+            r"sprz[ąa]ta|cleaner|renhold|städ|lokalvård|pralni|laundry|\bmyj|zmywa|housekeep|pokojow|reinigung|nettoyage|nettoyeu|schoonmaak|zimmermädchen|zimmerfrau|room\s+attendant|femme\s+de\s+chambre|etagen|wäscherei|blanchisserie"
+        ),
+    ),
     (
         "hospitality",
         RX(
-            r"hotel|restaur|kuchni|kitchen|kelner|waiter|servit|barista|bartender|recepcj|kucharz|\bchef\b|kokk|kock|diskare|oppvask|zmywak|gastronom|housekeep|pokojow"
+            r"hotel|restaur|kuchni|kitchen|kelner|waiter|servit|barista|bartender|recepcj|kucharz|\bchef\b|kokk|kock|diskare|oppvask|zmywak|gastronom|housekeep|pokojow|küche|kuche|cuisine|keuken|plonge|spül|steward|frühstück|breakfast|runner|commis|bediening|serveu|servicemitarbeit|servicekraft|service\s*mitarbeit|mitarbeiter\w*\s+(im\s+)?service|restauration|gastgewerbe|catering|\bbar\b|\bhost\b"
         ),
     ),
     (
@@ -63,7 +76,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "production",
         RX(
-            r"produkcj|production|produktion|pakowa|packing|pakk|sortow|montaż|montaz|assembly|operator|mi[ęe]s|drób|drob|kurcz|wieszacz|jaj|spawacz|welder|cnc|frezer|lakiernik|ślusarz|slusarz"
+            r"produkcj|production|produktion|pakowa|packing|pakk|sortow|montaż|montaz|assembly|operator|mi[ęe]s|drób|drob|kurcz|wieszacz|jaj|spawacz|welder|cnc|frezer|lakiernik|ślusarz|slusarz|productie|fabrication|verpackung|emballage|inpak|bäckerei|backstube|boulangerie"
         ),
     ),
 ]

@@ -1,0 +1,87 @@
+import httpx
+import respx
+
+from app.config import Settings
+from app.sources.ats import (
+    EXCLUDE_TITLE,
+    GreenhouseSource,
+    PersonioSource,
+    RecruiteeSource,
+    country_from_text,
+)
+from app.sources.http import PoliteClient
+
+
+def client():
+    return PoliteClient(Settings.from_env(), delay_s=0)
+
+
+def test_exclude_title_keeps_simple_jobs():
+    for t in ["Küchenhilfe (m/w/d)", "Room Attendant 100%", "Hausmeister", "Lagermitarbeiter", "Femme de chambre"]:
+        assert not EXCLUDE_TITLE.search(t), t
+    for t in ["Store Manager", "Chef de Partie", "IT Support", "Werkstudent Lager", "Receptionist", "Sales Advisor"]:
+        assert EXCLUDE_TITLE.search(t), t
+
+
+def test_country_from_text():
+    assert country_from_text("Zurich") == "CH"
+    assert country_from_text("Remote (Germany)") == "DE"
+    assert country_from_text("Wien") == "AT"
+    assert country_from_text("Nowhere") is None
+
+
+@respx.mock
+def test_recruitee_uses_structured_salary():
+    respx.get("https://acme.recruitee.com/robots.txt").mock(return_value=httpx.Response(404))
+    offers = {
+        "offers": [
+            {"id": 7, "title": "Magazijnmedewerker", "country_code": "NL", "city": "Venlo", "status": "published",
+             "description": "<p>Werk in ons magazijn.</p>", "requirements": "", "careers_url": "https://acme.recruitee.com/o/m",
+             "careers_apply_url": "https://acme.recruitee.com/o/m/c/new", "published_at": "2026-12-01 10:00:00 UTC",
+             "salary": {"min": "14.5", "max": "16", "currency": "EUR", "period": "hour"}, "mailbox_email": "x@y.z"},
+            {"id": 8, "title": "Recruiter", "country_code": "NL", "status": "published", "careers_url": "u"},
+        ]
+    }  # fmt: skip
+    respx.get("https://acme.recruitee.com/api/offers/").mock(return_value=httpx.Response(200, json=offers))
+    s = RecruiteeSource("rc_acme", {"company": "acme", "countries": ["NL"]}, client=client())
+    raws = s.fetch()
+    assert len(raws) == 1 and "mailbox_email" not in raws[0].payload
+    job = s.normalize(raws[0])
+    assert (job.salary_min, job.salary_max, job.salary_currency, job.salary_period) == (14.5, 16, "EUR", "hour")
+
+
+@respx.mock
+def test_greenhouse_country_from_location():
+    respx.get("https://boards-api.greenhouse.io/robots.txt").mock(return_value=httpx.Response(404))
+    data = {
+        "jobs": [
+            {"id": 1, "title": "Housekeeping Attendant", "location": {"name": "Zurich"}, "absolute_url": "https://x/1",
+             "content": "&lt;p&gt;Schöne Arbeit&lt;/p&gt;", "company_name": "Ruby"},
+            {"id": 2, "title": "Housekeeping Attendant", "location": {"name": "London"}, "absolute_url": "https://x/2"},
+        ]
+    }  # fmt: skip
+    respx.get(url__startswith="https://boards-api.greenhouse.io/v1/boards/ruby/jobs").mock(
+        return_value=httpx.Response(200, json=data)
+    )
+    s = GreenhouseSource("gh_ruby", {"company": "ruby", "countries": ["CH", "DE"]}, client=client())
+    raws = s.fetch()
+    assert [r.external_id for r in raws] == ["1"]
+    job = s.normalize(raws[0])
+    assert job.country == "CH" and job.description == "Schöne Arbeit"
+
+
+@respx.mock
+def test_personio_xml():
+    respx.get("https://acme.jobs.personio.de/robots.txt").mock(return_value=httpx.Response(404))
+    xml = """<?xml version="1.0"?><workzag-jobs><position><id>42</id><subcompany>Acme AG</subcompany>
+    <office>Luzern</office><name>Mitarbeiter Produktion</name><employmentType>permanent</employmentType>
+    <schedule>full-time</schedule><createdAt>2026-12-01T10:00:00+00:00</createdAt>
+    <jobDescriptions><jobDescription><name>Aufgaben</name><value>&lt;p&gt;Verpackung&lt;/p&gt;</value></jobDescription>
+    </jobDescriptions></position></workzag-jobs>"""
+    respx.get("https://acme.jobs.personio.de/xml").mock(return_value=httpx.Response(200, text=xml))
+    s = PersonioSource("ps_acme", {"company": "acme", "countries": ["CH"]}, client=client())
+    raws = s.fetch()
+    assert len(raws) == 1
+    job = s.normalize(raws[0])
+    assert job.country == "CH" and job.employer_name == "Acme AG" and "Verpackung" in job.description
+    assert job.job_url == "https://acme.jobs.personio.de/job/42"

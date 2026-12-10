@@ -13,7 +13,9 @@ Kolumna „Zweryfikowane” mówi, czy dokumentację faktycznie sprawdzono w tra
 | Lapland Staff (Lapland Hotels & Safaris) | FI | strona laplandstaff.fi/en/job-openings (lista renderowana w HTML, aplikacje przez Talentadore) | robots.txt bez zakazów | nie | ⏸ teraz 1 oferta (zima zamknięta); adapter przed rekrutacją letnią (II–IV) | tak, 2026-11-28 |
 | Työmarkkinatori | FI | (formularz KEHA) | wymaga akceptacji warunków; stare API wygasa 05/2027, integrujemy się tylko z nowym | tak | ⬜ Faza 4 | nie |
 | Jobnet | DK | do zbadania | ? | ? | 🔍 do zbadania | nie |
-| job-room.ch | CH | do zbadania | ? | ? | 🔍 do zbadania | nie |
+| job-room.ch (SECO) | CH | brak publicznego API; wewnętrzne API strony | strona ma ochronę przed botami (Cap captcha) | – | ❌ nie scrapujemy; ewentualnie oficjalny dostęp przez SECO | tak, 2026-12-10 |
+| **ATS pracodawców**: Recruitee, Greenhouse, Personio (adapter `ats.py`) | NL, BE, AT, DE, CH… | [Recruitee](https://docs.recruitee.com/reference/offers), [Greenhouse](https://developers.greenhouse.io/job-board.html), [Personio](https://developer.personio.de/docs/retrieving-open-job-positions) | oficjalne publiczne API do publikacji ofert pracodawcy, bez klucza; robots.txt bez zakazów | nie | ✅ 8 pracodawców (Leonardo Hotels, Newrest, Aviapartner, dnata, DPD, Aramark, Ruby Hotels, Vapiano); tylko proste stanowiska | tak, 2026-12-10 |
+| SmartRecruiters Posting API | – | https://developers.smartrecruiters.com/docs/posting-api | **robots.txt `api.smartrecruiters.com` zabrania wszystkim poza LinkedInBot** | nie | ❌ nie używamy (mimo że Accor, Motel One, Hug, Coolblue tam publikują) | tak, 2026-12-10 |
 | KRAZ (rejestr agencji) | PL | [instrukcja](https://stor.praca.gov.pl/api/plik/informacja/instrukcja_pobierania_kraz), [specyfikacja v2.1.0](https://stor.praca.gov.pl/api/plik/informacja/specyfikacja_uslugi_kraz), [warunki](https://stor.praca.gov.pl/api/plik/informacja/warunki_udostepniania_informacji_kraz) | bezpłatnie na wniosek; nie modyfikować treści, nie publikować nieaktualnych danych; pobieranie 17:00–07:00, max 20 zapytań/cykl | tak (`ApiKey`) | 🟡 importer gotowy (`python -m app kraz`, co tydzień), **czeka na klucz** | tak, 2026-11-28 (dokumenty) |
 | Wykaz agencji UE/EFTA (WPZ) | PL | stor.praca.gov.pl | ? | ? | 🔍 do zbadania | nie |
 
@@ -49,4 +51,6 @@ Sprawdzane uczciwym User-Agentem `abroad-jobs-bot`. Strony, które blokują UA u
 | huskydreams.com | 403 | – | partner |
 | saisonjob.ch | blokuje tylko panele | własny CMS | sprawdzić regulamin; partner |
 | adsjob.com | brak zakazów | oferty po rejestracji | partner |
+| hogastjob.com (AT, hotele) | brak zakazów | ochrona przed botami (Botschutz w polityce prywatności) | ❌ nie używamy |
+| hogapage.de (DE/AT/CH, hotele) | zakazuje /jobs/suche* | portal z ogłoszeniami | partner, nie scrapujemy |
 | alfred.is (IS) | **zakazuje `/api/*`** i stron z filtrami | – | nie używamy ich API; strony ofert tylko po sprawdzeniu regulaminu |
