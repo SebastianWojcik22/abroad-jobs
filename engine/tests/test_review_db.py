@@ -75,6 +75,8 @@ def test_title_on_page_and_judge():
     assert judge(job, page) == "ok"
     assert judge(job, page.replace("15,50", "14,00")) == "salary_missing"
     assert judge({**job, "title": "Spawacz TIG"}, page) == "unverifiable"
+    # strona-skorupa (treść ogłoszenia ładowana skryptem): nie oceniamy
+    assert judge({**job, "desc_len": 3000}, page.replace("15,50", "14,00")) == "unverifiable"
 
 
 @respx.mock
@@ -106,3 +108,15 @@ def test_spot_check_on_db(pg_conn):
         assert cur.fetchone()[0]
         cur.execute("select stats from public.review_runs where kind = 'spot'")
         assert cur.fetchone()[0]["checked"] == 3
+
+    # strona-skorupa (ogłoszenie ładowane skryptem): blokada zdjęta, rano decyduje kontrola
+    respx.get("https://ex.test/o/2").mock(return_value=httpx.Response(200, text="<h1>Pracownik magazynu Venlo</h1>"))
+    with pg_conn.cursor() as cur:
+        cur.execute("update public.jobs set description = repeat('opis ', 200) where id = %s", (changed,))
+        cur.execute("update public.jobs set review_status = 'expired' where id = %s", (good,))
+    pg_conn.commit()
+    res = spot_check(pg_conn, client, n=30)
+    assert res.counts == {"unverifiable": 1}
+    with pg_conn.cursor() as cur:
+        st, chk = status(cur, changed)
+        assert st == "pending" and chk["ok"] and chk["fails"] == []

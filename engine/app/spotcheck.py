@@ -63,6 +63,10 @@ def judge(job: dict[str, Any], page_text: str) -> str:
         return "unverifiable"
     if job.get("salary_min") is None:
         return "unverifiable"
+    # strona ładuje ogłoszenie skryptem (w HTML jest ułamek treści) – brak kwoty nic nie znaczy
+    desc_len = job.get("desc_len") or 0
+    if desc_len >= 400 and len(page_text) < desc_len * 0.4:
+        return "unverifiable"
     page = _norm(fix_broken_numbers(page_text))
     raw = _norm((job.get("salary_raw_text") or "").strip())
     if raw and raw in page:
@@ -91,7 +95,8 @@ def spot_check(conn, client: PoliteClient, n: int = 30, apply: bool = True) -> S
     now = datetime.now(UTC)
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
-            "select id, title, job_url, salary_min, salary_raw_text, review_status from public.jobs"
+            "select id, title, job_url, salary_min, salary_raw_text, review_status, length(description) as desc_len"
+            " from public.jobs"
             " where review_status = 'approved'"
             " or (review_status = 'pending' and check_result -> 'fails' ? 'spot_salary_missing')"
             " order by (review_status = 'approved'), (last_verified_at is not null), random() limit %s",
@@ -106,10 +111,13 @@ def spot_check(conn, client: PoliteClient, n: int = 30, apply: bool = True) -> S
                 res.items.append({"id": str(j["id"]), "title": (j["title"] or "")[:120], "result": result})
             if not apply:
                 continue
-            if result == "ok" and j["review_status"] == "pending":  # stawka wróciła: rano zatwierdzi kontrola
+            if result in ("ok", "unverifiable") and j["review_status"] == "pending":
+                # stawka wróciła albo strony nie da się ocenić: zdejmujemy blokadę, rano decyduje kontrola
+                ok = Jsonb({"ok": True, "fails": [], "at": now.isoformat(timespec="seconds")})
                 cur.execute(
-                    "update public.jobs set last_verified_at = now(), check_result = %s where id = %s",
-                    (Jsonb({"ok": True, "fails": [], "at": now.isoformat(timespec="seconds")}), j["id"]),
+                    "update public.jobs set last_verified_at = case when %s then now() else last_verified_at end,"
+                    " check_result = %s where id = %s",
+                    (result == "ok", ok, j["id"]),
                 )
             elif result == "ok":
                 cur.execute("update public.jobs set last_verified_at = now() where id = %s", (j["id"],))
