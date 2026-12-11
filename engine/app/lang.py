@@ -74,3 +74,61 @@ def pl_title(job: dict[str, Any]) -> str | None:
 
 def needs_translation(job: dict[str, Any]) -> bool:
     return not title_is_polish(job.get("title") or "", job.get("description")) and pl_title(job) is None
+
+
+# --- kontrola tytułu, który zobaczy klient (app.verify, app.localize) ---
+TITLE_MAX = 80
+# słowa funkcyjne obcych języków, których nie ma w polskim tekście (bez dwuznacznych: je, van, to, in, wir, mit)
+_FOREIGN_FN = frozenset(
+    "og på er som med til av att och är för det ett een het voor zijn wij jij bent bij naar niet ook und der "
+    "die das für ist eine ein nicht auch oder bei the and of with you we are our your will for ikke vi du har "
+    "skal ska vil eller".split()
+)
+# obce nazwy stanowisk i terminy, które powinny być przetłumaczone
+_FOREIGN_JOB = re.compile(
+    r"\b(order\s*picker|picker|picking|packer|medewerker\w*|mitarbeiter\w*|hausmeister|kfz|helfer\w*|"
+    r"fahrer\w*|worker|helper|cleaner|driver|warehouse|forklift|assistant|engineer|developer|manager|"
+    r"chauffeur|schoonmaker|reach\s*truck|heftruck|lagerist\w*|medarbeider\w*|sjåfør|renholder|arbeider|"
+    r"montør|snickare|städare|koch|köchin|servicekraft|handwerker|elektriker|maler|vacature|stelle)\b",
+    re.IGNORECASE,
+)
+# hasło, pytanie albo zachęta zamiast nazwy stanowiska („Chcesz budować relacje z klientami…?”)
+_SLOGAN = re.compile(
+    r"[?!]|\b(chcesz|szukasz|jesteś|masz|możesz|lubisz|marzysz|dołącz\w*|zostań|tw(?:ój|oj\w*)|ciebie|"
+    r"szukamy|poszukujemy|potrzebujemy|zatrudnimy|kopier|kopia)\b",
+    re.IGNORECASE,
+)
+_GENDER = re.compile(r"\(\s*(?:[mkwdfhn]\s*/\s*)+[mkwdfhn]\s*\)|\ball genders\b", re.IGNORECASE)
+_MONEY = re.compile(r"\d\s?(?:€|£|\$|zł|eur|pln|nok|sek|dkk|chf|kr)(?![a-ząćęłńóśźż])|(?:€|£|\$)\s?\d", re.IGNORECASE)
+_PARENS = re.compile(r"\([^)]*\)")
+
+
+def foreign_words(text: str, skip_parens: bool = False) -> list[str]:
+    """Obce słowa w polskim tekście (słowa funkcyjne innych języków + obce nazwy stanowisk).
+
+    skip_parens: obcy termin w nawiasie po polskim („wózek wysokiego składowania (reach truck)”) jest dozwolony.
+    """
+    t = _PARENS.sub(" ", text) if skip_parens else text
+    found = [w for w in _WORD.findall(t) if w.lower() in _FOREIGN_FN]
+    found += [m.group(0) for m in _FOREIGN_JOB.finditer(t)]
+    return list(dict.fromkeys(found))
+
+
+def title_issues(title: str) -> list[str]:
+    """Kody problemów tytułu widocznego dla klienta (puste = OK).
+
+    title_not_job – hasło, pytanie, wykrzyknik albo zachęta zamiast nazwy stanowiska;
+    title_foreign – obce słowa w polskim tytule;
+    title_style – WIELKIE LITERY, stawka, oznaczenie płci albo tytuł dłuższy niż TITLE_MAX znaków.
+    """
+    t = (title or "").strip()
+    out: list[str] = []
+    if _SLOGAN.search(t):
+        out.append("title_not_job")
+    if foreign_words(t):
+        out.append("title_foreign")
+    letters = [c for c in t if c.isalpha()]
+    shouty = len(letters) >= 8 and sum(c.isupper() for c in letters) > 0.7 * len(letters)
+    if shouty or len(t) > TITLE_MAX or _MONEY.search(t) or _GENDER.search(t):
+        out.append("title_style")
+    return out

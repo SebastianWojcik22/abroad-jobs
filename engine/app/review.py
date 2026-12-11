@@ -60,8 +60,48 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
         min_wages=mins,
         kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
         hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
+        currency={r["country"]: r["currency"] for r in rows},
+        today=datetime.now(UTC).date(),
         require_content=True,
     )
+
+
+JOB_COLS = (
+    "id, title, description, country, city, category, employer_name, salary_min, salary_max, salary_currency,"
+    " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
+    " title_tr, content_tr, job_url, apply_url, application_deadline, expires_at, published_at"
+)
+
+
+def duplicate_ids(jobs: list[dict[str, Any]]) -> set[str]:
+    """Kopie tej samej oferty (tytuł, firma, kraj, miasto, stawka, treść): na stronie zostaje jedna.
+
+    Zostaje zatwierdzona, a z nich najnowsza; reszta dostaje kod „duplicate”.
+    """
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for j in jobs:
+        if j.get("salary_min") is None:
+            continue
+        key = (
+            (j.get("title") or "").strip().lower(),
+            (j.get("employer_name") or "").strip().lower(),
+            j.get("country"),
+            (j.get("city") or "").strip().lower(),
+            str(j.get("salary_min")),
+            str(j.get("salary_max")),
+            hash(" ".join((j.get("description") or "").split())),
+        )
+        groups.setdefault(key, []).append(j)
+    out: set[str] = set()
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        g.sort(key=lambda j: (j["review_status"] != "approved", -(j.get("published_at") or _EPOCH).timestamp()))
+        out |= {str(j["id"]) for j in g[1:]}
+    return out
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 def decide(status: str, manual: bool, fails: list[str]) -> str:
@@ -83,17 +123,15 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
     now = datetime.now(UTC)
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         ctx = load_context(cur, brand_slug)
-        cur.execute(
-            "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
-            " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
-            " title_tr, content_tr"
-            " from public.jobs where review_status in ('pending', 'approved')"
-        )
+        cur.execute(f"select {JOB_COLS} from public.jobs where review_status in ('pending', 'approved')")
         jobs = cur.fetchall()
+        dups = duplicate_ids(jobs)
         updates: list[tuple[Any, ...]] = []
         for j in jobs:
             res.checked += 1
             fails = check_job(j, ctx)
+            if str(j["id"]) in dups:
+                fails.append("duplicate")
             # nocny przegląd nie znalazł kwoty na stronie ogłoszenia: blokada do czasu ponownego przeglądu
             prev = (j.get("check_result") or {}).get("fails") or []
             if "spot_salary_missing" in prev and j["review_status"] == "pending":

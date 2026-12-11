@@ -77,6 +77,21 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Batch API (−50%) odłożone: oszczędność ok. 1–2 $/mies., a wymaga zlecenia w kilku etapach rozłożonych na godziny.
 - Przed pełnym uruchomieniem: krok „localize-test” (20 ofert) i przegląd wyników.
 
+### D15. Twarde warunki publikacji (automatycznej) – pełna lista w `PROCES_OFERT.md`
+- Publikacja zostaje automatyczna, ale tylko gdy oferta spełnia wszystkie warunki. Inaczej czeka w panelu z powodem.
+- Nowe warunki po skanie bazy (12.2026):
+  - tytuł widoczny dla klienta: nazwa stanowiska, nie hasło lub pytanie (`title_not_job`);
+  - bez obcych słów (`title_foreign`);
+  - bez WIELKICH LITER, stawki, (m/k), najwyżej 80 znaków (`title_style`, nie cofa zatwierdzonych);
+  - waluta kraju albo EUR (`currency_odd`);
+  - przeliczenie na zł (`no_pln`);
+  - widełki ≤ 2,5× (`range_wide`);
+  - link (`no_link`);
+  - termin (`expired`);
+  - duplikaty (`duplicate`: zostaje jedna, preferowana zatwierdzona).
+- Opis po polsku: kod odrzuca obce słowa (obcy termin dozwolony tylko w nawiasie po polskim). Tytuł z opisu, który przeszedł kontrolę, staje się tytułem na stronie (`title_tr`), także dla polskich ogłoszeń agencji.
+- Testy absurdalnych przypadków: `engine/tests/test_absurd.py`.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

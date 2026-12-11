@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.lang import title_is_polish, word_counts
+from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, word_counts
 from app.llm import MODEL, call_items
 
 log = logging.getLogger(__name__)
@@ -41,15 +41,23 @@ TEXT_CHARS = 6000
 BATCH = 4
 MAX_ROUNDS = 2
 # te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
-CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed"}
+# (tytuł też: opis przygotowuje nową nazwę stanowiska, która przechodzi kontrolę tytułu)
+CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed", "title_not_job", "title_foreign", "title_style"}
+TITLE_MSG = {
+    "title_not_job": "title: to hasło, pytanie albo zachęta – podaj samą nazwę stanowiska z treści ogłoszenia",
+    "title_foreign": "title: obce słowa w tytule – przetłumacz na polski",
+    "title_style": f"title: bez stawki, miejscowości, oznaczeń płci i WIELKICH LITER, najwyżej {TITLE_MAX} znaków",
+}
 NO_ANSWER = "kontroler nie odpowiedział"
 
 DRAFT_SYSTEM = (
     "Przygotowujesz ogłoszenia o pracę za granicą dla portalu z ofertami pracy. Odbiorca: osoba z Polski "
     "szukająca pracy za granicą. Pisz {write}.\n"
     "Dla każdej oferty z wejścia zwróć:\n"
-    "- title: nazwa stanowiska; jeśli tytuł już jest w tym języku, zostaw go. Usuń oznaczenia płci "
-    "typu (m/w/d), (m/k/n). Nazwy firm, miejscowości i technologii bez zmian.\n"
+    "- title: nazwa stanowiska (kim się pracuje), ustalona z treści ogłoszenia, np. „Kompletowanie zamówień "
+    "w magazynie”, „Kierowca kat. C+E”, „Doradca klienta”. Nigdy hasło, pytanie ani cytat z nagłówka "
+    "(„Chcesz budować relacje z klientami?” -> „Doradca klienta”). Bez stawki, miejscowości, nazwy agencji, "
+    "oznaczeń płci (m/k), wykrzykników i WIELKICH LITER; najwyżej 70 znaków.\n"
     "- summary: 1–2 zdania, najwyżej 180 znaków: na czym polega praca i gdzie + 1–2 najważniejsze warunki. "
     "Bez kwot.\n"
     "- sections: tylko sekcje, które mają treść w ogłoszeniu, w tej kolejności:\n"
@@ -69,6 +77,9 @@ DRAFT_SYSTEM = (
     "- Bez imion i nazwisk, telefonów, e-maili i linków. Zamiast „wyślij CV do Anny” napisz "
     "„Zgłoszenia przez stronę ogłoszenia”.\n"
     "- Bez ocen i słów reklamowych, bez wykrzykników i emoji.\n"
+    "- Wszystko w języku strony, także nazwy stanowisk i terminy branżowe (order picker -> kompletowanie "
+    "zamówień, reach truck -> wózek wysokiego składowania). Obcy termin wolno dodać tylko w nawiasie po "
+    "polskim. Bez zmian zostają tylko nazwy firm i miejscowości oraz uprawnienia (VCA, C+E).\n"
     "- Jeśli oferta ma pole feedback, poprzednia wersja miała te błędy – popraw je wszystkie.\n"
     "Zwróć wynik dla każdego id z wejścia."
 )
@@ -80,13 +91,14 @@ CHECK_SYSTEM = (
     "Zgłoś problem, gdy:\n"
     "1. draft zawiera coś, czego nie ma w źródle, albo coś, co przeczy źródłu (kwota, waluta, okres, "
     "brutto/netto, zakwaterowanie, umowa, godziny, wymagania, miejsce);\n"
-    "2. tytuł nie oddaje stanowiska ze źródła;\n"
+    "2. tytuł nie jest nazwą stanowiska (hasło, pytanie, zachęta, cytat) albo nie oddaje stanowiska ze źródła;\n"
     "3. pominięto ważny fakt ze źródła: wynagrodzenie, zakwaterowanie, dojazd, wymagany język, prawo jazdy "
     "lub uprawnienia, godziny pracy;\n"
     "4. salary nie zgadza się ze źródłem (inna kwota, waluta, okres albo brutto/netto) – napisz to z prefiksem "
     "„salary:”;\n"
     "5. tekst nie jest w języku: {name}, albo zawiera opis firmy, ogólniki, imiona i nazwiska, telefony, "
-    "e-maile lub linki.\n"
+    "e-maile lub linki, albo zostawia nieprzetłumaczone obce słowa (poza nazwami firm i miejscowości, "
+    "uprawnieniami i obcym terminem w nawiasie po polskim).\n"
     "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu.\n"
     "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
     "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
@@ -235,8 +247,9 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     """Kontrola w kodzie: szablon, język, kontakty, liczby spoza ogłoszenia. Pusta lista = OK."""
     issues: list[str] = []
     title, summary, secs = draft["title"], draft["summary"], draft["sections"]
-    if not 3 <= len(title) <= 160:
-        issues.append("title: tytuł pusty albo za długi")
+    if len(title) < 3:
+        issues.append("title: tytuł pusty")
+    issues += [TITLE_MSG[c] for c in title_issues(title)]
     if not 20 <= len(summary) <= SUMMARY_MAX:
         issues.append(f"summary: „W skrócie” musi mieć 20–{SUMMARY_MAX} znaków")
     elif _MONEY.search(summary):
@@ -260,6 +273,14 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
         pl, other = word_counts(joined)
         if other >= 3 and other >= pl:
             issues.append("język: tekst nie jest po polsku")
+        else:
+            body = "\n".join(texts[1:])
+            bad = foreign_words(body, skip_parens=True)
+            if bad:
+                issues.append(
+                    "język: obce słowa " + ", ".join(f"„{w}”" for w in bad[:6]) + " – przetłumacz na polski "
+                    "(obcy termin wolno zostawić w nawiasie po polskim)"
+                )
     source = f"{job.get('title') or ''}\n{job.get('description') or ''}\n{job.get('salary_raw_text') or ''}"
     known = _known_numbers(source)
     missing = sorted({tok for tok, forms in _numbers(joined) if forms and not forms & known})
@@ -338,6 +359,7 @@ class LocalizeResult:
     rounds: int = 0
     usage: dict[str, int] = field(default_factory=dict)
     items: list[dict[str, Any]] = field(default_factory=list)  # podgląd: oferty z błędami
+    titles_synced: int = 0  # tytuły przepisane z opisów, które już przeszły kontrolę (bez API)
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -347,24 +369,25 @@ class LocalizeResult:
             "skipped": self.skipped,
             "rounds": self.rounds,
             "usage": self.usage,
+            "titles_synced": self.titles_synced,
         }
 
 
 def _candidates(cur, lang: str) -> list[dict[str, Any]]:
     """Najpierw nowe oferty, które poza opisem są gotowe do publikacji, potem zatwierdzone bez opisu."""
-    from app.review import load_context
+    from app.review import JOB_COLS, duplicate_ids, load_context
     from app.verify import check_job
 
     ctx = load_context(cur)
     cur.execute(
-        "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
-        " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
-        " title_tr, content_tr from public.jobs where review_status in ('pending', 'approved')"
+        f"select {JOB_COLS} from public.jobs where review_status in ('pending', 'approved')"
         " order by published_at desc nulls last"
     )
+    rows = cur.fetchall()
+    dups = duplicate_ids(rows)
     new, old = [], []
-    for j in cur.fetchall():
-        if content_status(j, lang) != "missing":
+    for j in rows:
+        if content_status(j, lang) != "missing" or str(j["id"]) in dups:
             continue
         if j["review_status"] == "approved":
             old.append(j)
@@ -374,6 +397,29 @@ def _candidates(cur, lang: str) -> list[dict[str, Any]]:
         if not j["review_manual"] and not other and "spot_salary_missing" not in prev:
             new.append(j)
     return new + old
+
+
+def sync_titles(cur) -> int:
+    """Tytuł na stronie = tytuł z opisu, który przeszedł kontrolę (bez API; także dla opisów sprzed tej zasady)."""
+    from psycopg.types.json import Jsonb
+
+    cur.execute(
+        "select id, title, description, salary_raw_text, title_tr, content_tr from public.jobs"
+        " where review_status in ('pending', 'approved') and content_tr is not null"
+    )
+    n = 0
+    for j in cur.fetchall():
+        loc = content_for(j, "pl")
+        if not loc or not (loc.get("check") or {}).get("ok"):
+            continue
+        t = loc.get("title") or ""
+        if len(t) < 3 or title_issues(t) or t == pl_title(j):
+            continue
+        at = (loc.get("check") or {}).get("at")
+        tr = {"pl": t, "src": j["title"], "by": f"{MODEL}+check", "at": at}
+        cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+        n += 1
+    return n
 
 
 def _batches(xs: list[Any], n: int) -> list[list[Any]]:
@@ -387,6 +433,8 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
 
     res = LocalizeResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        if apply and lang == "pl":
+            res.titles_synced = sync_titles(cur)
         todo = _candidates(cur, lang)
         res.waiting = len(todo)
         todo = todo[:limit]
@@ -450,7 +498,8 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
             old = j.get("content_tr") or {}
             tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
             cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
-            if ok and lang == "pl" and not title_is_polish(j["title"] or "", j.get("description")):
+            if ok and lang == "pl" and loc["title"] != pl_title(j):
+                # tytuł na stronie = nazwa stanowiska z opisu, który przeszedł kontrolę (też dla polskich ogłoszeń)
                 title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
                 cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
             if ok:

@@ -1,0 +1,218 @@
+"""Absurdalne oferty i absurdalne opisy z modelu – każda musi zostać zatrzymana przed stroną.
+
+Część przykładów to prawdziwe tytuły i stawki z bazy (grudzień 2026), reszta – celowo przesadzone.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.lang import foreign_words, title_issues
+from app.localize import clean_draft, draft_issues
+from app.review import duplicate_ids
+from app.verify import CheckContext, check_job
+
+CTX = CheckContext(
+    max_monthly_pln={"NL": Decimal(33000), "NO": Decimal(42000), "*": Decimal(27000)},
+    min_wages={("NL", "warehouse"): (Decimal("14.40"), "EUR", "hour")},
+    kr_currency={"NO": "NOK", "SE": "SEK"},
+    hours={"NL": Decimal(40), "NO": Decimal("37.5")},
+    currency={"NL": "EUR", "NO": "NOK", "SE": "SEK", "DE": "EUR"},
+    today=date(2026, 12, 11),
+)
+
+
+def job(**kw):
+    base = {
+        "title": "Pracownik magazynu",
+        "description": "Kompletowanie zamówień. Wynagrodzenie 15,50 € brutto za godzinę.",
+        "country": "NL",
+        "category": "warehouse",
+        "salary_min": Decimal("15.50"),
+        "salary_max": None,
+        "salary_currency": "EUR",
+        "salary_period": "hour",
+        "salary_raw_text": None,
+        "monthly_pln": Decimal(11500),
+        "job_url": "https://example.com/oferta",
+        "apply_url": None,
+        "application_deadline": None,
+        "expires_at": None,
+    }
+    base.update(kw)
+    return base
+
+
+def test_normal_offer_passes():
+    assert check_job(job(), CTX) == []
+
+
+# --- stawka ---
+
+
+@pytest.mark.parametrize(
+    "kw, code",
+    [
+        ({"salary_min": Decimal(1), "salary_period": "month", "description": "Płacimy 1 € miesięcznie"}, "implausible"),
+        ({"salary_min": Decimal(500), "description": "Stawka 500 € za godzinę"}, "implausible"),
+        ({"salary_min": Decimal(2600), "description": "2600 € na godzinę"}, "implausible"),
+        ({"description": "Bardzo dobre zarobki!"}, "amount_mismatch"),  # kwoty nie ma w ogłoszeniu
+        ({"salary_min": None, "description": "Stawka do uzgodnienia"}, "no_salary"),
+        ({"salary_min": Decimal("9.50"), "description": "Stawka 9,50 € brutto/h"}, "below_min_wage"),
+        ({"monthly_pln": Decimal(95000)}, "pay_too_high"),
+        # widełki 10–50 €/h: błąd odczytu albo „od–do” z kilku stanowisk
+        ({"salary_min": Decimal(10), "salary_max": Decimal(50), "description": "10–50 € brutto/h"}, "range_wide"),
+        ({"salary_min": Decimal(20), "salary_max": Decimal(15), "description": "20–15 €/h"}, "implausible"),
+        # prawdziwy przypadek: zdalne IT „za granicą” płatne w złotówkach
+        ({"salary_currency": "PLN", "salary_min": Decimal(89), "description": "89–119 PLN/h"}, "currency_odd"),
+        # korony norweskie podpisane jako euro w Holandii / euro w Norwegii jest OK, NOK w Holandii nie
+        ({"salary_currency": "NOK", "salary_min": Decimal(220), "description": "220 NOK/h"}, "currency_odd"),
+        ({"monthly_pln": None}, "no_pln"),  # brak kursu – nie pokażemy kwoty w złotówkach
+    ],
+)
+def test_absurd_pay_is_stopped(kw, code):
+    assert code in check_job(job(**kw), CTX)
+
+
+def test_title_rate_contradicts_text():
+    j = job(
+        title="Spawacz, 25 € netto/h",
+        salary_min=Decimal(25),
+        description="Oferujemy wynagrodzenie 16,50 € netto za godzinę.",
+    )
+    assert "title_vs_text" in check_job(j, CTX)
+
+
+# --- tytuł widoczny dla klienta ---
+
+
+@pytest.mark.parametrize(
+    "title, code",
+    [
+        ("Chcesz budować relacje z klientami jak nikt inny?", "title_not_job"),  # prawdziwy (tłum. z norw.)
+        ("Chcesz zbudować karierę i przy tym bardzo dobrze zarabiać?", "title_not_job"),
+        ("Dokładny i życzliwy? Zostań urzędnikiem prowadzącym sprawy", "title_not_job"),
+        ("Również dla par! Kompletowanie zamówień", "title_not_job"),
+        ("!!! PILNE !!! PRACA OD ZARAZ !!!", "title_not_job"),
+        ("Szukamy Ciebie – dołącz do zespołu", "title_not_job"),
+        ("Order Picker – magazyn Lidl", "title_foreign"),
+        ("Pracownik magazynu / Warehouse Worker", "title_foreign"),
+        ("Kierowca kat. C+E für Fernverkehr", "title_foreign"),
+        ("ZBIÓR PIECZAREK – AGARICA B.V.", "title_style"),  # prawdziwy: same wielkie litery
+        ("Operator wózka (K/M)", "title_style"),
+        ("Pracownik produkcji 15,69 € brutto/h", "title_style"),
+        ("Operator maszyn szlifierskich do drewna litego i płyt meblowych w zakładzie w Bawarii", "title_style"),
+    ],
+)
+def test_absurd_titles(title, code):
+    assert code in title_issues(title)
+    fails = check_job(job(title=title), CTX)
+    assert code in fails or (code == "title_foreign" and "no_pl_title" in fails)
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Kompletowanie zamówień w magazynie", "Kierowca kat. C+E", "Doradca klienta", "Spawacz MIG/MAG", "Operator CNC"],
+)
+def test_good_titles_pass(title):
+    assert title_issues(title) == []
+
+
+def test_clean_polish_title_replaces_bad_one():
+    """Zły tytuł źródła + dobry tytuł z opisu (title_tr) = na stronie dobry tytuł, oferta przechodzi."""
+    src = "Har du lyst å bygge karriere, og tjene veldig godt samtidig?"
+    tr = {"pl": "Doradca klienta", "src": src}
+    assert check_job(job(title=src, title_tr=tr), CTX) == []
+    bad = {"pl": "Chcesz zbudować karierę?", "src": src}
+    assert "title_not_job" in check_job(job(title=src, title_tr=bad), CTX)
+
+
+# --- link, termin, duplikaty ---
+
+
+def test_no_link_and_expired():
+    assert "no_link" in check_job(job(job_url=None, apply_url=None), CTX)
+    assert "expired" in check_job(job(application_deadline=date(2026, 12, 10)), CTX)
+    assert "expired" in check_job(job(expires_at="2026-11-30T00:00:00+00:00"), CTX)
+    assert "expired" not in check_job(job(application_deadline=date(2026, 12, 11)), CTX)
+
+
+def test_duplicates_keep_one_approved():
+    from datetime import UTC, datetime
+
+    def d(i, status, day):
+        return job(
+            id=i,
+            review_status=status,
+            employer_name="FEBO",
+            city="Amsterdam",
+            published_at=datetime(2026, 12, day, tzinfo=UTC),
+        )
+
+    jobs = [d("a", "pending", 10), d("b", "approved", 1), d("c", "pending", 5)]
+    assert duplicate_ids(jobs) == {"a", "c"}  # zostaje zatwierdzona
+    other_city = {**d("e", "pending", 3), "city": "Utrecht"}
+    assert "e" not in duplicate_ids([*jobs, other_city])  # inna filia = inna oferta
+
+
+# --- opis z modelu (kontrola w kodzie, przed niezależnym kontrolerem) ---
+
+SRC = job(
+    title="Order Picker (m/w/d)",
+    description=(
+        "Wir suchen Order Picker für unser Lager in Venlo. Lohn: 16,50 € brutto pro Stunde. "
+        "Arbeitszeit 40 Stunden. Unterkunft wird nicht gestellt."
+    ),
+    salary_min=Decimal("16.50"),
+)
+
+
+def draft(**kw):
+    base = {
+        "title": "Kompletowanie zamówień w magazynie",
+        "summary": "Kompletowanie zamówień w magazynie w Venlo, pełny etat 40 godzin tygodniowo.",
+        "sections": [
+            {"k": "duties", "items": ["Kompletowanie zamówień w magazynie"]},
+            {"k": "offer", "items": ["16,50 € brutto za godzinę", "40 godzin tygodniowo"]},
+        ],
+    }
+    base.update(kw)
+    return clean_draft(base)
+
+
+def test_good_draft_passes():
+    assert draft_issues(SRC, draft()) == []
+
+
+@pytest.mark.parametrize(
+    "kw, needle",
+    [
+        # model „poprawił” stawkę
+        ({"sections": [{"k": "offer", "items": ["17 € brutto za godzinę"]}]}, "liczby"),
+        # model dopisał zakwaterowanie z kwotą, której nie ma w ogłoszeniu
+        ({"sections": [{"k": "offer", "items": ["16,50 €/h", "Zakwaterowanie 80 € tygodniowo"]}]}, "liczby"),
+        ({"summary": "Praca w magazynie za 16,50 € na godzinę, od zaraz."}, "summary"),
+        ({"title": "Chcesz pracować w magazynie?"}, "title"),
+        ({"title": "Order Picker"}, "title"),
+        ({"title": "KOMPLETOWANIE ZAMÓWIEŃ VENLO"}, "title"),
+        (
+            {"sections": [{"k": "duties", "items": ["Wir suchen Order Picker für unser Lager und die Arbeit"]}]},
+            "język",
+        ),
+        ({"sections": [{"k": "duties", "items": ["Praca jako warehouse worker przy picking"]}]}, "obce słowa"),
+        ({"sections": [{"k": "details", "items": ["CV na jan.kowalski@firma.de"]}]}, "kontakty"),
+        ({"sections": [{"k": "details", "items": ["Super praca 🚀"]}]}, "emoji"),
+        ({"sections": [{"k": "duties", "items": [f"Zadanie {i}" for i in range(9)]}]}, "najwyżej"),
+        ({"sections": []}, "brak sekcji"),
+        ({"summary": "Krótko."}, "summary"),
+    ],
+)
+def test_absurd_drafts_are_stopped(kw, needle):
+    issues = draft_issues(SRC, draft(**kw))
+    assert any(needle in x for x in issues), issues
+
+
+def test_foreign_term_in_brackets_after_polish_is_allowed():
+    assert foreign_words("Obsługa wózka wysokiego składowania (reach truck)", skip_parens=True) == []
+    assert foreign_words("Obsługa reach truck", skip_parens=True) == ["reach truck"]

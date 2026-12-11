@@ -30,6 +30,9 @@ SYSTEM = (
     "- Nazwy firm, miejscowości, produktów i technologii zostaw bez zmian (np. Elasticsearch, Schiphol).\n"
     "- Styl jak tytuł oferty w polskim portalu pracy: zwięźle, pierwsza litera wielka, bez cudzysłowów.\n"
     "- Jeśli tytuł już jest po polsku, zwróć go bez zmian.\n"
+    "- Tytuł ma być nazwą stanowiska. Jeśli w źródle jest hasło albo pytanie (np. „Har du lyst å bygge "
+    "karriere?”), podaj nazwę stanowiska z fragmentu opisu, np. „Doradca klienta”. Bez wykrzykników.\n"
+    "- Wszystko po polsku, bez obcych słów (poza nazwami własnymi).\n"
     "Zwróć tłumaczenie dla każdego id z wejścia."
 )
 
