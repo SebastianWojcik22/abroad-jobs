@@ -26,6 +26,8 @@ const tokens = `:root{
 --p-accent:#f4b740;--p-accent-ink:#1d1405;--p-action:#f4b740;--p-action-ink:#1d1405;
 --p-inv-bg:#0f1d2b;--p-inv-surface:#16283a;--p-inv-ink:#f7f3ec;--p-inv-muted:#a9b4bf;
 --p-inv-accent:#f4b740;--p-inv-accent-ink:#1d1405;--p-inv-action:#f4b740;--p-inv-action-ink:#1d1405;
+--s-acc:#f4b740;--s-acc-ink:#0f1d2b;--s-acc-soft:#fff3d6;--s-acc-deep:#7a4a06;--s-hi:#f4b740;
+--s-dark:#0f1d2b;--s-shade:#0a1420;--s-pay:#a8640b;--s-eyebrow:#b7791f;--s-line:rgb(15 29 43/.1);
 --font-display:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-text:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-mono:${dmMono.style.fontFamily},ui-monospace,Menlo,Consolas,monospace;
