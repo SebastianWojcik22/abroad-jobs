@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { stripEmoji } from "@/lib/description";
+import { Icon } from "@/components/Icon";
+import { cleanTitle, displayEmployer, placeLine } from "@/lib/title";
 import { LoginHelp } from "@/components/LoginHelp";
 import { HARD } from "@/components/Requirements";
 import { accommodationValue } from "@/components/AccommodationLine";
@@ -36,7 +38,7 @@ import {
   type CountrySetting,
 } from "@/lib/jobs";
 import { createClient } from "@/lib/supabase/server";
-import { t } from "@/lib/i18n";
+import { plural, t } from "@/lib/i18n";
 import { openBillingPortal } from "../kup/actions";
 
 export const dynamic = "force-dynamic";
@@ -90,26 +92,53 @@ function Gate({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Wiersz karty: etykieta + wartość z ogłoszenia albo „brak informacji”. */
-function Fact({
+/** Filtr-lista rozwijana: „Kraj: Holandia ⌄”, po otwarciu przyciski z liczbą ofert. */
+function Drop({
   label,
+  value,
+  active,
   children,
 }: {
   label: string;
+  value: string;
+  active: boolean;
   children: React.ReactNode;
 }) {
-  const empty =
-    children === null ||
-    children === undefined ||
-    children === false ||
-    children === "";
   return (
-    <div>
-      <dt>{label}</dt>
-      <dd className={empty ? "is-none" : undefined}>
-        {empty ? t("facts.none") : children}
-      </dd>
-    </div>
+    <details className={`s-drop${active ? " is-on" : ""}`}>
+      <summary>
+        <span className="s-drop__k">{label}</span>
+        <span className="s-drop__v">{value}</span>
+        <Icon name="chevron" size={18} className="s-drop__ico" />
+      </summary>
+      <div className="s-drop__list" role="list" aria-label={label}>
+        {children}
+      </div>
+    </details>
+  );
+}
+
+/** Przełącznik filtra (link do adresu z filtrem albo bez niego). */
+function Check({
+  on,
+  href,
+  children,
+}: {
+  on: boolean;
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      aria-current={on ? "true" : undefined}
+      className={`s-check${on ? " is-on" : ""}`}
+    >
+      <span className="s-check__box" aria-hidden="true">
+        {on && <Icon name="tick" size={14} />}
+      </span>
+      {children}
+    </a>
   );
 }
 
@@ -284,6 +313,14 @@ export default async function PremiumPage({
       (j) => match(j, "branza") && j.category === "it" && j.subcategory === sub,
     ).length;
 
+  const catLabel = (c: string) => stripEmoji(t(`cat.${c}`));
+  const countryList = tally("country");
+  const catList = pro
+    ? PRO_CATS.filter((c) => tally("category").includes(c))
+    : tally("category").filter((c) => c !== "other");
+  const specList = IT_SUBS.filter((s) => specCount(s) > 0);
+  const n = hits.length;
+
   return (
     <>
       <Head manage />
@@ -316,12 +353,14 @@ export default async function PremiumPage({
             ))}
           </div>
           <p className="s-sub">
-            {pro
-              ? `${t("premium.subPro", { n: hits.length.toLocaleString("pl-PL") })} ${t("premium.proIntro")}`
-              : t("premium.sub", { n: hits.length.toLocaleString("pl-PL") })}
+            {pro ? t("premium.subPro") : t("premium.sub")}
           </p>
 
-          <div className="s-filters" id="oferty">
+          <section
+            className="s-filters"
+            id="oferty"
+            aria-label={t("premium.f.label")}
+          >
             {!pro && (
               <div
                 className="s-tabs"
@@ -333,8 +372,8 @@ export default async function PremiumPage({
                     key={lv ?? "all"}
                     role="listitem"
                     href={href({ poziom: lv ?? undefined })}
-                    aria-current={level === lv ? "page" : undefined}
-                    className={`s-tab${level === lv ? " is-on" : ""}`}
+                    aria-current={level === lv ? "true" : undefined}
+                    className={`s-tab${level === lv ? " is-on" : ""}${lv && !count("poziom", lv) ? " is-zero" : ""}`}
                   >
                     {stripEmoji(t(`level.${lv ?? "all"}`))}
                     {lv && <span>{count("poziom", lv)}</span>}
@@ -342,140 +381,164 @@ export default async function PremiumPage({
                 ))}
               </div>
             )}
-            <div
-              className="s-tabs"
-              role="list"
-              aria-label={t("premium.f.country")}
-            >
-              <a
-                role="listitem"
-                href={href({ kraj: undefined })}
-                className={`s-tab${!kraj ? " is-on" : ""}`}
-              >
-                {t("premium.f.allCountries")}
-              </a>
-              {tally("country").map((c) => (
-                <a
-                  key={c}
-                  role="listitem"
-                  href={href({ kraj: c })}
-                  className={`s-tab${kraj === c ? " is-on" : ""}`}
-                >
-                  {country(c).flag} {country(c).name_pl}
-                  <span>{count("kraj", c)}</span>
-                </a>
-              ))}
-            </div>
-            <div
-              className="s-tabs"
-              role="list"
-              aria-label={t("premium.f.category")}
-            >
-              <a
-                role="listitem"
-                href={href({ branza: undefined })}
-                className={`s-tab${!cat ? " is-on" : ""}`}
-              >
-                {t("premium.f.allCats")}
-              </a>
-              {(pro
-                ? PRO_CATS.filter((c) => tally("category").includes(c))
-                : tally("category").filter((c) => c !== "other")
-              ).map((c) => (
-                <a
-                  key={c}
-                  role="listitem"
-                  href={href({ branza: c })}
-                  className={`s-tab${cat === c ? " is-on" : ""}`}
-                >
-                  {stripEmoji(t(`cat.${c}`))}
-                  <span>{count("branza", c)}</span>
-                </a>
-              ))}
-            </div>
-            {pro && cat === "it" && (
-              <div
-                className="s-tabs"
-                role="list"
-                aria-label={t("premium.f.spec")}
+            <div className="s-drops">
+              <Drop
+                label={t("premium.f.country")}
+                value={
+                  kraj
+                    ? `${country(kraj).flag} ${country(kraj).name_pl}`
+                    : t("premium.f.allCountries")
+                }
+                active={Boolean(kraj)}
               >
                 <a
                   role="listitem"
-                  href={href({ spec: undefined })}
-                  className={`s-tab${!spec ? " is-on" : ""}`}
+                  href={href({ kraj: undefined })}
+                  aria-current={!kraj ? "true" : undefined}
+                  className={`s-tab${!kraj ? " is-on" : ""}`}
                 >
-                  {t("premium.f.allSpecs")}
+                  {t("premium.f.allCountries")}
                 </a>
-                {IT_SUBS.filter((s) => specCount(s) > 0).map((s) => (
+                {countryList.map((c) => (
                   <a
-                    key={s}
+                    key={c}
                     role="listitem"
-                    href={href({ spec: s })}
-                    className={`s-tab${spec === s ? " is-on" : ""}`}
+                    href={href({ kraj: c })}
+                    aria-current={kraj === c ? "true" : undefined}
+                    className={`s-tab${kraj === c ? " is-on" : ""}${!count("kraj", c) ? " is-zero" : ""}`}
                   >
-                    {t(`sub.${s}`)}
-                    <span>{specCount(s)}</span>
+                    <span className="s-tab__flag" aria-hidden="true">
+                      {country(c).flag}
+                    </span>
+                    {country(c).name_pl}
+                    <span>{count("kraj", c)}</span>
                   </a>
                 ))}
-              </div>
-            )}
-            <div
-              className="s-tabs"
-              role="list"
-              aria-label={t("premium.f.sort")}
-            >
-              {(["pay", "new"] as const).map((o) => (
-                <a
-                  key={o}
-                  role="listitem"
-                  href={href({ sort: o === "pay" ? undefined : o })}
-                  className={`s-tab${sort === o ? " is-on" : ""}`}
-                >
-                  {t(`premium.sort.${o}`)}
-                </a>
-              ))}
-            </div>
-            <div className="s-toggles">
-              {pro && (
-                <a
-                  href={href({ zestawka: withSalary ? undefined : "1" })}
-                  className={`s-toggle${withSalary ? " is-on" : ""}`}
-                >
-                  {withSalary ? "✓ " : ""}
-                  {t("premium.f.withSalary")}
-                </a>
-              )}
-              {!pro && (
-                <a
-                  href={href({ zakw: zakw ? undefined : "1" })}
-                  className={`s-toggle${zakw ? " is-on" : ""}`}
-                >
-                  {zakw ? "✓ " : ""}
-                  {t("premium.f.acc")}
-                </a>
-              )}
-              <a
-                href={href({ bezwym: bezwym ? undefined : "1" })}
-                className={`s-toggle${bezwym ? " is-on" : ""}`}
+              </Drop>
+              <Drop
+                label={t("premium.f.category")}
+                value={cat ? catLabel(cat) : t("premium.f.allCats")}
+                active={Boolean(cat)}
               >
-                {bezwym ? "✓ " : ""}
+                <a
+                  role="listitem"
+                  href={href({ branza: undefined, spec: undefined })}
+                  aria-current={!cat ? "true" : undefined}
+                  className={`s-tab${!cat ? " is-on" : ""}`}
+                >
+                  {t("premium.f.allCats")}
+                </a>
+                {catList.map((c) => (
+                  <a
+                    key={c}
+                    role="listitem"
+                    href={href({ branza: c, spec: undefined })}
+                    aria-current={cat === c ? "true" : undefined}
+                    className={`s-tab${cat === c ? " is-on" : ""}${!count("branza", c) ? " is-zero" : ""}`}
+                  >
+                    {catLabel(c)}
+                    <span>{count("branza", c)}</span>
+                  </a>
+                ))}
+              </Drop>
+              {pro && cat === "it" && (
+                <Drop
+                  label={t("premium.f.spec")}
+                  value={spec ? t(`sub.${spec}`) : t("premium.f.allSpecs")}
+                  active={Boolean(spec)}
+                >
+                  <a
+                    role="listitem"
+                    href={href({ spec: undefined })}
+                    aria-current={!spec ? "true" : undefined}
+                    className={`s-tab${!spec ? " is-on" : ""}`}
+                  >
+                    {t("premium.f.allSpecs")}
+                  </a>
+                  {specList.map((s) => (
+                    <a
+                      key={s}
+                      role="listitem"
+                      href={href({ spec: s })}
+                      aria-current={spec === s ? "true" : undefined}
+                      className={`s-tab${spec === s ? " is-on" : ""}`}
+                    >
+                      {t(`sub.${s}`)}
+                      <span>{specCount(s)}</span>
+                    </a>
+                  ))}
+                </Drop>
+              )}
+            </div>
+            <div className="s-checks">
+              {pro ? (
+                <Check
+                  on={withSalary}
+                  href={href({ zestawka: withSalary ? undefined : "1" })}
+                >
+                  {t("premium.f.withSalary")}
+                </Check>
+              ) : (
+                <Check on={zakw} href={href({ zakw: zakw ? undefined : "1" })}>
+                  {t("premium.f.acc")}
+                </Check>
+              )}
+              <Check
+                on={bezwym}
+                href={href({ bezwym: bezwym ? undefined : "1" })}
+              >
                 {t("premium.f.noHard")}
-              </a>
+              </Check>
               {anyFilter && (
-                <a href={clearHref} className="s-toggle s-toggle--clear">
+                <a href={clearHref} className="s-clear">
                   {t("premium.f.clear")}
                 </a>
               )}
             </div>
-          </div>
+            <div className="s-bar">
+              <p className="s-count">
+                <b>{n.toLocaleString("pl-PL")}</b>{" "}
+                {plural(n, t("premium.offerForms"))}
+              </p>
+              {n > 0 && (
+                <div
+                  className="s-sort"
+                  role="list"
+                  aria-label={t("premium.f.sort")}
+                >
+                  {(["pay", "new"] as const).map((o) => (
+                    <a
+                      key={o}
+                      role="listitem"
+                      href={href({ sort: o === "pay" ? undefined : o })}
+                      aria-current={sort === o ? "true" : undefined}
+                      className={sort === o ? "is-on" : undefined}
+                    >
+                      {t(`premium.sort.${o}`)}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
 
           {!jobs.length ? (
-            <p className="s-sub">
-              {anyFilter ? t("premium.noMatch") : t("premium.empty")}
-            </p>
+            <div className="s-empty">
+              <p>
+                <b>{anyFilter ? t("premium.noMatch") : t("premium.empty")}</b>
+              </p>
+              {anyFilter && (
+                <>
+                  <p>{t("premium.noMatchHint")}</p>
+                  <a href={clearHref} className="btn btn--primary s-cta">
+                    {t("premium.f.clear")}
+                  </a>
+                </>
+              )}
+            </div>
           ) : (
             <div className="s-offers">
-              {jobs.map((j) => {
+              {jobs.map((j, idx) => {
                 const c = country(j.country);
                 const mw = minWageFor(minWages, j);
                 const pay = teaserPay(
@@ -489,7 +552,6 @@ export default async function PremiumPage({
                   fx.rates,
                   countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
                 );
-                const city = j.city && j.city !== c.name_pl ? j.city : null;
                 const reqs = (j.requirements as string[] | null) ?? [];
                 const f = j.facts as JobFacts | null;
                 const deadline = deadlineText(j.application_deadline);
@@ -509,76 +571,99 @@ export default async function PremiumPage({
                   j.job_url && j.apply_url && j.job_url !== j.apply_url,
                 );
                 const host = hostOf(j.job_url);
+                const ct = cleanTitle(j.title);
+                const subLabel = j.subcategory
+                  ? t(subKey(j.category, j.subcategory)!)
+                  : null;
+                const tag =
+                  subLabel &&
+                  !subLabel.startsWith("sub.") &&
+                  !subLabel.startsWith("cat.")
+                    ? stripEmoji(subLabel)
+                    : j.category && j.category !== "other"
+                      ? catLabel(j.category)
+                      : null;
+                const rows: [string, React.ReactNode][] = [
+                  [t("premium.factEmployer"), displayEmployer(j.employer_name)],
+                  [t("premium.factAcc"), accommodationValue(j)],
+                  [
+                    t("facts.req"),
+                    reqs.length > 0 ? (
+                      <span className="s-reqs">
+                        {reqs.map((r) => (
+                          <span
+                            key={r}
+                            className={
+                              HARD.test(r) ? "s-req s-req--hard" : "s-req"
+                            }
+                          >
+                            {r}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null,
+                  ],
+                  [t("facts.benefits"), benefitsText(f)],
+                  [t("facts.schedule"), scheduleText(f)],
+                  [t("facts.contract"), contractText(f)],
+                  [t("facts.start"), startText(f)],
+                ];
+                if (deadline) rows.push([t("facts.deadline"), deadline]);
+                const shown = rows.filter(([, v]) => v);
+                const missing = rows
+                  .filter(([, v]) => !v)
+                  .map(([k]) => k.toLocaleLowerCase("pl"));
                 return (
-                  <article key={j.id} className="s-offer s-offer--open">
-                    <span className="s-offer__top">
+                  <article
+                    key={j.id}
+                    id={`o${idx}`}
+                    className="s-offer s-offer--open"
+                  >
+                    <p className="s-offer__top">
                       <span className="s-offer__flag" aria-hidden="true">
                         {c.flag}
                       </span>
-                      {c.name_pl}
-                      {city && <span className="s-muted"> · {city}</span>}
-                      {j.category && j.category !== "other" && (
-                        <span className="s-muted">
-                          {" "}
-                          · {stripEmoji(t(`cat.${j.category}`))}
-                          {j.subcategory
-                            ? ` · ${stripEmoji(t(subKey(j.category, j.subcategory)!))}`
-                            : ""}
-                        </span>
-                      )}
-                    </span>
-                    <h2 className="s-offer__title">{j.title}</h2>
-                    <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
+                      {placeLine(j.city || ct.place, c.name_pl)}
+                    </p>
+                    <h2 className="s-offer__title">{ct.title}</h2>
+                    <p className={`s-offer__pay s-offer__pay--${pay.kind}`}>
                       {pay.kind === "none"
                         ? t("jobs.noSalary")
                         : pay.text.replace(/ brutto\/netto nieznane$/, "")}
-                    </span>
+                    </p>
                     {pay.kind === "min" && (
-                      <span className="s-offer__note">
-                        {t("jobs.minWage.note")}
-                      </span>
-                    )}
-                    {j.experience_level === "none" && (
-                      <span className="s-offer__tags">
-                        <span>{stripEmoji(t("level.none"))}</span>
-                      </span>
+                      <p className="s-offer__note">{t("jobs.minWage.note")}</p>
                     )}
                     {original && (
-                      <span className="s-offer__note">
+                      <p className="s-offer__note">
                         {t("facts.original", { v: original })}
-                      </span>
+                      </p>
                     )}
-                    <dl className="s-offer__facts">
-                      <Fact label={t("premium.factEmployer")}>
-                        {j.employer_name}
-                      </Fact>
-                      <Fact label={t("premium.factAcc")}>
-                        {accommodationValue(j)}
-                      </Fact>
-                      <Fact label={t("facts.req")}>
-                        {reqs.length > 0 && (
-                          <span className="s-reqs">
-                            {reqs.map((r) => (
-                              <span
-                                key={r}
-                                className={
-                                  HARD.test(r) ? "s-req s-req--hard" : "s-req"
-                                }
-                              >
-                                {r}
-                              </span>
-                            ))}
-                          </span>
+                    {(tag || j.experience_level === "none") && (
+                      <p className="s-offer__tags">
+                        {j.experience_level === "none" && (
+                          <span>{stripEmoji(t("level.none"))}</span>
                         )}
-                      </Fact>
-                      <Fact label={t("facts.benefits")}>{benefitsText(f)}</Fact>
-                      <Fact label={t("facts.schedule")}>{scheduleText(f)}</Fact>
-                      <Fact label={t("facts.contract")}>{contractText(f)}</Fact>
-                      <Fact label={t("facts.start")}>{startText(f)}</Fact>
-                      {deadline && (
-                        <Fact label={t("facts.deadline")}>{deadline}</Fact>
+                        {tag && <span className="s-tag">{tag}</span>}
+                      </p>
+                    )}
+                    <div className="s-offer__box">
+                      {shown.length > 0 && (
+                        <dl className="s-offer__facts">
+                          {shown.map(([k, v]) => (
+                            <div key={k}>
+                              <dt>{k}</dt>
+                              <dd>{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
                       )}
-                    </dl>
+                      {missing.length > 0 && (
+                        <p className="s-offer__gap">
+                          {t("facts.missing", { list: missing.join(", ") })}
+                        </p>
+                      )}
+                    </div>
                     <div className="s-offer__actions">
                       <a
                         href={apply}
@@ -589,6 +674,8 @@ export default async function PremiumPage({
                         {separateAd
                           ? t("premium.apply")
                           : t("facts.openAndApply")}
+                        <Icon name="external" size={18} />
+                        <span className="sr-only">{t("facts.newTab")}</span>
                       </a>
                       {separateAd && (
                         <a
@@ -598,6 +685,8 @@ export default async function PremiumPage({
                           className="s-adlink"
                         >
                           {t("facts.openAd")}
+                          <Icon name="external" size={16} />
+                          <span className="sr-only">{t("facts.newTab")}</span>
                         </a>
                       )}
                       {host && (
@@ -614,7 +703,10 @@ export default async function PremiumPage({
           {hits.length > jobs.length && (
             <a
               className="s-more"
-              href={href({ ile: String(limit + PAGE) }).replace("#oferty", "")}
+              href={href({ ile: String(limit + PAGE) }).replace(
+                "#oferty",
+                `#o${limit}`,
+              )}
             >
               {t("premium.more", {
                 n: (hits.length - jobs.length).toLocaleString("pl-PL"),

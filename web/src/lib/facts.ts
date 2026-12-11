@@ -24,7 +24,7 @@ export function benefitsText(f: JobFacts | null | undefined): string | null {
     if (b.k === 'overtime') return b.v ? t('facts.b.overtimeV', { v: String(b.v) }) : t('facts.b.overtime');
     return t(`facts.b.${b.k}`);
   });
-  return items.length ? items.join(' · ') : null;
+  return items.length ? items.join(', ') : null;
 }
 
 export function scheduleText(f: JobFacts | null | undefined): string | null {
@@ -33,7 +33,7 @@ export function scheduleText(f: JobFacts | null | undefined): string | null {
     if (s.k === 'shifts') return t('facts.s.shifts', { v: String(s.v) });
     return t(`facts.s.${s.k}`);
   });
-  return items.length ? items.join(' · ') : null;
+  return items.length ? items.join(', ') : null;
 }
 
 export function contractText(f: JobFacts | null | undefined): string | null {
