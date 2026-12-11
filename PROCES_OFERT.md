@@ -1,0 +1,92 @@
+# Droga oferty: od pobrania do strony
+
+Wszystko dzieje się automatycznie, codziennie ok. 6:23 (GitHub Actions `daily.yml`) i w nocy ok. 2:17 (`przeglad.yml`).
+Oferta, która nie spełni choć jednego warunku, **nie trafia na stronę**. Czeka w panelu w „Do przejrzenia” z powodem.
+Nic nie jest kasowane.
+
+## 1. Kursy walut (`app fx`)
+Pobieramy kursy NBP (tabela A). Bez kursu nie da się pokazać stawki w złotówkach, więc oferta nie przejdzie (warunek `no_pln`).
+
+## 2. Pobranie ofert (`app ingest`)
+- Źródła: oficjalne API urzędów pracy (NAV, JobTech), systemy rekrutacyjne firm, polskie agencje. Nie pobieramy z LinkedIn, Indeed, Facebooka ani Instagrama.
+- Każda oferta dostaje odczytaną stawkę (kwota, waluta, okres, brutto/netto) i przeliczenie na zł/mies. Przeliczenie robi kod według kursu NBP, nie AI.
+- Ta sama oferta z kilku źródeł = jeden wpis.
+- Gdy u źródła zmieni się tytuł, opis albo stawka, stary polski opis jest kasowany. Oferta przechodzi kontrolę od nowa.
+- Nowa oferta ma status „do przejrzenia”.
+
+## 3. Polski tytuł (`app translate`, Claude Haiku)
+Obce tytuły są tłumaczone na nazwę stanowiska po polsku. Hasło albo pytanie zamieniamy na stanowisko.
+
+## 4. Polski opis + 2 kontrole (`app localize`, Claude Haiku)
+Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunki (pkt 5). Nie płacimy za opisy ofert bez stawki.
+
+1. **Szkic (AI).** AI przygotowuje:
+   - tytuł, czyli nazwę stanowiska;
+   - „W skrócie”;
+   - punkty w sekcjach: zadania, wymagania, co oferuje pracodawca, ważne informacje.
+
+   Opis firmy, ogólniki i dane osób są pomijane.
+2. **Kontrola w kodzie** (sztywne reguły, bez AI):
+   - tytuł:
+     - jest nazwą stanowiska, a nie hasłem ani pytaniem;
+     - nie ma wykrzyknika ani obcych słów;
+     - nie ma WIELKICH LITER, stawki ani (m/k);
+     - ma najwyżej 80 znaków;
+   - „W skrócie” ma 20–220 znaków i nie zawiera kwot;
+   - w każdej sekcji jest najwyżej 8 punktów, a każdy punkt ma najwyżej 200 znaków;
+   - nie ma e-maili, telefonów, linków ani emoji;
+   - tekst jest po polsku i nie zawiera obcych słów (obcy termin wolno zostawić tylko w nawiasie po polskim);
+   - **każda liczba w opisie stoi w oryginale**, więc AI nie może zmienić stawki, godzin ani dopisać kwoty za zakwaterowanie.
+3. **Niezależny kontroler (AI, osobne zapytanie).** Porównuje opis z oryginałem punkt po punkcie. Sprawdza:
+   - czy nic nie dopisano;
+   - czy niczemu nie zaprzeczono;
+   - czy tytuł to stanowisko;
+   - czy nie pominięto ważnych faktów;
+   - czy nasza stawka zgadza się z ogłoszeniem (kwota, waluta, okres, brutto/netto).
+4. Jeśli są błędy, uwagi wracają do szkicu. Są **najwyżej 2 podejścia**. Gdy dalej są błędy, opis jest oznaczony jako „nie przeszedł” i oferta nie trafia na stronę.
+
+Tytuł widoczny na stronie to tytuł z opisu, który przeszedł kontrolę.
+
+## 5. Kontrola i publikacja (`app review`, bez AI)
+Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
+
+| # | Warunek | Kod w panelu |
+|---|---|---|
+| 1 | Stawka jest w ogłoszeniu | `no_salary` |
+| 2 | Kwota stoi w tekście ogłoszenia | `amount_mismatch` |
+| 3 | Stawka w tytule zgadza się z opisem | `title_vs_text` |
+| 4 | Kwota pasuje do okresu (np. nie 2600 €/h, nie 1 €/mies.); widełki od ≤ do | `implausible` |
+| 5 | Widełki najwyżej 2,5× | `range_wide` |
+| 6 | Nie powyżej progu „podejrzanie wysoko” dla kraju (Ustawienia) | `pay_too_high` |
+| 7 | Nie poniżej minimum w branży (dla kwot brutto) | `below_min_wage` |
+| 8 | Waluta = waluta kraju albo EUR (np. nie PLN w Holandii) | `currency_odd` |
+| 9 | Da się przeliczyć na złotówki | `no_pln` |
+| 10 | Jest tytuł | `no_title` |
+| 11 | Tytuł po polsku | `no_pl_title` |
+| 12 | Tytuł to nazwa stanowiska, a nie hasło lub pytanie | `title_not_job` |
+| 13 | Brak obcych słów w tytule | `title_foreign` |
+| 14 | Tytuł bez WIELKICH LITER, stawki, (m/k), najwyżej 80 znaków | `title_style` |
+| 15 | Jest link do ogłoszenia | `no_link` |
+| 16 | Termin zgłoszeń nie minął | `expired` |
+| 17 | To nie duplikat oferty, która już jest na stronie | `duplicate` |
+| 18 | Jest polski opis… | `no_pl_content` |
+| 19 | …który przeszedł obie kontrole z pkt 4 | `pl_content_failed` |
+| 20 | Nocny przegląd nie zgłosił problemu (pkt 6) | `spot_salary_missing` |
+
+- Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**.
+- Wyjątek dotyczy warunków 14 i 18. Taka oferta zostaje na stronie, bo poprawiony tytuł i opis dojdą w nocy.
+- Ofert ustawionych ręcznie w panelu automat nie zmienia.
+
+## 6. Nocny przegląd (`app spotcheck`)
+Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
+- ogłoszenie zniknęło → oferta „wygasła”;
+- nie ma już naszej kwoty → oferta wraca do przejrzenia.
+
+## Ile razy oferta jest sprawdzana
+1. Odczyt stawki przy pobraniu (kod).
+2. Kontrola opisu w kodzie, za każdym razem (do 2 podejść).
+3. Niezależny kontroler AI, za każdym razem (do 2 podejść).
+4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
+5. Losowy nocny przegląd na stronie źródła.
+
+Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Holandii, hasło zamiast tytułu, AI zmieniające stawkę, opis po niemiecku, e-mail w opisie, duplikaty), są w `engine/tests/test_absurd.py`.

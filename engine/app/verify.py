@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from app.fx.convert import to_monthly
-from app.lang import needs_translation
+from app.lang import needs_translation, pl_title, title_issues
 from app.localize import content_status
 from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
@@ -38,13 +39,23 @@ CHECKS = (
     "pay_too_high",
     "below_min_wage",
     "no_title",
+    "title_not_job",
+    "title_foreign",
+    "title_style",
+    "currency_odd",
+    "no_pln",
+    "range_wide",
+    "no_link",
+    "expired",
+    "duplicate",
     "spot_salary_missing",
     "no_pl_title",
     "no_pl_content",
     "pl_content_failed",
 )
-# brak opisu blokuje tylko nowe oferty; zatwierdzonych z tego powodu nie cofamy (opis dojdzie w nocy)
-SOFT_FAILS = frozenset({"no_pl_content"})
+# blokują tylko nowe oferty; zatwierdzonych z tego powodu nie cofamy (opis i poprawiony tytuł dojdą w nocy)
+SOFT_FAILS = frozenset({"no_pl_content", "title_style"})
+RANGE_MAX = Decimal("2.5")  # widełki szersze niż 2,5× = podejrzane (błąd odczytu albo „od-do” z różnych stanowisk)
 
 
 def _norm(s: str) -> str:
@@ -181,6 +192,8 @@ class CheckContext:
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
+    currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta kraju (dozwolone: ta albo EUR)
+    today: date | None = None  # do kontroli terminu; None = bez kontroli
     require_content: bool = False  # kontrola ofert: opis w języku strony musi przejść kontrolę (app.localize)
 
 
@@ -196,6 +209,24 @@ def _ranges_overlap(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> b
     return a[0] <= b[1] and b[0] <= a[1]
 
 
+def _day(x: Any) -> date | None:
+    if isinstance(x, datetime):
+        return x.date()
+    if isinstance(x, date):
+        return x
+    if isinstance(x, str) and len(x) >= 10:
+        try:
+            return date.fromisoformat(x[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _expired(job: dict[str, Any], today: date) -> bool:
+    days = [_day(job.get("application_deadline")), _day(job.get("expires_at"))]
+    return any(d is not None and d < today for d in days)
+
+
 def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     """Powody blokujące automatyczne zatwierdzenie (puste = OK)."""
     fails: list[str] = []
@@ -204,6 +235,13 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("no_title")
     if title and needs_translation(job):  # obcy tytuł bez polskiej wersji nie trafia do klientów
         fails.append("no_pl_title")
+    elif title:  # tytuł, który zobaczy klient: nazwa stanowiska, po polsku, bez krzyku i stawki
+        fails += title_issues(pl_title(job) or title)
+    if "job_url" in job or "apply_url" in job:
+        if not (job.get("apply_url") or job.get("job_url")):
+            fails.append("no_link")
+    if ctx.today is not None and _expired(job, ctx.today):
+        fails.append("expired")
     if ctx.require_content:
         st = content_status(job)
         if st == "missing":
@@ -236,6 +274,15 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
 
     if smax < smin or not plausible_salary(smin, cur, per):
         fails.append("implausible")
+    elif smin > 0 and smax > smin * RANGE_MAX:
+        fails.append("range_wide")
+
+    # stawka musi dać się przeliczyć na złotówki; waluta = waluta kraju albo EUR (PLN za granicą = pomyłka)
+    country = job.get("country") or ""
+    if ctx.currency and cur not in {ctx.currency.get(country), "EUR"}:
+        fails.append("currency_odd")
+    if "monthly_pln" in job and job.get("monthly_pln") is None:
+        fails.append("no_pln")
 
     mp = job.get("monthly_pln")
     cap = ctx.max_monthly_pln.get(job.get("country") or "") or ctx.max_monthly_pln.get("*")

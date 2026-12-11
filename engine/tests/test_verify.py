@@ -117,7 +117,7 @@ def test_check_title_and_text_overlap_ok():
         description="• wynagrodzenie 19,44–20 € brutto/h",
         monthly_pln=Decimal(12000),
     )
-    assert check_job(j, CTX) == []
+    assert check_job(j, CTX) == ["title_style"]  # stawka w tytule – klient zobaczy tytuł z opisu
 
 
 def test_check_pay_too_high_and_implausible():
@@ -176,4 +176,4 @@ def test_check_net_pay_not_compared_with_gross_minimum():
         description="• wynagrodzenie netto: 450–500 €/tydz. (po odliczeniu podatku i zakwaterowania)",
         monthly_pln=Decimal(8300),
     )
-    assert check_job(j, CTX) == []
+    assert check_job(j, CTX) == ["title_style"]

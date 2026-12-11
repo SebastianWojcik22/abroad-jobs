@@ -99,12 +99,22 @@ class FakeClaude:
 def add(cur, h, status, salary=True):
     cur.execute(
         "insert into public.jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status,"
-        " description, salary_min, salary_currency, salary_period, salary_type)"
-        " select %s, id, 'Kommissionierer (m/w/d)', 'Firma', 'NL', 'https://ex.test/' || %s, %s, %s, %s, %s, %s,"
-        " 'gross' from public.sources where slug = 't_src' returning id::text",
-        (h, h, status, DESC, 15.5 if salary else None, "EUR" if salary else None, "hour" if salary else None),
+        " description, salary_min, salary_currency, salary_period, salary_type, monthly_pln)"
+        " select %s, id, 'Kommissionierer (m/w/d)', 'Firma ' || %s, 'NL', 'https://ex.test/' || %s, %s, %s, %s, %s,"
+        " %s, 'gross', %s from public.sources where slug = 't_src' returning id::text",
+        (
+            h,
+            h,
+            h,
+            status,
+            DESC,
+            15.5 if salary else None,
+            "EUR" if salary else None,
+            "hour" if salary else None,
+            11500 if salary else None,
+        ),
     )
-    return cur.fetchone()[0]
+    return cur.fetchone()[0]  # fmt: skip
 
 
 def get(cur, jid):

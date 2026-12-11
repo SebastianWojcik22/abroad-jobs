@@ -22,12 +22,12 @@ def add_job(cur, h, status, *, salary=None, desc="", manual=False, check=None, u
     cur.execute(
         "insert into public.jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url,"
         " review_status, review_manual, description, salary_min, salary_currency, salary_period, check_result,"
-        " content_tr)"
-        " select %s, id, %s, 'Firma', 'NL', %s, %s, %s, %s, %s, %s, %s, %s, %s"
+        " content_tr, monthly_pln)"
+        " select %s, id, %s, 'Firma', 'NL', %s, %s, %s, %s, %s, %s, %s, %s, %s, case when %s then 11500 end"
         " from public.sources where slug = 't_src' returning id",
         (
             h, TITLE, url, status, manual, desc, salary, "EUR" if salary else None, "hour" if salary else None,
-            json.dumps(check) if check else None, json.dumps(tr) if tr else None,
+            json.dumps(check) if check else None, json.dumps(tr) if tr else None, salary is not None,
         ),
     )  # fmt: skip
     return cur.fetchone()[0]
