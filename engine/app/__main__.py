@@ -8,8 +8,8 @@ import logging
 import sys
 
 from app.config import Settings
+from app.localize import LANGS as CONTENT_LANGS
 from app.sources import registry
-from app.summary import LANGS as SUMMARY_LANGS
 
 log = logging.getLogger("app")
 
@@ -107,15 +107,15 @@ def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def cmd_summarize(args: argparse.Namespace, settings: Settings) -> int:
+def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
-    from app.summary import summarize_jobs
+    from app.localize import localize_jobs
 
-    client = _claude(settings, args.dry_run, "oferty bez podsumowania")
+    client = _claude(settings, args.dry_run, "oferty bez opisu w języku strony")
     with connect(settings) as conn:
-        res = summarize_jobs(conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang)
+        res = localize_jobs(conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang)
     print(json.dumps({"dry_run": args.dry_run or client is None, "lang": args.lang, **res.stats(),
-                      "waiting_examples": res.items}, ensure_ascii=False, indent=1))  # fmt: skip
+                      "examples": res.items}, ensure_ascii=False, indent=1))  # fmt: skip
     return 0
 
 
@@ -227,11 +227,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--list", action="store_true", help="wypisz wszystkie czekające tytuły (id, tytuł)")
     p.set_defaults(func=cmd_translate)
 
-    p = sub.add_parser("summarize", help="Krótkie podsumowanie oferty „W skrócie” (Claude); bez klucza tylko liczy")
-    p.add_argument("--limit", type=int, default=600)
-    p.add_argument("--lang", default="pl", choices=sorted(SUMMARY_LANGS), help="język strony")
-    p.add_argument("--dry-run", action="store_true")
-    p.set_defaults(func=cmd_summarize)
+    p = sub.add_parser("localize", help="Opis oferty w języku strony + kontrola przed publikacją (Claude)")
+    p.add_argument("--limit", type=int, default=300)
+    p.add_argument("--lang", default="pl", choices=sorted(CONTENT_LANGS), help="język strony")
+    p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
+    p.set_defaults(func=cmd_localize)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)

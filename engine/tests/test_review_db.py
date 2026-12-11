@@ -4,20 +4,30 @@ import httpx
 import respx
 
 from app.config import Settings
+from app.localize import src_hash
 from app.review import decide, review_jobs
 from app.sources.http import PoliteClient
 from app.spotcheck import judge, spot_check, title_on_page
 
+TITLE = "Pracownik magazynu Venlo"
 
-def add_job(cur, h, status, *, salary=None, desc="", manual=False, check=None, url="https://ex.test/o/1"):
+
+def content(desc, ok=True):
+    """Opis po polsku, który przeszedł (albo nie) kontrolę – dla obecnej wersji ogłoszenia."""
+    loc = {"title": TITLE, "summary": "Praca w magazynie w Venlo.", "sections": [], "check": {"ok": ok}}
+    return {"src": src_hash({"title": TITLE, "description": desc}), "pl": loc}
+
+
+def add_job(cur, h, status, *, salary=None, desc="", manual=False, check=None, url="https://ex.test/o/1", tr=None):
     cur.execute(
         "insert into public.jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url,"
-        " review_status, review_manual, description, salary_min, salary_currency, salary_period, check_result)"
-        " select %s, id, 'Pracownik magazynu Venlo', 'Firma', 'NL', %s, %s, %s, %s, %s, %s, %s, %s"
+        " review_status, review_manual, description, salary_min, salary_currency, salary_period, check_result,"
+        " content_tr)"
+        " select %s, id, %s, 'Firma', 'NL', %s, %s, %s, %s, %s, %s, %s, %s, %s"
         " from public.sources where slug = 't_src' returning id",
         (
-            h, url, status, manual, desc, salary, "EUR" if salary else None, "hour" if salary else None,
-            json.dumps(check) if check else None,
+            h, TITLE, url, status, manual, desc, salary, "EUR" if salary else None, "hour" if salary else None,
+            json.dumps(check) if check else None, json.dumps(tr) if tr else None,
         ),
     )  # fmt: skip
     return cur.fetchone()[0]
@@ -34,12 +44,18 @@ def test_decide():
     assert decide("approved", False, ["no_salary"]) == "pending"
     assert decide("approved", True, ["no_salary"]) == "approved"
     assert decide("pending", True, []) == "pending"
+    # sam brak opisu w języku strony blokuje nowe oferty, ale nie cofa zatwierdzonych
+    assert decide("pending", False, ["no_pl_content"]) == "pending"
+    assert decide("approved", False, ["no_pl_content"]) == "approved"
+    assert decide("approved", False, ["pl_content_failed"]) == "pending"
 
 
 def test_review_on_db(pg_conn):
     with pg_conn.cursor() as cur:
         cur.execute("insert into public.sources (slug, name, type) values ('t_src', 'T', 'api')")
-        ok = add_job(cur, "a", "pending", salary=15.5, desc="Stawka 15,50 € brutto/h.")
+        ok = add_job(
+            cur, "a", "pending", salary=15.5, desc="Stawka 15,50 € brutto/h.", tr=content("Stawka 15,50 € brutto/h.")
+        )
         nosal = add_job(cur, "b", "approved")
         manual = add_job(cur, "c", "approved", manual=True)
         spot = add_job(
@@ -58,13 +74,13 @@ def test_review_on_db(pg_conn):
         st, chk = status(cur, ok)
         assert st == "approved" and chk["ok"] is True
         st, chk = status(cur, nosal)
-        assert st == "pending" and chk["fails"] == ["no_salary"]
+        assert st == "pending" and chk["fails"] == ["no_pl_content", "no_salary"]
         assert status(cur, manual)[0] == "approved"
         st, chk = status(cur, spot)
-        assert st == "pending" and chk["fails"] == ["spot_salary_missing"]
+        assert st == "pending" and chk["fails"] == ["no_pl_content", "spot_salary_missing"]
         cur.execute("select kind, stats, items from public.review_runs")
         kind, stats, items = cur.fetchone()
-        assert kind == "auto" and stats["approved"] == 1 and items[0]["result"] == ["no_salary"]
+        assert kind == "auto" and stats["approved"] == 1 and items[0]["result"] == ["no_pl_content", "no_salary"]
 
 
 def test_title_on_page_and_judge():

@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, summarize, osm, audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, localize, localize-dry, osm, audit]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
@@ -48,15 +48,18 @@ jobs:
       - name: Lista ofert czekających na polski tytuł (raport w logu)
         if: inputs.step == 'translate-list'
         run: python -m app translate --dry-run --list --limit 5000
+      - name: Opis oferty po polsku + kontrola opisu (bez klucza Claude tylko liczy)
+        if: inputs.step == 'all' || inputs.step == 'localize' || github.event_name == 'schedule'
+        run: python -m app localize --limit 300
+      - name: Opisy ofert – tylko liczba czekających (raport w logu)
+        if: inputs.step == 'localize-dry'
+        run: python -m app localize --dry-run
       - name: Kontrola ofert (zatwierdza tylko te ze stawką z ogłoszenia, cofa wadliwe)
         if: inputs.step == 'all' || inputs.step == 'review' || github.event_name == 'schedule'
         run: python -m app review
       - name: Kontrola ofert – tylko próba, bez zapisu (raport w logu)
         if: inputs.step == 'review-dry'
         run: python -m app review --dry-run
-      - name: Krótkie podsumowania ofert „W skrócie” (bez klucza Claude tylko liczy)
-        if: inputs.step == 'all' || inputs.step == 'summarize' || github.event_name == 'schedule'
-        run: python -m app summarize --limit 600
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200

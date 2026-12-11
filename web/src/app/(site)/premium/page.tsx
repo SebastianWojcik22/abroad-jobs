@@ -36,8 +36,8 @@ import {
   getFx,
   getMinWages,
   minWageFor,
+  localContent,
   plTitle,
-  summaryText,
   sectorMinWage,
   type CountrySetting,
 } from "@/lib/jobs";
@@ -267,7 +267,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, summary_tr",
+          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, content_tr",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -642,7 +642,7 @@ export default async function PremiumPage({
                       ],
                     ]
                   : [];
-                const summary = summaryText(j);
+                const content = localContent(j);
                 const shown = [...rows.filter(([, v]) => v), ...extra];
                 const missing = rows
                   .filter(([, v]) => !v)
@@ -675,12 +675,12 @@ export default async function PremiumPage({
                         {t("facts.original", { v: original })}
                       </p>
                     )}
-                    {summary && (
+                    {content?.summary && (
                       <p className="s-offer__summary">
                         <span className="s-offer__summary-k">
                           {t("facts.summary")}
                         </span>{" "}
-                        {summary}
+                        {content.summary}
                       </p>
                     )}
                     {(tag || j.experience_level === "none") && (
@@ -702,12 +702,27 @@ export default async function PremiumPage({
                           ))}
                         </dl>
                       )}
-                      {missing.length > 0 && (
+                      {missing.length > 0 && !content && (
                         <p className="s-offer__gap">
                           {t("facts.missing", { list: missing.join(", ") })}
                         </p>
                       )}
                     </div>
+                    {content && content.sections.length > 0 && (
+                      <details className="s-offer__desc">
+                        <summary>{t("content.more")}</summary>
+                        {content.sections.map((sec) => (
+                          <section key={sec.k}>
+                            <h3>{t(`content.${sec.k}`)}</h3>
+                            <ul>
+                              {sec.items.map((it, i) => (
+                                <li key={i}>{it}</li>
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </details>
+                    )}
                     <div className="s-offer__actions">
                       <a
                         href={apply}

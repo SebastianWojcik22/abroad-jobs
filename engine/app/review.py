@@ -1,7 +1,8 @@
 """Codzienna kontrola ofert przed zatwierdzeniem (python -m app review).
 
 - Oferta „do przejrzenia”, która przechodzi wszystkie kontrole (app.verify.check_job) -> zatwierdzona.
-- Oferta zatwierdzona, która przestała przechodzić (np. zniknęła stawka) -> wraca do przejrzenia.
+- Oferta zatwierdzona, która przestała przechodzić (np. zniknęła stawka) -> wraca do przejrzenia
+  (wyjątek: sam brak opisu w języku strony – SOFT_FAILS – blokuje tylko nowe oferty).
 - Status ustawiony ręcznie w panelu (review_manual) automat zostawia w spokoju.
 Wynik każdej oferty trafia do jobs.check_result, podsumowanie do review_runs (panel: Oferty).
 """
@@ -14,7 +15,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from app.verify import CheckContext, check_job
+from app.verify import SOFT_FAILS, CheckContext, check_job
 
 KR = {"SEK", "NOK", "DKK"}
 ITEMS_MAX = 60  # tyle ofert z problemem zapisujemy w historii kontroli
@@ -59,6 +60,7 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
         min_wages=mins,
         kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
         hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
+        require_content=True,
     )
 
 
@@ -68,7 +70,7 @@ def decide(status: str, manual: bool, fails: list[str]) -> str:
         return status
     if status == "pending" and not fails:
         return "approved"
-    if status == "approved" and fails:
+    if status == "approved" and fails and not set(fails) <= SOFT_FAILS:
         return "pending"
     return status
 
@@ -83,7 +85,8 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
         ctx = load_context(cur, brand_slug)
         cur.execute(
             "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
-            " salary_period, salary_raw_text, monthly_pln, review_status, review_manual, check_result, title_tr"
+            " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
+            " title_tr, content_tr"
             " from public.jobs where review_status in ('pending', 'approved')"
         )
         jobs = cur.fetchall()
@@ -110,7 +113,7 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
             check = {"ok": not fails, "fails": fails, "at": now.isoformat(timespec="seconds")}
             updates.append((new, new != j["review_status"], Jsonb(check), j["id"]))
         # najpierw ciekawsze powody (sprzeczności, podejrzane kwoty), sam brak stawki na końcu
-        res.items.sort(key=lambda it: it["result"] == ["no_salary"])
+        res.items.sort(key=lambda it: set(it["result"]) - SOFT_FAILS == {"no_salary"})
         del res.items[ITEMS_MAX:]
         if apply:
             cur.executemany(

@@ -1,0 +1,154 @@
+import json
+from types import SimpleNamespace
+
+from app.localize import clean_draft, content_status, draft_issues, localize_jobs, salary_text, src_hash
+from app.review import review_jobs
+
+DESC = (
+    "Für unser Lager in Venlo suchen wir Kommissionierer (m/w/d). Wir sind ein familiengeführtes Unternehmen "
+    "mit 40 Jahren Erfahrung. Ihre Aufgaben: Kommissionieren von Bestellungen mit Handscanner, Verpacken. "
+    "Wir bieten: 15,50 € brutto pro Stunde, Unterkunft für 95 € pro Woche, Arbeit im 2-Schicht-System 06:00-14:30. "
+    "Start am 05.01.2027. Anforderungen: Grundkenntnisse Englisch oder Deutsch. Bewerbung an anna@firma.de."
+)
+GOOD = {
+    "title": "Kompletowanie zamówień – magazyn w Venlo",
+    "summary": "Kompletowanie zamówień ze skanerem w magazynie w Venlo. Praca na dwie zmiany, zakwaterowanie płatne.",
+    "sections": [
+        {"k": "offer", "items": ["15,50 € brutto za godzinę", "Zakwaterowanie za 95 € tygodniowo"]},
+        {"k": "duties", "items": ["Kompletowanie zamówień ze skanerem ręcznym", "Pakowanie"]},
+        {"k": "requirements", "items": ["Podstawowa znajomość angielskiego lub niemieckiego"]},
+        {"k": "details", "items": ["Praca na dwie zmiany, 6:00–14:30", "Start 5 stycznia 2027"]},
+        {"k": "nonsense", "items": ["x"]},
+    ],
+}
+JOB = {"title": "Kommissionierer (m/w/d)", "description": DESC, "salary_raw_text": None}
+
+
+def test_clean_draft_keeps_template_order_and_known_sections():
+    d = clean_draft(GOOD)
+    assert [s["k"] for s in d["sections"]] == ["duties", "requirements", "offer", "details"]
+
+
+def test_good_draft_passes_code_checks():
+    assert draft_issues(JOB, clean_draft(GOOD)) == []
+
+
+def test_code_checks_catch_invented_numbers_money_contacts_language():
+    bad = clean_draft(GOOD)
+    bad["sections"][2]["items"][0] = "16,50 € brutto za godzinę"  # model „poprawił” stawkę
+    assert any(i.startswith("liczby: 16,50") for i in draft_issues(JOB, bad))
+    bad = clean_draft(GOOD)
+    bad["summary"] = "Kompletowanie zamówień w Venlo za 15,50 € brutto na godzinę."
+    assert any(i.startswith("summary:") for i in draft_issues(JOB, bad))
+    bad = clean_draft(GOOD)
+    bad["sections"][3]["items"].append("CV na adres anna@firma.de")
+    assert any(i.startswith("kontakty:") for i in draft_issues(JOB, bad))
+    bad = clean_draft(GOOD)
+    bad["sections"][0]["items"] = ["Kommissionieren von Bestellungen mit Handscanner und das Verpacken der Ware"]
+    bad["summary"] = "Für unser Lager in Venlo suchen wir Kommissionierer und wir bieten die Unterkunft."
+    assert any(i.startswith("język:") for i in draft_issues(JOB, bad))
+    bad = clean_draft(GOOD)
+    bad["sections"][0]["items"] = [f"Zadanie {chr(97 + i)}" for i in range(9)]
+    assert any("najwyżej 8" in i for i in draft_issues(JOB, bad))
+
+
+def test_content_follows_current_ad():
+    job = dict(JOB, content_tr={"src": src_hash(JOB), "pl": {**clean_draft(GOOD), "check": {"ok": True}}})
+    assert content_status(job) == "ok" and content_status(job, "de") == "missing"
+    job["content_tr"]["pl"]["check"]["ok"] = False
+    assert content_status(job) == "failed"
+    job["description"] = DESC + " Neu: Fahrrad."
+    assert content_status(job) == "missing"
+
+
+def test_salary_text_for_checker():
+    job = {"salary_min": 15.5, "salary_max": None, "salary_currency": "EUR", "salary_period": "hour",
+           "salary_type": "gross"}  # fmt: skip
+    assert salary_text(job) == "15.5 EUR za godz., brutto"
+    assert salary_text({}) == "brak stawki w naszym systemie"
+
+
+class FakeClaude:
+    """Szkic: 1. podejście z wymyśloną stawką dla oferty A, 2. poprawione. Kontroler: B zawsze z błędem."""
+
+    def __init__(self, ids):
+        self.ids, self.calls = ids, []
+        self.beta = SimpleNamespace(messages=self)
+
+    def create(self, **kw):
+        payload = json.loads(kw["messages"][0]["content"])
+        self.calls.append((kw["system"][:40], payload))
+        if "kontrolerem" in kw["system"]:
+            items = [
+                {"id": p["id"], "ok": p["id"] != self.ids["b"], "issues": [] if p["id"] != self.ids["b"]
+                 else ["offer: w źródle brutto, w drafcie netto"]}
+                for p in payload
+            ]  # fmt: skip
+        else:
+            items = []
+            for p in payload:
+                d = json.loads(json.dumps(GOOD))
+                if p["id"] == self.ids["a"] and not p.get("feedback"):
+                    d["sections"][0]["items"][0] = "16,50 € brutto za godzinę"
+                items.append({"id": p["id"], **d})
+        block = SimpleNamespace(type="text", text=json.dumps({"items": items}, ensure_ascii=False))
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
+        return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="req_t", usage=usage)
+
+
+def add(cur, h, status, salary=True):
+    cur.execute(
+        "insert into public.jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status,"
+        " description, salary_min, salary_currency, salary_period, salary_type)"
+        " select %s, id, 'Kommissionierer (m/w/d)', 'Firma', 'NL', 'https://ex.test/' || %s, %s, %s, %s, %s, %s,"
+        " 'gross' from public.sources where slug = 't_src' returning id::text",
+        (h, h, status, DESC, 15.5 if salary else None, "EUR" if salary else None, "hour" if salary else None),
+    )
+    return cur.fetchone()[0]
+
+
+def get(cur, jid):
+    cur.execute("select review_status, content_tr, title_tr, check_result from public.jobs where id = %s", (jid,))
+    return cur.fetchone()
+
+
+def test_localize_and_review_on_db(pg_conn):
+    with pg_conn.cursor() as cur:
+        cur.execute("insert into public.sources (slug, name, type) values ('t_src', 'T', 'api')")
+        ids = {
+            "a": add(cur, "a", "pending"),  # nowa oferta ze stawką
+            "b": add(cur, "b", "approved"),  # zatwierdzona, kontroler znajdzie błąd
+            "c": add(cur, "c", "pending", salary=False),  # bez stawki – szkoda pieniędzy na opis
+            "d": add(cur, "d", "approved"),  # zatwierdzona, opis jeszcze nie powstał (limit)
+        }
+        cur.execute(
+            "update public.jobs set title_tr = jsonb_build_object('pl', 'Kompletowanie zamówień', 'src', title)"
+            " where id = %s",
+            (ids["d"],),
+        )
+    pg_conn.commit()
+
+    dry = localize_jobs(pg_conn, None)
+    assert dry.waiting == 3 and dry.items[0]["id"] == ids["a"]  # najpierw nowe oferty
+
+    client = FakeClaude(ids)
+    res = localize_jobs(pg_conn, client, limit=2)
+    assert (res.passed, res.failed, res.skipped, res.rounds) == (1, 1, 0, 2)
+    assert res.usage["input_tokens"] > 0
+    # oferta A wróciła do szkicu z uwagą o liczbie spoza ogłoszenia
+    retry = [p for s, pl in client.calls if "kontrolerem" not in s for p in pl if p.get("feedback")]
+    assert any(p["id"] == ids["a"] and p["feedback"][0].startswith("liczby: 16,50") for p in retry)
+    with pg_conn.cursor() as cur:
+        _, tr, title_tr, _ = get(cur, ids["a"])
+        assert tr["pl"]["check"] == {**tr["pl"]["check"], "ok": True, "rounds": 2, "issues": []}
+        assert title_tr["pl"] == "Kompletowanie zamówień – magazyn w Venlo"  # obcy tytuł -> sprawdzony polski
+        _, tr, _, _ = get(cur, ids["b"])
+        assert tr["pl"]["check"]["ok"] is False and tr["pl"]["check"]["issues"]
+
+    review_jobs(pg_conn)
+    with pg_conn.cursor() as cur:
+        assert get(cur, ids["a"])[0] == "approved"  # opis przeszedł -> publikacja
+        st, _, _, chk = get(cur, ids["b"])
+        assert st == "pending" and "pl_content_failed" in chk["fails"]  # opis z błędem -> cofnięta
+        st, _, _, chk = get(cur, ids["d"])
+        assert st == "approved" and chk["fails"] == ["no_pl_content"]  # opis dojdzie – zostaje

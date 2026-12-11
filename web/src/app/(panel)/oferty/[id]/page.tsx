@@ -4,11 +4,12 @@ import { notFound } from 'next/navigation';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card } from '@/components/Card';
 import { CheckResult } from '@/components/CheckResult';
+import { ContentReview } from '@/components/ContentReview';
 import { ReviewButtons } from '@/components/ReviewButtons';
 import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
-import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor, plTitle, summaryText } from '@/lib/jobs';
+import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor, plTitle } from '@/lib/jobs';
 import { t } from '@/lib/i18n';
 import { benefitsText, contractText, deadlineText, scheduleText, startText, type JobFacts } from '@/lib/facts';
 
@@ -84,10 +85,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           ))}
         </dl>
         <Requirements list={j.requirements} className="mt-3" />
-        <p className="mt-3 text-sm">
-          <span className="block text-xs text-muted">{t('facts.summaryPanel')}</span>
-          {summaryText(j) ?? <span className="text-muted">{t('facts.none')}</span>}
-        </p>
+        <ContentReview job={j} />
         {(j.facts as JobFacts | null)?.salary_quote?.t && (
           <p className="mt-3 border-l-2 border-accent pl-3 text-sm">
             <span className="block text-xs text-muted">{t('facts.quote')}</span>„{(j.facts as JobFacts).salary_quote!.t}

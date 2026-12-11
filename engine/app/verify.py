@@ -1,7 +1,8 @@
 """Weryfikacja oferty przed zatwierdzeniem (deterministycznie, bez LLM).
 
-1. salary_quote(): zdanie z ogłoszenia, z którego wzięliśmy stawkę (dowód w panelu; klient widzi „W skrócie”).
-2. check_job(): lista powodów, dla których oferta NIE może być zatwierdzona automatycznie.
+1. salary_quote(): zdanie z ogłoszenia, z którego wzięliśmy stawkę (dowód w panelu; klient widzi opis).
+2. check_job(): lista powodów, dla których oferta NIE może być zatwierdzona automatycznie
+   (w tym: opis w języku strony musi przejść kontrolę – app/localize.py).
    Pusta lista = oferta przechodzi. Kody tłumaczy panel (web/locales: check.<kod>).
 
 Zasada projektu: zatwierdzamy tylko oferty ze stawką z ogłoszenia. Minimalna stawka branżowa
@@ -17,6 +18,7 @@ from typing import Any
 
 from app.fx.convert import to_monthly
 from app.lang import needs_translation
+from app.localize import content_status
 from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
 QUOTE_MAX = 220
@@ -38,7 +40,11 @@ CHECKS = (
     "no_title",
     "spot_salary_missing",
     "no_pl_title",
+    "no_pl_content",
+    "pl_content_failed",
 )
+# brak opisu blokuje tylko nowe oferty; zatwierdzonych z tego powodu nie cofamy (opis dojdzie w nocy)
+SOFT_FAILS = frozenset({"no_pl_content"})
 
 
 def _norm(s: str) -> str:
@@ -175,6 +181,7 @@ class CheckContext:
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
+    require_content: bool = False  # kontrola ofert: opis w języku strony musi przejść kontrolę (app.localize)
 
 
 _NET = re.compile(r"\bnett?o\b|\bnet\b|na rękę|after tax|nach steuern|na hand", re.IGNORECASE)
@@ -197,6 +204,12 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("no_title")
     if title and needs_translation(job):  # obcy tytuł bez polskiej wersji nie trafia do klientów
         fails.append("no_pl_title")
+    if ctx.require_content:
+        st = content_status(job)
+        if st == "missing":
+            fails.append("no_pl_content")
+        elif st == "failed":
+            fails.append("pl_content_failed")
     smin, cur, per = job.get("salary_min"), job.get("salary_currency"), job.get("salary_period")
     if smin is None or not cur or not per:
         fails.append("no_salary")

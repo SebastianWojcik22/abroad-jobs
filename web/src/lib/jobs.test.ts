@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accommodationText } from '@/components/AccommodationLine';
-import { plTitle, summaryText } from '@/lib/jobs';
+import { localContent, plTitle, rawContent } from '@/lib/jobs';
 
 describe('accommodationText', () => {
   it('płatne z kosztem tygodniowym', () =>
@@ -13,17 +13,32 @@ describe('accommodationText', () => {
     ).toBe('zakwaterowanie: brak informacji'));
 });
 
-describe('plTitle / summaryText', () => {
+describe('plTitle / localContent', () => {
   it('polski tytuł tylko dla obecnego tytułu źródłowego', () => {
     expect(plTitle({ title: 'Chauffeur', title_tr: { pl: 'Kierowca', src: 'Chauffeur' } })).toBe('Kierowca');
     expect(plTitle({ title: 'Chauffeur CE', title_tr: { pl: 'Kierowca', src: 'Chauffeur' } })).toBe('Chauffeur CE');
   });
-  it('podsumowanie w języku strony, bez obcych wersji', () => {
-    expect(summaryText({ summary_tr: { src: 'x', pl: ' Kompletowanie zamówień w Raalte. ' } })).toBe(
-      'Kompletowanie zamówień w Raalte.',
-    );
-    expect(summaryText({ summary_tr: { src: 'x', de: 'Kommissionierung' } })).toBeNull();
-    expect(summaryText({ summary_tr: null })).toBeNull();
-    expect(summaryText({})).toBeNull();
+  it('klient widzi tylko opis, który przeszedł kontrolę, w języku strony', () => {
+    const ok = {
+      summary: ' Kompletowanie zamówień w Raalte. ',
+      sections: [
+        { k: 'offer', items: ['15,90 € brutto/h', ' '] },
+        { k: 'duties', items: ['Kompletowanie zamówień'] },
+        { k: 'reklama', items: ['x'] },
+      ],
+      check: { ok: true },
+    };
+    expect(localContent({ content_tr: { src: 'x', pl: ok } })).toEqual({
+      summary: 'Kompletowanie zamówień w Raalte.',
+      sections: [
+        { k: 'duties', items: ['Kompletowanie zamówień'] },
+        { k: 'offer', items: ['15,90 € brutto/h'] },
+      ],
+    });
+    const failed = { ...ok, check: { ok: false, issues: ['offer: netto zamiast brutto'] } };
+    expect(localContent({ content_tr: { src: 'x', pl: failed } })).toBeNull();
+    expect(rawContent({ content_tr: { src: 'x', pl: failed } })?.check?.issues).toEqual(['offer: netto zamiast brutto']);
+    expect(localContent({ content_tr: { src: 'x', de: ok } })).toBeNull();
+    expect(localContent({ content_tr: null })).toBeNull();
   });
 });
