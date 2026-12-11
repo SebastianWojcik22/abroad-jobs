@@ -81,6 +81,25 @@ def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.translate import translate_titles
+
+    client = None
+    if settings.anthropic_api_key and not args.dry_run:
+        import anthropic
+
+        client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    elif not args.dry_run:
+        log.warning("Brak ANTHROPIC_API_KEY – tylko liczę oferty bez polskiego tytułu")
+    with connect(settings) as conn:
+        res = translate_titles(conn, client, limit=args.limit, apply=not args.dry_run)
+    print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(),
+                      "waiting_titles": res.items if args.list else res.items[:20]},
+                     ensure_ascii=False, indent=1))  # fmt: skip
+    return 0
+
+
 def cmd_spotcheck(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.sources.http import PoliteClient
@@ -182,6 +201,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("review", help="Kontrola ofert: zatwierdza tylko te ze stawką z ogłoszenia, cofa wadliwe")
     p.add_argument("--dry-run", action="store_true", help="tylko policz, nic nie zapisuj")
     p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("translate", help="Polskie tytuły ofert z obcych źródeł (Claude); bez klucza tylko liczy")
+    p.add_argument("--limit", type=int, default=400)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--list", action="store_true", help="wypisz wszystkie czekające tytuły (id, tytuł)")
+    p.set_defaults(func=cmd_translate)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)

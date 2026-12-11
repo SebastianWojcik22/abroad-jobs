@@ -12,6 +12,7 @@ import {
   getFx,
   getMinWages,
   minWageFor,
+  plTitle,
   REVIEW_TABS,
   type ReviewStatus,
 } from '@/lib/jobs';
@@ -66,7 +67,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual, title_tr',
       { count: 'exact' },
     )
     .eq('review_status', status)
@@ -324,7 +325,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
                       {j.city ? ` · ${j.city}` : ''}
                     </p>
-                    <p className="mt-0.5 text-lg leading-snug font-semibold">{j.title}</p>
+                    <p className="mt-0.5 text-lg leading-snug font-semibold">{plTitle(j)}</p>
+                    {plTitle(j) !== j.title && <p className="text-sm text-muted">{j.title}</p>}
                     <div className="mt-2">
                       <SalaryLine
                         salary={salary}
