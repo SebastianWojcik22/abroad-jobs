@@ -23,3 +23,9 @@ export const parseProCat = (v?: string): ProCat | null => pick(PRO_CATS, v);
 export const parseItSub = (v?: string): ItSub | null => pick(IT_SUBS, v);
 export const parseSort = (v?: string): Sort => pick(SORTS, v) ?? 'pay';
 export const parseAnyCat = (v?: string) => pick(ALL_CATS, v);
+
+// Wielokrotny wybór z adresu: "it,office" -> ['it', 'office'] (tylko znane wartości).
+export const parseList = <T extends string>(list: readonly T[], v?: string): T[] =>
+  (v ?? '').split(',').filter((x): x is T => list.includes(x as T));
+export const toggle = <T extends string>(arr: readonly T[], v: T): T[] =>
+  arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
