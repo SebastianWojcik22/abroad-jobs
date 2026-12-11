@@ -6,6 +6,7 @@ import { DEFAULT_HOURS, getCountries, getFx, type CountrySetting } from '@/lib/j
 import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
 import { BASIC_LEVELS, parseLevel } from '@/lib/filters';
+import { displayTitle } from '@/lib/title';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
 import {
   dailyBelow,
@@ -293,7 +294,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <p className="s-best">
                 <span>{t('site.best')}</span>
                 <b>{t('site.bestValue', { value: fmtPln(best.pay.monthly!) })}</b>
-                <em>{t('site.bestWhere', { title: best.j.title, country: country(best.j.country).name_pl })}</em>
+                <em>{t('site.bestWhere', { title: displayTitle(best.j.title), country: country(best.j.country).name_pl })}</em>
                 {price && bestHourly > price && <small>{t('site.bestHour')}</small>}
               </p>
             )}
@@ -336,27 +337,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 {shown.map(({ j, pay }) => {
                   const c = country(j.country);
                   return (
-                    <a key={j.id} className="s-offer" href={BUY} aria-label={t('site.offerLabel', { title: j.title })}>
+                    <a
+                      key={j.id}
+                      className="s-offer"
+                      href={BUY}
+                      aria-label={t('site.offerLabel', { title: displayTitle(j.title) })}
+                    >
                       <span className="s-offer__top">
                         <span className="s-offer__flag" aria-hidden="true">
                           {c.flag}
                         </span>
                         {c.name_pl}
-                        {j.category && j.category !== 'other' && (
-                          <span className="s-muted"> · {t(`cat.${j.category}`)}</span>
-                        )}
                       </span>
-                      <span className="s-offer__title">{j.title}</span>
+                      <span className="s-offer__title">{displayTitle(j.title)}</span>
                       <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
                         {pay.kind === 'none' ? t('jobs.noSalary') : pay.text.replace(/ brutto\/netto nieznane$/, '')}
                       </span>
                       {pay.kind === 'min' && <span className="s-offer__note">{t('jobs.minWage.note')}</span>}
-                      {(j.experience_level === 'none' || j.accommodation === 'included') && (
-                        <span className="s-offer__tags">
-                          {j.experience_level === 'none' && <span>{t('level.none')}</span>}
-                          {j.accommodation === 'included' && <span>{t('site.accIncluded')}</span>}
-                        </span>
-                      )}
+                      <span className="s-offer__tags">
+                        {j.experience_level === 'none' && <span>{t('level.none')}</span>}
+                        {j.accommodation === 'included' && <span>{t('site.accIncluded')}</span>}
+                        {j.category && j.category !== 'other' && (
+                          <span className="s-tag">{t(`cat.${j.category}`)}</span>
+                        )}
+                      </span>
                       <span className="s-offer__lock">
                         <span className="s-offer__blur" aria-hidden="true">
                           <span>████████ ██████ GmbH</span>
@@ -599,7 +603,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
 
       <nav className="actionbar" aria-label={t('site.quick')}>
         <a className="btn btn--primary" href={BUY}>
-          {unlock} · {PRICE_LABEL}
+          {t('site.unlockFor', { unlock, price: PRICE_LABEL })}
         </a>
       </nav>
     </>
