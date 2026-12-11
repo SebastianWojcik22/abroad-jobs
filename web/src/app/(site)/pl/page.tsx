@@ -80,7 +80,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
   const counted = teasers.length < 200;
   const levelCount = (lv: string) => teasers.filter((j) => j.experience_level === lv).length;
   const shown = priced.filter(({ j }) => !level || j.experience_level === level).slice(0, CARDS);
-  const waiting = Math.max(0, total - shown.length);
+  // ta sama liczba co na przycisku „Odblokuj N ofert” (wcześniej +1214 obok „Odblokuj 911”)
+  const waiting = Math.max(0, (big ? offers : total) - shown.length);
   const inBase = await getCountryOrder(supabase, countries);
   const daily = dailyBelow();
   const ctaNote = daily
