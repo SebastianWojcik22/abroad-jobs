@@ -175,6 +175,14 @@ class CheckContext:
     hours: dict[str, Decimal] = field(default_factory=dict)
 
 
+_NET = re.compile(r"\bnett?o\b|\bnet\b|na rękę|after tax|nach steuern|na hand", re.IGNORECASE)
+
+
+def _is_net(job: dict[str, Any], title: str, raw: str) -> bool:
+    q = salary_quote(job)
+    return bool(_NET.search(" ".join([title, raw, q["t"] if q else ""])))
+
+
 def _ranges_overlap(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> bool:
     return a[0] <= b[1] and b[0] <= a[1]
 
@@ -201,8 +209,9 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
             fails.append("amount_mismatch")
 
     # stawka w tytule sprzeczna ze stawką w opisie (agencje lubią zawyżać tytuł)
+    # (kwota z tytułu obecna też w opisie = spójne, np. stawka rosnąca 14,96 → 15,69 €)
     in_title = _find_amount(title, smin) is not None
-    if in_title and desc:
+    if in_title and desc and _find_amount(desc, smin) is None:
         d = parse_salary(desc, ctx.kr_currency.get(job.get("country") or ""))
         if d and d.currency == cur and d.period == per:
             if not _ranges_overlap((smin, smax), (d.min, d.max or d.min)):
@@ -216,8 +225,9 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     if mp is not None and cap is not None and Decimal(str(mp)) > cap:
         fails.append("pay_too_high")
 
+    # minimum jest brutto – kwot netto (często po potrąceniu zakwaterowania) z nim nie porównujemy
     mw = ctx.min_wages.get((job.get("country") or "", job.get("category") or ""))
-    if mw and mw[1] == cur:
+    if mw and mw[1] == cur and not _is_net(job, title, raw):
         hpw = ctx.hours.get(job.get("country") or "", Decimal(40))
         try:
             mine = to_monthly(smin, per, hpw)

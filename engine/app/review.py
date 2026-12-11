@@ -28,6 +28,7 @@ class ReviewResult:
     kept_pending: int = 0
     manual_skipped: int = 0
     fails: Counter[str] = field(default_factory=Counter)
+    demoted_fails: Counter[str] = field(default_factory=Counter)  # powody cofnięć
     items: list[dict[str, Any]] = field(default_factory=list)
 
     def stats(self) -> dict[str, Any]:
@@ -38,6 +39,7 @@ class ReviewResult:
             "kept_pending": self.kept_pending,
             "manual_skipped": self.manual_skipped,
             "fails": dict(self.fails.most_common()),
+            "demoted_fails": dict(self.demoted_fails.most_common()),
         }
 
 
@@ -101,12 +103,15 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
                 res.approved += 1
             elif new == "pending" and j["review_status"] == "approved":
                 res.demoted += 1
-                if len(res.items) < ITEMS_MAX:
-                    res.items.append({"id": str(j["id"]), "title": (j["title"] or "")[:120], "result": fails})
+                res.demoted_fails.update(fails)
+                res.items.append({"id": str(j["id"]), "title": (j["title"] or "")[:120], "result": fails})
             elif new == "pending":
                 res.kept_pending += 1
             check = {"ok": not fails, "fails": fails, "at": now.isoformat(timespec="seconds")}
             updates.append((new, new != j["review_status"], Jsonb(check), j["id"]))
+        # najpierw ciekawsze powody (sprzeczności, podejrzane kwoty), sam brak stawki na końcu
+        res.items.sort(key=lambda it: it["result"] == ["no_salary"])
+        del res.items[ITEMS_MAX:]
         if apply:
             cur.executemany(
                 "update public.jobs set review_status = %s,"
