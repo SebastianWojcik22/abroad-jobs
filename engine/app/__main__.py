@@ -76,7 +76,7 @@ def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
 
     with connect(settings) as conn:
         res = review_jobs(conn, apply=not args.dry_run)
-    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:20]},
+    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:40]},
                      ensure_ascii=False, indent=1))  # fmt: skip
     return 0
 

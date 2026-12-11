@@ -153,3 +153,27 @@ def test_quote_joins_pay_label_without_colon():
         description="pracę w pełnym wymiarze\nkonkurencyjne wynagrodzenie\n70 000€–80 000€ brutto rocznie\nloty",
     )
     assert salary_quote(j)["t"] == "konkurencyjne wynagrodzenie 70 000€–80 000€ brutto rocznie"
+
+
+def test_check_title_amount_also_in_text_is_ok():
+    j = job(
+        title="Pracownik produkcji (K/M) 15,69 € brutto/h, Niemcy",
+        salary_min=Decimal("15.69"),
+        salary_raw_text="15,69 €",
+        description="• stawkę godzinową:\n• 14,96 € brutto/h – 1. tydzień\n• 15,69 € brutto/h – od 4. tygodnia",
+        country="DE",
+    )
+    assert "title_vs_text" not in check_job(j, CTX)
+
+
+def test_check_net_pay_not_compared_with_gross_minimum():
+    j = job(
+        title="Operator wózka (K/M), 450–500 € netto/tydz.",
+        salary_min=Decimal(450),
+        salary_max=Decimal(500),
+        salary_period="week",
+        salary_raw_text="450–500 €",
+        description="• wynagrodzenie netto: 450–500 €/tydz. (po odliczeniu podatku i zakwaterowania)",
+        monthly_pln=Decimal(8300),
+    )
+    assert check_job(j, CTX) == []
