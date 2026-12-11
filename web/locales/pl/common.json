@@ -33,6 +33,8 @@
   "jobs.tab.approved": "Zatwierdzone",
   "jobs.tab.rejected": "Odrzucone",
   "jobs.filter.allCountries": "Wszystkie kraje",
+  "panel.clientView": "👁 Zobacz stronę jak klient",
+  "panel.clientViewSub": "Panel to Twoje narzędzie. Klient widzi strefę ofert w nowym wyglądzie.",
   "jobs.seg.basic": "🟢 Bez doświadczenia",
   "jobs.seg.pro": "🎓 Specjalistyczne",
   "jobs.f.cats": "Branże (zaznacz dowolne)",

@@ -27,7 +27,19 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   return (
     <>
-      <main className="mx-auto max-w-2xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28">{children}</main>
+      <main className="mx-auto max-w-2xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28">
+        <a
+          href="/premium"
+          className="mb-4 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-accent/10 px-4 text-sm"
+        >
+          <span>
+            <strong className="block">{t('panel.clientView')}</strong>
+            <span className="text-muted">{t('panel.clientViewSub')}</span>
+          </span>
+          <span aria-hidden>↗</span>
+        </a>
+        {children}
+      </main>
       <BottomNav />
     </>
   );
