@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, osm, audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, summarize, osm, audit]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
@@ -54,6 +54,9 @@ jobs:
       - name: Kontrola ofert – tylko próba, bez zapisu (raport w logu)
         if: inputs.step == 'review-dry'
         run: python -m app review --dry-run
+      - name: Krótkie podsumowania ofert „W skrócie” (bez klucza Claude tylko liczy)
+        if: inputs.step == 'all' || inputs.step == 'summarize' || github.event_name == 'schedule'
+        run: python -m app summarize --limit 600
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200

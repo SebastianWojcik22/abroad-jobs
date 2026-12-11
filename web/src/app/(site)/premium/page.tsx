@@ -37,6 +37,7 @@ import {
   getMinWages,
   minWageFor,
   plTitle,
+  summaryText,
   sectorMinWage,
   type CountrySetting,
 } from "@/lib/jobs";
@@ -266,7 +267,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr",
+          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, summary_tr",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -641,7 +642,7 @@ export default async function PremiumPage({
                       ],
                     ]
                   : [];
-                const quote = f?.salary_quote?.t ?? null;
+                const summary = summaryText(j);
                 const shown = [...rows.filter(([, v]) => v), ...extra];
                 const missing = rows
                   .filter(([, v]) => !v)
@@ -669,17 +670,18 @@ export default async function PremiumPage({
                     {pay.kind === "min" && (
                       <p className="s-offer__note">{t("jobs.minWage.note")}</p>
                     )}
-                    {quote ? (
-                      <figure className="s-offer__quote">
-                        <figcaption>{t("facts.quote")}</figcaption>
-                        <blockquote>„{quote}”</blockquote>
-                      </figure>
-                    ) : (
-                      original && (
-                        <p className="s-offer__note">
-                          {t("facts.original", { v: original })}
-                        </p>
-                      )
+                    {original && (
+                      <p className="s-offer__note">
+                        {t("facts.original", { v: original })}
+                      </p>
+                    )}
+                    {summary && (
+                      <p className="s-offer__summary">
+                        <span className="s-offer__summary-k">
+                          {t("facts.summary")}
+                        </span>{" "}
+                        {summary}
+                      </p>
                     )}
                     {(tag || j.experience_level === "none") && (
                       <p className="s-offer__tags">

@@ -117,16 +117,16 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 |---|---|
 | Repo | https://github.com/SebastianWojcik22/abroad-jobs (prywatne) |
 | Sekrety Actions | `SUPABASE_DB_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `KRAZ_API_KEY` |
-| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie, tłumaczenie tytułów, kontrola), Nocny przegląd ofert |
+| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie, tłumaczenie tytułów, kontrola, podsumowania „W skrócie”), Nocny przegląd ofert |
 
-## 7a. Tłumaczenia tytułów – Anthropic (Claude API)
+## 7a. Tłumaczenia tytułów i podsumowania ofert – Anthropic (Claude API)
 
 | Co | Wartość |
 |---|---|
 | Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry, np. 5 $) |
-| Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza krok „Polskie tytuły” tylko liczy oferty) |
-| Użycie | `python -m app translate` w „Zadaniach dziennych”, model Claude Sonnet 5.5, tylko tytuły z obcych źródeł |
-| Koszt | ok. 40 tytułów na zapytanie; dziennie zwykle grosze |
+| Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza kroki „Polskie tytuły” i „Podsumowania” tylko liczą oferty) |
+| Użycie | „Zadania dzienne”, model Claude Sonnet 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app summarize` (krótkie „W skrócie” na karcie oferty) |
+| Koszt | tytuły po 40, podsumowania po 20 ofert na zapytanie; pierwsze uzupełnienie wszystkich ofert ok. kilka $, potem dziennie grosze |
 
 ## 8. Panel właściciela
 

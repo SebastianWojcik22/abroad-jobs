@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export const REVIEW_TABS: ReviewStatus[] = ['pending', 'approved', 'rejected'];
@@ -81,6 +82,15 @@ const CUR_SYMBOL: Record<string, string> = { EUR: '€', PLN: 'zł' };
 export function plTitle(j: { title: string; title_tr?: { pl?: string; src?: string } | null }): string {
   const tr = j.title_tr;
   return tr?.pl && tr.src === j.title ? tr.pl : j.title;
+}
+
+/** Krótkie podsumowanie oferty („W skrócie”) w języku strony; silnik czyści je, gdy ogłoszenie się zmieni. */
+export function summaryText(
+  j: { summary_tr?: Record<string, unknown> | null },
+  locale: Locale = DEFAULT_LOCALE,
+): string | null {
+  const s = j.summary_tr?.[locale];
+  return typeof s === 'string' && s.trim() ? s.trim() : null;
 }
 
 export function accommodationKey(j: {

@@ -55,6 +55,11 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Tłumaczenie zależy od języka, nie od marki, więc trzymamy je w `jobs.title_tr` (`{"pl", "src", "by", "at"}`). `src` = tytuł źródłowy: zmiana tytułu u źródła unieważnia tłumaczenie. Tabela `job_translations` zostaje na pełne teksty marek.
 - Język tytułu rozpoznajemy bez LLM (`app/lang.py`: słowa funkcyjne opisu + lista obcych nazw stanowisk). Tłumaczy `python -m app translate` (Claude Sonnet 5.5, tylko tytuł, nic nie dopisuje). Kontrola dodaje błąd `no_pl_title`, więc klient nie zobaczy obcego tytułu.
 
+### D13. „W skrócie” zamiast zdania z ogłoszenia na karcie oferty
+- Klient widział zdanie z ogłoszenia, z którego wzięliśmy stawkę. Często było w obcym języku i wyrwane z kontekstu, więc nic mu nie mówiło. Teraz karta pokazuje bardzo krótkie podsumowanie całej oferty w języku strony (`jobs.summary_tr` = `{"src", "by", "at", "pl", …}`). Każda kolejna wersja językowa strony to nowy klucz.
+- Pisze je `python -m app summarize` (Claude Sonnet 5.5): 1–2 zdania, tylko fakty z ogłoszenia, bez kwot (stawka jest osobno), bez danych osób i kontaktów. Odpowiedź z kwotą, e-mailem, telefonem albo linkiem odrzucamy. Zmiana tytułu lub opisu przy imporcie czyści podsumowanie, a `src` (skrót tytułu i opisu) pilnuje reszty.
+- Zdanie ze stawką (`facts.salary_quote`) zostaje w silniku i w panelu jako dowód dla kontroli ofert. Klient go nie widzi.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)
