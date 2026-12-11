@@ -85,14 +85,15 @@ _NUM = (
     r"(?<![\d.,])(?:\d{1,3}(?:[ .,'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"  # 3'800 = zapis szwajcarski
 )
 _SAL = re.compile(
-    rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*(?:[-–]\s*(?P<b>{_NUM}))?\s*"
+    rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*"
+    rf"(?:[-–—]\s*(?:€|eur|chf|sek|nok|dkk)?\s*(?P<b>{_NUM}))?\s*"
     rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
     re.I,
 )
 _PERIOD = [
     (
         re.compile(
-            r"/\s*h\b|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme|per\s+time\b|i\s+timen|timelønn|kr/t\b",
+            r"/\s*h\b|/\s*godz|za\s+godz|na\s+godz|godzin|per\s+hour|/hour|hourly|stunde|/std|/\s*tim|i\s+timmen|per\s+timme|timlön|timme|per\s+time\b|i\s+timen|timelønn|kr/t\b",
             re.I,
         ),
         "hour",
@@ -138,7 +139,17 @@ _FLOOR = {("CHF", "month"): 2000, ("CHF", "hour"): 15}
 # Kwota tuż po takich słowach to dodatek albo bonus, a nie stawka („Entschädigung von bis zu CHF 600.– pro Monat”).
 _BENEFIT = re.compile(
     r"(entschädigung|zulage|bonus|prämie|zuschuss|gutschein|rabatt|vergünstigung|beitrag|beteilig|allowance"
-    r"|indemnité|prime|toeslag|vergoeding|tillegg|tillägg|ersättning|rabat)\W*(?:\w+\W+){0,4}$",
+    r"|indemnité|prime|toeslag|vergoeding|tillegg|tillägg|ersättning|rabat"
+    r"|budget|voucher|cheque|maaltijd|meal|lunch|stipend|relocation|referral|gift|geschenk|wellbeing|wellness"
+    r"|fitness|equipment|ausstattung|reimburs|erstattung|sign-on|signing)\W*(?:\w+\W+){0,4}$",
+    re.I,
+)
+# „€15 billion”, „€100K + potential” – to nie stawka.
+_MAGNITUDE = re.compile(r"^\s*(?:k\b|bn\b|billion|million|mln\b|mio\b|mrd\b|milliard|miljard|miljoen|miljon)", re.I)
+# Gdy okres zgadujemy z samej kwoty, w pobliżu musi stać słowo o płacy – inaczej to np. „€100 voucher”.
+_PAY_CTX = re.compile(
+    r"salar|salaris|gehalt|lohn|loon|\bpay\b|compensation|wage|lön|lønn|løn|vergütung|verdien|brutto|gross"
+    r"|\brange\b|\brate\b|stawk|wynagrodz|płac|zarob|zarabia|earn|netto|\bnet\b|\bod\s+\d|bezahl|inkomen|uurloon|stundenlohn|\bcao\b|\bgav\b",
     re.I,
 )
 
@@ -180,6 +191,7 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
         after = text[m.end() : m.end() + 22]  # okres musi stać tuż przy kwocie
         hits = [(mm.start(), p) for rx, p in _PERIOD if (mm := rx.search(after))]
         period = min(hits)[1] if hits else None
+        guessed = not period
         if not period:
             try:  # bez okresu: tylko gdy wysokość kwoty jednoznacznie wskazuje jeden okres
                 period = infer_period(_num(m.group("a")), currency)
@@ -202,6 +214,11 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
         if a <= 0 or not _plausible(a, currency, period):
             continue
         if _BENEFIT.search(text[max(0, m.start() - 60) : m.start()]):
+            continue
+        num_end = m.end("b") if m.group("b") else m.end("a")
+        if _MAGNITUDE.match(text[num_end : num_end + 14]):
+            continue
+        if guessed and not _PAY_CTX.search(text[max(0, m.start() - 120) : m.end() + 40]):
             continue
         if b is not None and b < a:
             a, b = b, a
