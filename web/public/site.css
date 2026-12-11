@@ -280,3 +280,13 @@ main > section { height: auto; min-height: 0; }
 /* Filtry w strefie klienta: zawijane wiersze zamiast przewijanego paska */
 .s-filters .s-tabs { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding: 0; }
 .s-filters .s-tab { height: 40px; padding: 0 14px; font-size: 14px; }
+/* podpis grupy filtrów (Doświadczenie, Kraj, Branża, Kolejność) – z aria-label, pełna szerokość wiersza */
+.s-filters .s-tabs[aria-label]::before { content: attr(aria-label); flex-basis: 100%; margin-bottom: -2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--p-muted); }
+.s-filters .s-tabs + .s-tabs { margin-top: 18px; }
+.s-filters .s-toggles { margin-top: 18px; }
+/* ikony SVG zamiast emotek */
+.s-offer__key { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.s-closed svg { display: inline-block; vertical-align: -2px; margin-right: 2px; }
+.s-gains__ico, .s-cat__ico { color: var(--s-navy); }
+.s-guarantee > span:first-child { color: #15803d; }
+.s-tabs--wrap { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding: 0; }

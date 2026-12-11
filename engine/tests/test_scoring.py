@@ -38,3 +38,13 @@ def test_quality_prefers_no_language_and_no_experience():
     assert good == Decimal("1.000")
     assert lang < good and exp < good
     assert quality_score({}) < Decimal("0.5")
+
+
+def test_monthly_pln_matches_card_amount():
+    from app.scoring import monthly_pln
+
+    # 17,33 €/h × 40 h × 52/12 × 4,25 zł = 12 768,... -> 12 800 zł (jak na karcie: zaokrąglenie do 100)
+    j = {"salary_min": Decimal("17.33"), "salary_period": "hour"}
+    assert monthly_pln(j, Decimal("4.25"), Decimal(40)) == Decimal(12800)
+    assert monthly_pln({"salary_min": None, "salary_period": "hour"}, Decimal("4.25"), Decimal(40)) is None
+    assert monthly_pln({"salary_min": Decimal(3000), "salary_period": "month"}, None, Decimal(40)) is None

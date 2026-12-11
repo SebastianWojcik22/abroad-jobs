@@ -10,10 +10,22 @@ export function accommodationText(j: Acc) {
 }
 
 export function AccommodationLine({ job, className = '' }: { job: Acc; className?: string }) {
-  const icon = job.accommodation === 'included' ? '🏠' : job.accommodation === 'paid' ? '🏠' : '❔';
+  const known = job.accommodation === 'included' || job.accommodation === 'paid';
   return (
-    <p className={className}>
-      {icon} {accommodationText(job)}
+    <p className={`flex items-center gap-1.5 ${className}`}>
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className={`size-4 shrink-0 ${known ? '' : 'opacity-40'}`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" />
+      </svg>
+      {accommodationText(job)}
     </p>
   );
 }

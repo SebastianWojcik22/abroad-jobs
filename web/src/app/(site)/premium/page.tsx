@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stripEmoji } from "@/lib/description";
 import { LoginHelp } from "@/components/LoginHelp";
 import { HARD } from "@/components/Requirements";
 import { accommodationText } from "@/components/AccommodationLine";
@@ -16,6 +17,7 @@ import {
   parseProCat,
   parseSegment,
   parseSort,
+  sortOffers,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
 import {
@@ -37,7 +39,6 @@ export const metadata: Metadata = {
 };
 
 const PAGE = 40;
-const noEmoji = (s: string) => s.replace(/^\S+ /, "");
 
 type SP = {
   sekcja?: string;
@@ -162,16 +163,13 @@ export default async function PremiumPage({
       fx.rates,
       countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
     )?.monthlyMin ?? null;
-  // proste prace: kolejność z bazy (najlepiej płatne wg progów); specjaliści: wg pensji w zł albo daty
-  const all = (light ?? [])
-    .filter((j) => j.segment === seg)
-    .map((j) => ({ ...j, monthly: pro ? monthly(j) : null }));
-  if (pro && sort === "pay")
-    all.sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1));
-  if (sort === "new")
-    all.sort((a, b) =>
-      (b.published_at ?? "").localeCompare(a.published_at ?? ""),
-    );
+  // kolejność: wg kwoty w zł widocznej na karcie albo wg daty (filters.sortOffers)
+  const all = sortOffers(
+    (light ?? [])
+      .filter((j) => j.segment === seg)
+      .map((j) => ({ ...j, monthly: monthly(j) })),
+    sort,
+  );
   const kraj = sp.kraj && countries[sp.kraj] ? sp.kraj : null;
   const zakw = sp.zakw === "1";
   const bezwym = sp.bezwym === "1";
@@ -300,7 +298,7 @@ export default async function PremiumPage({
                     aria-current={level === lv ? "page" : undefined}
                     className={`s-tab${level === lv ? " is-on" : ""}`}
                   >
-                    {noEmoji(t(`level.${lv ?? "all"}`))}
+                    {stripEmoji(t(`level.${lv ?? "all"}`))}
                     {lv && <span>{count("poziom", lv)}</span>}
                   </a>
                 ))}
@@ -352,7 +350,7 @@ export default async function PremiumPage({
                   href={href({ branza: c })}
                   className={`s-tab${cat === c ? " is-on" : ""}`}
                 >
-                  {noEmoji(t(`cat.${c}`))}
+                  {stripEmoji(t(`cat.${c}`))}
                   <span>{count("branza", c)}</span>
                 </a>
               ))}
@@ -383,24 +381,22 @@ export default async function PremiumPage({
                 ))}
               </div>
             )}
-            {pro && (
-              <div
-                className="s-tabs"
-                role="list"
-                aria-label={t("premium.f.sort")}
-              >
-                {(["pay", "new"] as const).map((o) => (
-                  <a
-                    key={o}
-                    role="listitem"
-                    href={href({ sort: o === "pay" ? undefined : o })}
-                    className={`s-tab${sort === o ? " is-on" : ""}`}
-                  >
-                    {t(`premium.sort.${o}`)}
-                  </a>
-                ))}
-              </div>
-            )}
+            <div
+              className="s-tabs"
+              role="list"
+              aria-label={t("premium.f.sort")}
+            >
+              {(["pay", "new"] as const).map((o) => (
+                <a
+                  key={o}
+                  role="listitem"
+                  href={href({ sort: o === "pay" ? undefined : o })}
+                  className={`s-tab${sort === o ? " is-on" : ""}`}
+                >
+                  {t(`premium.sort.${o}`)}
+                </a>
+              ))}
+            </div>
             <div className="s-toggles">
               {pro && (
                 <a
@@ -468,9 +464,9 @@ export default async function PremiumPage({
                       {j.category && j.category !== "other" && (
                         <span className="s-muted">
                           {" "}
-                          · {noEmoji(t(`cat.${j.category}`))}
+                          · {stripEmoji(t(`cat.${j.category}`))}
                           {j.subcategory
-                            ? ` · ${noEmoji(t(subKey(j.category, j.subcategory)!))}`
+                            ? ` · ${stripEmoji(t(subKey(j.category, j.subcategory)!))}`
                             : ""}
                         </span>
                       )}
@@ -490,7 +486,7 @@ export default async function PremiumPage({
                       j.accommodation === "included") && (
                       <span className="s-offer__tags">
                         {j.experience_level === "none" && (
-                          <span>{noEmoji(t("level.none"))}</span>
+                          <span>{stripEmoji(t("level.none"))}</span>
                         )}
                         {j.accommodation === "included" && (
                           <span>{t("site.accIncluded")}</span>

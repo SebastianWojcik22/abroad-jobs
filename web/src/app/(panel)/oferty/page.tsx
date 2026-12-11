@@ -69,7 +69,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       { count: 'exact' },
     )
     .eq('review_status', status)
-    .order(sort === 'pay' ? 'pay_score' : 'published_at', {
+    .order(sort === 'pay' ? 'monthly_pln' : 'published_at', {
       ascending: false,
       nullsFirst: false,
     })
@@ -125,12 +125,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         </Link>
       )}
 
-      <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+      <nav className="mb-3 grid grid-cols-3 gap-1.5">
         {REVIEW_TABS.map((s) => (
           <Link
             key={s}
             href={href({ status: s })}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm ${
+            className={`rounded-full px-2 py-2 text-center text-sm ${
               s === status ? 'bg-accent font-semibold text-white dark:text-black' : 'border border-border bg-card'
             }`}
           >
