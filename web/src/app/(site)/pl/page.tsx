@@ -1,12 +1,21 @@
 import type { Metadata } from 'next';
+import { Icon, isIcon, type IconName } from '@/components/Icon';
 import type { Teaser } from '@/components/site/TeaserCard';
 import { teaserPay } from '@/components/site/pay';
 import { DEFAULT_HOURS, getCountries, getFx, type CountrySetting } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
-import { LEVELS, parseLevel } from '@/lib/filters';
+import { BASIC_LEVELS, parseLevel } from '@/lib/filters';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
-import { dailyBelow, fmtInt, getCategoryCounts, getCountryOrder, getSiteStats, priceNumber, type SiteStats } from '@/components/site/stats';
+import {
+  dailyBelow,
+  fmtInt,
+  getCategoryCounts,
+  getCountryOrder,
+  getSiteStats,
+  priceNumber,
+  type SiteStats,
+} from '@/components/site/stats';
 
 export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
@@ -25,7 +34,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const ok = s && s.with_salary >= 20 && names;
   const title = ok ? t('site.title', { n: fmtInt(s.with_salary) }) : t('site.titleFallback');
   const description = ok
-    ? t('site.description', { n: fmtInt(s.with_salary), c: s.countries, names, acc: fmtInt(s.acc_included), noexp: fmtInt(s.no_experience) })
+    ? t('site.description', {
+        n: fmtInt(s.with_salary),
+        c: s.countries,
+        names,
+        acc: fmtInt(s.acc_included),
+        noexp: fmtInt(s.no_experience),
+      })
     : t('site.descriptionFallback');
   return {
     metadataBase: new URL(siteUrl()),
@@ -33,7 +48,15 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     alternates: { canonical: '/pl', languages: { 'pl-PL': '/pl', 'x-default': '/pl' } },
     robots: { index: true, follow: true },
-    openGraph: { title, description, type: 'website', locale: 'pl_PL', url: '/pl', siteName: t('site.brand'), images: ['/img/alps-1600.jpg'] },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      locale: 'pl_PL',
+      url: '/pl',
+      siteName: t('site.brand'),
+      images: ['/img/alps-1600.jpg'],
+    },
     twitter: { card: 'summary_large_image', title, description },
   };
 }
@@ -52,7 +75,14 @@ const Arrow = () => (
 );
 
 const fmtPln = (n: number) => `${(Math.round(n / 100) * 100).toLocaleString('pl-PL')} zł`;
-const noEmoji = (s: string) => s.replace(/^\S+ /, '');
+const GAIN_ICON: Record<string, IconName> = {
+  employer: 'building',
+  apply: 'link',
+  pln: 'wallet',
+  acc: 'home',
+  noexp: 'check',
+  daily: 'bell',
+};
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
   const level = parseLevel((await searchParams).level);
@@ -65,18 +95,25 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     getCategoryCounts(supabase),
     supabase.rpc('public_pro_counts'),
   ]);
-  const proTotal = ((proData as { offers: number | string }[] | null) ?? []).reduce((n, r) => n + Number(r.offers || 0), 0);
+  const proTotal = ((proData as { offers: number | string }[] | null) ?? []).reduce(
+    (n, r) => n + Number(r.offers || 0),
+    0,
+  );
   const teasers = (teaserData as Teaser[] | null) ?? [];
   const total = s?.approved ?? teasers.length;
   const { offers, offersWord } = copyFor(s);
   // liczby pokazujemy dopiero, gdy robią wrażenie; inaczej teksty bez liczb
   const big = s !== null && offers >= 20;
-  const unlock = big ? t('site.unlockN', { n: fmtInt(offers), offers: plural(offers, t('site.stat.offers')) }) : t('site.unlock');
+  const unlock = big
+    ? t('site.unlockN', { n: fmtInt(offers), offers: plural(offers, t('site.stat.offers')) })
+    : t('site.unlock');
   const hoursOf = (c: string) => countries[c]?.hours_per_week ?? DEFAULT_HOURS;
   const country = (c: string): Pick<CountrySetting, 'flag' | 'name_pl'> => countries[c] ?? { flag: '🌍', name_pl: c };
 
   const priced = teasers.map((j) => ({ j, pay: teaserPay(j, fx.rates, hoursOf(j.country)) }));
-  const best = priced.filter((p) => p.pay.kind === 'offer' && p.pay.monthly).sort((a, b) => b.pay.monthly! - a.pay.monthly!)[0];
+  const best = priced
+    .filter((p) => p.pay.kind === 'offer' && p.pay.monthly)
+    .sort((a, b) => b.pay.monthly! - a.pay.monthly!)[0];
   const counted = teasers.length < 200;
   const levelCount = (lv: string) => teasers.filter((j) => j.experience_level === lv).length;
   const shown = priced.filter(({ j }) => !level || j.experience_level === level).slice(0, CARDS);
@@ -94,9 +131,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     if (p.pay.kind === 'offer' && p.pay.monthly && p.j.category)
       catPay.set(p.j.category, Math.max(catPay.get(p.j.category) ?? 0, p.pay.monthly));
   const catTiles = cats.filter((c) => c.category !== 'other' && c.offers > 0).slice(0, CATS);
-  const h1 = best && best.pay.monthly! >= 5000 ? t('site.h1Pay', { pay: fmtPln(Math.floor(best.pay.monthly! / 1000) * 1000) }) : t('site.h1');
+  const h1 =
+    best && best.pay.monthly! >= 5000
+      ? t('site.h1Pay', { pay: fmtPln(Math.floor(best.pay.monthly! / 1000) * 1000) })
+      : t('site.h1');
   const faqA = (n: number) =>
-    n === 3 ? (s && s.no_experience >= 10 ? t('site.faq.a3', { noexp: fmtInt(s.no_experience) }) : t('site.faq.a3Fallback')) : t(`site.faq.a${n}`);
+    n === 3
+      ? s && s.no_experience >= 10
+        ? t('site.faq.a3', { noexp: fmtInt(s.no_experience) })
+        : t('site.faq.a3Fallback')
+      : t(`site.faq.a${n}`);
   const bestHourly = best ? best.pay.monthly! / ((hoursOf(best.j.country) * 52) / 12) : 0;
   const leadNames = inBase.slice(0, 3).map((c) => countries[c].name_pl);
   const rest = (s?.countries ?? 0) - leadNames.length;
@@ -119,12 +163,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     if (!tpl.includes('{n}')) return tpl;
     return n && n >= 10 ? t(`site.gain.${g}.p`, { n: fmtInt(n) }) : t(`site.gain.${g}.pFallback`);
   };
-  const gainN: Partial<Record<(typeof GAINS)[number], number>> = { acc: s?.acc_included, noexp: s?.no_experience, daily: s?.new_week };
+  const gainN: Partial<Record<(typeof GAINS)[number], number>> = {
+    acc: s?.acc_included,
+    noexp: s?.no_experience,
+    daily: s?.new_week,
+  };
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${siteUrl()}/#org`, name: t('site.brand'), url: siteUrl(), logo: `${siteUrl()}/icon.png` },
-      { '@type': 'WebSite', '@id': `${siteUrl()}/#web`, name: t('site.brand'), url: siteUrl(), inLanguage: 'pl-PL', publisher: { '@id': `${siteUrl()}/#org` } },
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl()}/#org`,
+        name: t('site.brand'),
+        url: siteUrl(),
+        logo: `${siteUrl()}/icon.png`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl()}/#web`,
+        name: t('site.brand'),
+        url: siteUrl(),
+        inLanguage: 'pl-PL',
+        publisher: { '@id': `${siteUrl()}/#org` },
+      },
       {
         '@type': 'FAQPage',
         mainEntity: FAQ.map((n) => ({
@@ -138,7 +199,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
       <header className="nav site-nav">
         <div className="wrap nav__bar">
           <a className="skip-link" href="#top">
@@ -238,7 +302,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <Arrow />
             </a>
             <p className="s-hero__note">{ctaNote}</p>
-            <p className="s-closed">🔒 {t('site.closed')}</p>
+            <p className="s-closed">
+              <Icon name="lock" size={14} /> {t('site.closed')}
+            </p>
           </div>
         </section>
 
@@ -248,8 +314,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             <h2 id="oferty-h">{t('site.offers.h2')}</h2>
             <p className="s-sub">{t('site.offers.sub')}</p>
             {counted && teasers.length > 0 && (
-              <div className="s-tabs" role="list">
-                {[null, ...LEVELS]
+              <div className="s-tabs s-tabs--wrap" role="list">
+                {[null, ...BASIC_LEVELS]
                   .filter((lv) => !lv || levelCount(lv) > 0 || level === lv)
                   .map((lv) => (
                     <a
@@ -259,7 +325,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       aria-current={level === lv ? 'page' : undefined}
                       className={`s-tab${level === lv ? ' is-on' : ''}`}
                     >
-                      {noEmoji(t(`level.${lv ?? 'all'}`))}
+                      {t(`level.${lv ?? 'all'}`)}
                       <span>{lv ? levelCount(lv) : teasers.length}</span>
                     </a>
                   ))}
@@ -276,7 +342,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                           {c.flag}
                         </span>
                         {c.name_pl}
-                        {j.category && j.category !== 'other' && <span className="s-muted"> · {noEmoji(t(`cat.${j.category}`))}</span>}
+                        {j.category && j.category !== 'other' && (
+                          <span className="s-muted"> · {t(`cat.${j.category}`)}</span>
+                        )}
                       </span>
                       <span className="s-offer__title">{j.title}</span>
                       <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
@@ -285,7 +353,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       {pay.kind === 'min' && <span className="s-offer__note">{t('jobs.minWage.note')}</span>}
                       {(j.experience_level === 'none' || j.accommodation === 'included') && (
                         <span className="s-offer__tags">
-                          {j.experience_level === 'none' && <span>{noEmoji(t('level.none'))}</span>}
+                          {j.experience_level === 'none' && <span>{t('level.none')}</span>}
                           {j.accommodation === 'included' && <span>{t('site.accIncluded')}</span>}
                         </span>
                       )}
@@ -294,7 +362,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                           <span>████████ ██████ GmbH</span>
                           <span>██████████, {c.name_pl}</span>
                         </span>
-                        <span className="s-offer__key">🔒 {t('site.reveal')}</span>
+                        <span className="s-offer__key">
+                          <Icon name="lock" size={16} /> {t('site.reveal')}
+                        </span>
                       </span>
                     </a>
                   );
@@ -303,7 +373,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                   <a className="s-offer s-offer--more" href={BUY}>
                     <span className="s-offer__count">+{waiting.toLocaleString('pl-PL')}</span>
                     <span>{t('site.waiting', { more: plural(waiting, t('site.stat.more')) })}</span>
-                    <span className="s-offer__key">🔓 {unlock}</span>
+                    <span className="s-offer__key">{unlock}</span>
                   </a>
                 )}
               </div>
@@ -322,22 +392,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <div className="s-cats">
                 {catTiles.map((c) => {
                   const label = t(`cat.${c.category}`);
-                  const ico = label.match(/^\S+(?= )/)?.[0];
+                  const ico: IconName = isIcon(c.category) ? c.category : 'briefcase';
                   const pay = catPay.get(c.category);
                   return (
                     <a key={c.category} className="s-cat" href={BUY}>
-                      {ico && (
-                        <span className="s-cat__ico" aria-hidden="true">
-                          {ico}
-                        </span>
-                      )}
-                      <span className="s-cat__name">{noEmoji(label)}</span>
+                      <span className="s-cat__ico" aria-hidden="true">
+                        <Icon name={ico} />
+                      </span>
+                      <span className="s-cat__name">{label}</span>
                       <span className="s-cat__n">
                         {fmtInt(c.offers)} {plural(c.offers, t('site.cats.offers'))}
                       </span>
-                      {pay && pay >= 3000 && <span className="s-cat__pay">{t('site.cats.pay', { pay: fmtPln(pay) })}</span>}
-                      {c.acc_included >= 5 && <span className="s-cat__tag">{t('site.cats.acc', { n: fmtInt(c.acc_included) })}</span>}
-                      {c.no_experience >= 5 && <span className="s-cat__tag">{t('site.cats.noexp', { n: fmtInt(c.no_experience) })}</span>}
+                      {pay && pay >= 3000 && (
+                        <span className="s-cat__pay">{t('site.cats.pay', { pay: fmtPln(pay) })}</span>
+                      )}
+                      {c.acc_included >= 5 && (
+                        <span className="s-cat__tag">{t('site.cats.acc', { n: fmtInt(c.acc_included) })}</span>
+                      )}
+                      {c.no_experience >= 5 && (
+                        <span className="s-cat__tag">{t('site.cats.noexp', { n: fmtInt(c.no_experience) })}</span>
+                      )}
                     </a>
                   );
                 })}
@@ -408,7 +482,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               {GAINS.map((g) => (
                 <li key={g}>
                   <span className="s-gains__ico" aria-hidden="true">
-                    {t(`site.gain.${g}.ico`)}
+                    <Icon name={GAIN_ICON[g] ?? 'check'} />
                   </span>
                   <span>
                     <b>{t(`site.gain.${g}`)}</b>
@@ -418,7 +492,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               ))}
             </ul>
             <div className="s-guarantee">
-              <span aria-hidden="true">🛡️</span>
+              <span aria-hidden="true">
+                <Icon name="shield" size={28} />
+              </span>
               <span>
                 <b>{t('site.guarantee')}</b>
                 {t('site.guarantee.p', { price: PRICE_LABEL.split('/')[0] })}
@@ -503,16 +579,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             </nav>
             <p className="s-legal">
               © {new Date().getFullYear()} {t('site.brand')} · {t('site.footer.note')} ·{' '}
-              <a href="/regulamin">{t('site.footer.terms')}</a> · <a href="/polityka-prywatnosci">{t('site.footer.privacy')}</a>
+              <a href="/regulamin">{t('site.footer.terms')}</a> ·{' '}
+              <a href="/polityka-prywatnosci">{t('site.footer.privacy')}</a>
             </p>
             <p className="s-legal">
               {t('site.credits')}{' '}
-              <a href="https://commons.wikimedia.org/wiki/File:Sunrise_over_Lauterbrunnen_valley,_Switzerland.jpg">Vavaloin</a>,{' '}
+              <a href="https://commons.wikimedia.org/wiki/File:Sunrise_over_Lauterbrunnen_valley,_Switzerland.jpg">
+                Vavaloin
+              </a>
+              ,{' '}
               <a href="https://commons.wikimedia.org/wiki/File:Fiordo_de_Geiranger_desde_Flydalsjuvet,_Noruega,_2019-09-07,_DD_59.jpg">
                 Diego Delso
               </a>
-              , Wikimedia Commons,{' '}
-              <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>
+              , Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>
             </p>
           </div>
         </div>

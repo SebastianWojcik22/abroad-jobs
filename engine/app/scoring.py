@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.classify import classify_full, place
@@ -63,6 +63,14 @@ def monthly_value(job: dict[str, Any], rate: Decimal, hours_per_week: Decimal, t
     if job.get("meals_included"):
         value += th.meals_bonus
     return value
+
+
+def monthly_pln(job: dict[str, Any], rate: Decimal | None, hours_per_week: Decimal) -> Decimal | None:
+    """Kwota miesięczna w zł z salary_min (zaokrąglona do 100) – ta sama, którą klient widzi na karcie."""
+    if job.get("salary_min") is None or not job.get("salary_period") or not rate:
+        return None
+    value = to_monthly(Decimal(str(job["salary_min"])), job["salary_period"], hours_per_week) * rate
+    return (value / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 100
 
 
 def pay_score(value: Decimal | None, th: Thresholds) -> Decimal:
@@ -148,13 +156,24 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
                 continue
             rate = rates.get(j["salary_currency"] or "")
             j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
-            val = monthly_value(j, rate, hours.get(j["country"], Decimal(40)), th) if rate else None
+            hpw = hours.get(j["country"], Decimal(40))
+            val = monthly_value(j, rate, hpw, th) if rate else None
             level, cat, reqs = reclassify(j)
             segment, level, cat, sub = place(j["title"], level, cat)
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
-                " requirements = %s, segment = %s, subcategory = %s where id = %s",
-                (pay_score(val, th), quality_score(j), level, cat, reqs, segment, sub, j["id"]),
+                " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s where id = %s",
+                (
+                    pay_score(val, th),
+                    quality_score(j),
+                    level,
+                    cat,
+                    reqs,
+                    segment,
+                    sub,
+                    monthly_pln(j, rate, hpw),
+                    j["id"],
+                ),
             )
             updated += 1
     conn.commit()

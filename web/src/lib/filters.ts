@@ -1,6 +1,17 @@
 export const LEVELS = ['none', 'some', 'specialist'] as const;
 export type Level = (typeof LEVELS)[number];
-export const CATS = ['warehouse', 'production', 'harvest', 'fish', 'hospitality', 'cleaning', 'construction', 'transport', 'care', 'other'] as const;
+export const CATS = [
+  'warehouse',
+  'production',
+  'harvest',
+  'fish',
+  'hospitality',
+  'cleaning',
+  'construction',
+  'transport',
+  'care',
+  'other',
+] as const;
 export type Cat = (typeof CATS)[number];
 
 export const parseLevel = (v?: string): Level | null => (LEVELS.includes(v as Level) ? (v as Level) : null);
@@ -35,3 +46,17 @@ export const toggle = <T extends string>(arr: readonly T[], v: T): T[] =>
 /** Etykieta podkategorii: specjalizacja IT albo branża fachowca (budowa, produkcja…). */
 export const subKey = (category: string | null, sub: string | null): string | null =>
   !sub ? null : category === 'trades' ? `cat.${sub}` : `sub.${sub}`;
+
+/**
+ * Kolejność ofert w strefie klienta. „pay”: wg kwoty miesięcznej w zł, którą klient widzi na karcie
+ * (oferty bez stawki na końcu, w kolejności z bazy). „new”: najnowsze najpierw.
+ */
+export function sortOffers<T extends { monthly: number | null; published_at: string | null }>(
+  list: readonly T[],
+  sort: Sort,
+): T[] {
+  const out = [...list];
+  if (sort === 'new') out.sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
+  else out.sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1));
+  return out;
+}
