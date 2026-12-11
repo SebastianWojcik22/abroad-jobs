@@ -32,7 +32,7 @@ from app.config import Settings
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.http import PoliteClient
 from app.sources.registry import register
-from app.sources.text import detect_accommodation, html_to_text, parse_salary
+from app.sources.text import detect_accommodation, html_to_text, parse_salary, plausible_salary
 
 log = logging.getLogger(__name__)
 
@@ -312,7 +312,9 @@ class RecruiteeSource(AtsSource):
             published=o.get("published_at"),
             deadline=o.get("close_at"),
             contract=o.get("employment_type_code"),
-            salary=salary if (salary[0] and salary[2] and salary[3]) else None,
+            salary=salary
+            if (salary[0] and salary[2] and salary[3] and plausible_salary(salary[0], salary[2], salary[3]))
+            else None,
         )
 
 
