@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.classify import classify_full, place
+from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -119,6 +120,7 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
 def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int:
     """Przelicza oceny dla aktywnych ofert (pending/approved) wg progów marki i najnowszych kursów."""
     import psycopg
+    from psycopg.types.json import Jsonb
 
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
@@ -162,7 +164,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             segment, level, cat, sub = place(j["title"], level, cat)
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
-                " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s where id = %s",
+                " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s, facts = %s,"
+                " application_deadline = coalesce(application_deadline, %s) where id = %s",
                 (
                     pay_score(val, th),
                     quality_score(j),
@@ -172,6 +175,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
                     segment,
                     sub,
                     monthly_pln(j, rate, hpw),
+                    Jsonb(merge_source_fields(extract_facts(j.get("description")), j)),
+                    deadline_from_text(j.get("description")),
                     j["id"],
                 ),
             )
