@@ -43,8 +43,8 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
       <div className="s-plan">
         <p className="s-plan__price">{amount}</p>
         <p className="s-plan__per">
-          {per ? `/${per} · ` : ''}
-          {daily ? `${t('site.daily', { n: daily })} ${t('buy.daily')} · ` : ''}
+          {per ? `/${per}, ` : ''}
+          {daily ? `${t('site.daily', { n: daily })} ${t('buy.daily')}, ` : ''}
           {t('buy.perMonth')}
         </p>
         <ul>

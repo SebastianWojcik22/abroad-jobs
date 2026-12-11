@@ -6,7 +6,7 @@ import { DM_Mono, Urbanist } from 'next/font/google';
   Strona publiczna na zestawie taste-skill (public/kit, licencja MIT w public/kit/LICENSE.txt).
   type: software · deal: hero photo (pełne zdjęcie, na prośbę właściciela), nav plain (z nav-mega bez panelu: 4 kotwice jednej strony),
   close close-type, footer footer-dark, rhythm space, buttons solid, mark initial, ground sage,
-  paleta właściciela: granat alpejski + złoto (zmiana na prośbę właściciela), pismo urbanist (Urbanist + DM Mono), moment liquid-type (sekcja #zasada).
+  paleta właściciela: biel + kobalt, kwoty na zielono (wybór właściciela z 3 propozycji, 11.12.2026), pismo urbanist (Urbanist + DM Mono), moment liquid-type (sekcja #zasada).
   Wysokości sekcji: na prośbę właściciela (telefon najpierw) sekcje mają wysokość treści, nie ekranu.
   Linki między stroną a panelem są zwykłymi <a> (pełne przeładowanie), żeby style zestawu nie
   przechodziły do panelu.
@@ -22,10 +22,12 @@ export const metadata: Metadata = {
 const KIT = ['system.css', 'ui/cards.css', 'motion/motion.css', 'backgrounds/backgrounds.css', 'layout/layout.css', 'layout/demo.css'];
 
 const tokens = `:root{
---p-bg:#fbf8f3;--p-surface:#f3ede3;--p-ink:#0f1d2b;--p-muted:#56616d;
---p-accent:#f4b740;--p-accent-ink:#1d1405;--p-action:#f4b740;--p-action-ink:#1d1405;
---p-inv-bg:#0f1d2b;--p-inv-surface:#16283a;--p-inv-ink:#f7f3ec;--p-inv-muted:#a9b4bf;
---p-inv-accent:#f4b740;--p-inv-accent-ink:#1d1405;--p-inv-action:#f4b740;--p-inv-action-ink:#1d1405;
+--p-bg:#f4f6fa;--p-surface:#e9eef6;--p-ink:#0d1526;--p-muted:#566074;
+--p-accent:#2346e8;--p-accent-ink:#ffffff;--p-action:#2346e8;--p-action-ink:#ffffff;
+--p-inv-bg:#0d1526;--p-inv-surface:#16213a;--p-inv-ink:#f2f5fb;--p-inv-muted:#a3adc2;
+--p-inv-accent:#7c9bff;--p-inv-accent-ink:#0b1020;--p-inv-action:#7c9bff;--p-inv-action-ink:#0b1020;
+--s-acc:#2346e8;--s-acc-ink:#ffffff;--s-acc-soft:#e3e9ff;--s-acc-deep:#1a35b8;--s-hi:#9db4ff;
+--s-dark:#0d1526;--s-shade:#0a1020;--s-pay:#15803d;--s-eyebrow:#2346e8;--s-line:rgb(13 21 38/.1);
 --font-display:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-text:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-mono:${dmMono.style.fontFamily},ui-monospace,Menlo,Consolas,monospace;
