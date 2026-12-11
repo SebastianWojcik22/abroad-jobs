@@ -37,7 +37,7 @@ Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunk
    - nie ma e-maili, telefonów, linków ani emoji;
    - tekst jest po polsku i nie zawiera obcych słów (obcy termin wolno zostawić tylko w nawiasie po polskim);
    - **każda liczba w opisie stoi w oryginale**, więc AI nie może zmienić stawki, godzin ani dopisać kwoty za zakwaterowanie.
-3. **Niezależny kontroler (AI, osobne zapytanie).** Porównuje opis z oryginałem punkt po punkcie. Sprawdza:
+3. **Dwie niezależne kontrole AI (osobne zapytania, druga nie widzi wyniku pierwszej).** Porównuje opis z oryginałem punkt po punkcie. Sprawdza:
    - czy nic nie dopisano;
    - czy niczemu nie zaprzeczono;
    - czy tytuł to stanowisko;
@@ -78,8 +78,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 19 | …który przeszedł obie kontrole z pkt 4 | `pl_content_failed` |
 | 20 | Nocny przegląd nie zgłosił problemu (pkt 6) | `spot_salary_missing` |
 
-- Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**.
-- Wyjątek dotyczy warunków 14 i 18. Taka oferta zostaje na stronie, bo poprawiony tytuł i opis dojdą w nocy.
+- Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**. Nie ma wyjątków: bez sprawdzonego opisu nie ma oferty na stronie (decyzja właściciela, 12.2026).
 - Ofert ustawionych ręcznie w panelu automat nie zmienia.
 
 ## 6. Nocny przegląd (`app spotcheck`)
@@ -90,7 +89,7 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 ## Ile razy oferta jest sprawdzana
 1. Odczyt stawki przy pobraniu (kod).
 2. Kontrola opisu w kodzie przy każdym podejściu, a potem codziennie dla każdej oferty na stronie.
-3. Niezależny kontroler AI przy każdym podejściu, a potem ponownie co kilkanaście dni (100 opisów dziennie).
+3. Dwie niezależne kontrole AI przy każdym podejściu, a potem ponownie co kilkanaście dni (100 opisów dziennie).
 4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
 5. Losowy nocny przegląd na stronie źródła.
 

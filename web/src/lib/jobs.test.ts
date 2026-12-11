@@ -26,7 +26,7 @@ describe('plTitle / localContent', () => {
         { k: 'duties', items: ['Kompletowanie zamówień'] },
         { k: 'reklama', items: ['x'] },
       ],
-      check: { ok: true },
+      check: { ok: true, checks: 2 },
     };
     expect(localContent({ content_tr: { src: 'x', pl: ok } })).toEqual({
       summary: 'Kompletowanie zamówień w Raalte.',

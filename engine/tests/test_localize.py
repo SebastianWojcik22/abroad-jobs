@@ -61,7 +61,7 @@ def test_code_checks_catch_invented_numbers_money_contacts_language():
 
 
 def test_content_follows_current_ad():
-    job = dict(JOB, content_tr={"src": src_hash(JOB), "pl": {**clean_draft(GOOD), "check": {"ok": True}}})
+    job = dict(JOB, content_tr={"src": src_hash(JOB), "pl": {**clean_draft(GOOD), "check": {"ok": True, "checks": 2}}})
     assert content_status(job) == "ok" and content_status(job, "de") == "missing"
     job["content_tr"]["pl"]["check"]["ok"] = False
     assert content_status(job) == "failed"
@@ -159,7 +159,7 @@ def test_localize_and_review_on_db(pg_conn):
     assert any(p["id"] == ids["a"] and p["feedback"][0].startswith("liczby: 16,50") for p in retry)
     with pg_conn.cursor() as cur:
         _, tr, title_tr, _ = get(cur, ids["a"])
-        assert tr["pl"]["check"] == {**tr["pl"]["check"], "ok": True, "rounds": 2, "issues": []}
+        assert tr["pl"]["check"] == {**tr["pl"]["check"], "ok": True, "rounds": 2, "issues": [], "checks": 2}
         assert title_tr["pl"] == "Kompletowanie zamówień – magazyn w Venlo"  # obcy tytuł -> sprawdzony polski
         _, tr, _, _ = get(cur, ids["b"])
         assert tr["pl"]["check"]["ok"] is False and tr["pl"]["check"]["issues"]
@@ -170,7 +170,7 @@ def test_localize_and_review_on_db(pg_conn):
         st, _, _, chk = get(cur, ids["b"])
         assert st == "pending" and "pl_content_failed" in chk["fails"]  # opis z błędem -> cofnięta
         st, _, _, chk = get(cur, ids["d"])
-        assert st == "approved" and chk["fails"] == ["no_pl_content"]  # opis dojdzie – zostaje
+        assert st == "pending" and chk["fails"] == ["no_pl_content"]  # bez opisu nie ma jej na stronie
 
     # ponowna próba opisu, który nie przeszedł (z uwagami z poprzedniej), najwyżej MAX_ATTEMPTS razy
     res = localize_jobs(pg_conn, client, limit=2)  # D (brak opisu) przed B (ponowna próba)
@@ -184,7 +184,7 @@ def test_localize_and_review_on_db(pg_conn):
     # ponowna kontrola opisu, który już jest na stronie: kontroler znajduje błąd -> oferta schodzi ze strony
     client.bad.add(ids["a"])
     rc = recheck_jobs(pg_conn, client, limit=10)
-    assert (rc.checked, rc.failed, rc.still_ok) == (2, 1, 1)  # A z błędem, D bez
+    assert (rc.checked, rc.failed, rc.still_ok) == (1, 1, 0)  # tylko oferty ze strony (D czeka na kontrolę ofert)
     with pg_conn.cursor() as cur:
         _, tr, _, _ = get(cur, ids["a"])
         assert tr["pl"]["check"]["ok"] is False and tr["pl"]["check"]["failed_on"] == "recheck"

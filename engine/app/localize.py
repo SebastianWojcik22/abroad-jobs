@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -188,7 +189,11 @@ def content_status(job: dict[str, Any], lang: str = "pl") -> str:
     loc = content_for(job, lang)
     if loc is None:
         return "missing"
-    return "ok" if (loc.get("check") or {}).get("ok") else "failed"
+    chk = loc.get("check") or {}
+    if not chk.get("ok"):
+        return "failed"
+    # do publikacji: kod + dwie niezależne kontrole AI (przy opisie albo pierwsza + ponowna kontrola)
+    return "ok" if (chk.get("checks") or 1) >= 2 or (chk.get("rechecks") or 0) >= 1 else "missing"
 
 
 def _num_forms(tok: str) -> set[str]:
@@ -323,7 +328,15 @@ def draft_batch(client, jobs: list[dict[str, Any]], feedback: dict[str, list[str
     return {it["id"]: clean_draft(it) for it in items if it.get("id") in ids}
 
 
-def check_batch(client, pairs: list[tuple[dict[str, Any], dict[str, Any]]], lang: str, usage) -> dict:
+SECOND_CHECK = (
+    "\nTo druga, niezależna kontrola tej samej wersji. Nie ufaj poprzedniej. Sprawdź szczególnie: każdą kwotę, "
+    "walutę, okres i brutto/netto; czy tytuł jest nazwą stanowiska; czy nie ma obcych słów i niczego dopisanego."
+)
+
+
+def check_batch(
+    client, pairs: list[tuple[dict[str, Any], dict[str, Any]]], lang: str, usage, second: bool = False
+) -> dict:
     payload = [
         {
             "id": str(j["id"]),
@@ -337,7 +350,7 @@ def check_batch(client, pairs: list[tuple[dict[str, Any], dict[str, Any]]], lang
         }
         for j, d in pairs
     ]
-    system = CHECK_SYSTEM.format(**LANGS[lang])
+    system = CHECK_SYSTEM.format(**LANGS[lang]) + (SECOND_CHECK if second else "")
     items = call_items(client, system, payload, CHECK_SCHEMA, max_tokens=6000, what="Kontrola opisów", usage=usage)
     ids = {p["id"] for p in payload}
     out: dict[str, list[str]] = {}
@@ -512,12 +525,38 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
     return res
 
 
+WORKERS = 4  # równoległe zapytania do API
+
+
+def _parallel(fn, batches, res) -> tuple[dict, bool]:
+    """fn(batch, usage) dla paczek równolegle; zwraca (połączone wyniki, czy API przestało odpowiadać)."""
+    import anthropic
+
+    out: dict = {}
+    down = False
+
+    def one(b):
+        u: dict[str, int] = {}
+        try:
+            return fn(b, u), u, False
+        except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+            log.error("Claude: błąd API: %s", e)
+            return {}, u, True
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        for got, u, err in ex.map(one, batches):
+            out.update(got)
+            down = down or err
+            for k, v in u.items():
+                res.usage[k] = res.usage.get(k, 0) + v
+    return out, down
+
+
 def _batches(xs: list[Any], n: int) -> list[list[Any]]:
     return [xs[i : i + n] for i in range(0, len(xs), n)]
 
 
 def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl") -> LocalizeResult:
-    import anthropic
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -549,14 +588,10 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
                 break
             res.rounds = rnd
             feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
-            got: dict[str, dict[str, Any]] = {}
-            for batch in _batches(left, BATCH):
-                try:
-                    got.update(draft_batch(client, batch, feedback, lang, res.usage))
-                except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-                    log.error("Opisy: błąd API: %s", e)
-                    api_down = True
-                    break
+            got, down = _parallel(
+                lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res
+            )
+            api_down = api_down or down
             to_check = []
             for j in left:
                 jid = str(j["id"])
@@ -567,18 +602,19 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
                 issues[jid] = draft_issues(j, got[jid], lang)
                 if not issues[jid]:
                     to_check.append((j, got[jid]))
-            checked: dict[str, list[str]] = {}
-            for batch in _batches(to_check, BATCH):
-                if api_down:
+            # dwie niezależne kontrole AI: druga tylko dla opisów, które przeszły pierwszą
+            for second in (False, True):
+                if api_down or not to_check:
                     break
-                try:
-                    checked.update(check_batch(client, batch, lang, res.usage))
-                except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-                    log.error("Kontrola opisów: błąd API: %s", e)
-                    api_down = True
-            for j, _ in to_check:
-                jid = str(j["id"])
-                issues[jid] = checked.get(jid, [NO_ANSWER])
+                checked, down = _parallel(
+                    lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
+                    _batches(to_check, BATCH),
+                    res,
+                )
+                api_down = api_down or down
+                for j, _ in to_check:
+                    issues[str(j["id"])] = checked.get(str(j["id"]), [NO_ANSWER])
+                to_check = [(j, d) for j, d in to_check if not issues[str(j["id"])]]
             left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
 
         at = datetime.now(UTC).isoformat(timespec="seconds")
@@ -593,6 +629,7 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
                 "issues": issues.get(jid, []),
                 "rounds": rounds[jid],
                 "attempts": attempts[jid],
+                "checks": 2 if ok else None,
                 "by": MODEL,
                 "at": at,
             }

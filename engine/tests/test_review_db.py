@@ -18,7 +18,7 @@ def content(desc, ok=True):
         "title": TITLE,
         "summary": "Praca w magazynie w Venlo przy kompletowaniu zamówień.",
         "sections": [{"k": "duties", "items": ["Kompletowanie zamówień"]}],
-        "check": {"ok": ok},
+        "check": {"ok": ok, "checks": 2},
     }
     return {"src": src_hash({"title": TITLE, "description": desc}), "pl": loc}
 
@@ -51,7 +51,7 @@ def test_decide():
     assert decide("pending", True, []) == "pending"
     # sam brak opisu w języku strony blokuje nowe oferty, ale nie cofa zatwierdzonych
     assert decide("pending", False, ["no_pl_content"]) == "pending"
-    assert decide("approved", False, ["no_pl_content"]) == "approved"
+    assert decide("approved", False, ["no_pl_content"]) == "pending"  # na stronie tylko po pełnej kontroli
     assert decide("approved", False, ["pl_content_failed"]) == "pending"
 
 
