@@ -1,6 +1,6 @@
 """Wspólne wywołanie Claude z odpowiedzią w JSON: lista {id, …} dla paczki ofert.
 
-Używają go tłumaczenie tytułów (app/translate.py) i krótkie podsumowania ofert (app/summary.py).
+Używają go tłumaczenie tytułów (app/translate.py) oraz opis oferty i jego kontrola (app/localize.py).
 Odmowa modelu: włączony serwerowy fallback na inny model; gdy i tak brak odpowiedzi – pusta lista.
 """
 
@@ -37,9 +37,19 @@ def items_schema(field: str) -> dict[str, Any]:
 
 
 def call_items(
-    client, system: str, payload: list[dict[str, Any]], schema: dict[str, Any], *, max_tokens: int, what: str
+    client,
+    system: str,
+    payload: list[dict[str, Any]],
+    schema: dict[str, Any],
+    *,
+    max_tokens: int,
+    what: str,
+    usage: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Jedno zapytanie; zwraca listę `items` (pustą przy odmowie, ucięciu albo nieczytelnej odpowiedzi)."""
+    """Jedno zapytanie; zwraca listę `items` (pustą przy odmowie, ucięciu albo nieczytelnej odpowiedzi).
+
+    `usage` (opcjonalnie) sumuje tokeny wejścia i wyjścia – licznik kosztu w raporcie przebiegu.
+    """
     resp = client.beta.messages.create(
         model=MODEL,
         max_tokens=max_tokens,
@@ -49,6 +59,10 @@ def call_items(
         system=system,
         messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     )
+    u = getattr(resp, "usage", None)
+    if usage is not None and u is not None:
+        usage["input_tokens"] = usage.get("input_tokens", 0) + (getattr(u, "input_tokens", 0) or 0)
+        usage["output_tokens"] = usage.get("output_tokens", 0) + (getattr(u, "output_tokens", 0) or 0)
     if resp.stop_reason in ("refusal", "max_tokens"):
         log.warning("%s przerwane (%s), request %s", what, resp.stop_reason, resp._request_id)
         return []

@@ -37,13 +37,13 @@ _FOREIGN_TITLE = re.compile(
 )
 
 
-def _counts(text: str) -> tuple[int, int]:
+def word_counts(text: str) -> tuple[int, int]:
     words = [w.lower() for w in _WORD.findall(text)]
     return sum(w in _PL_WORDS for w in words), sum(w in _OTHER_WORDS for w in words)
 
 
 def text_is_polish(text: str) -> bool:
-    pl, other = _counts(text[:4000])
+    pl, other = word_counts(text[:4000])
     return pl >= 3 and pl > other * 1.5
 
 
@@ -60,7 +60,7 @@ def title_is_polish(title: str, description: str | None) -> bool:
         return True
     if len(desc) >= 200:
         return text_is_polish(desc)
-    pl, other = _counts(t)
+    pl, other = word_counts(t)
     return pl > 0 and other == 0
 
 

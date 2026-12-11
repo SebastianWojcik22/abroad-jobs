@@ -117,16 +117,16 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 |---|---|
 | Repo | https://github.com/SebastianWojcik22/abroad-jobs (prywatne) |
 | Sekrety Actions | `SUPABASE_DB_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `KRAZ_API_KEY` |
-| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie, tłumaczenie tytułów, kontrola, podsumowania „W skrócie”), Nocny przegląd ofert |
+| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie, tłumaczenie tytułów, opis oferty po polsku z kontrolą, kontrola ofert), Nocny przegląd ofert |
 
-## 7a. Tłumaczenia tytułów i podsumowania ofert – Anthropic (Claude API)
+## 7a. Tłumaczenia i opisy ofert z kontrolą – Anthropic (Claude API)
 
 | Co | Wartość |
 |---|---|
-| Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry, np. 5 $) |
-| Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza kroki „Polskie tytuły” i „Podsumowania” tylko liczą oferty) |
-| Użycie | „Zadania dzienne”, model Claude Sonnet 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app summarize` (krótkie „W skrócie” na karcie oferty) |
-| Koszt | tytuły po 40, podsumowania po 20 ofert na zapytanie; pierwsze uzupełnienie wszystkich ofert ok. kilka $, potem dziennie grosze |
+| Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry: na start ok. 40 $ (uzupełnienie opisów), potem ok. 60 $ miesięcznie) |
+| Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza kroki „Polskie tytuły” i „Opis oferty” tylko liczą oferty, a nowe oferty nie są publikowane) |
+| Użycie | „Zadania dzienne”, model Claude Sonnet 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
+| Koszt | opis + kontrola ok. 0,02 $ za ofertę (2 zapytania, czasem poprawka); pierwsze uzupełnienie ok. 1 400 ofert ≈ 25–30 $, potem ok. 100 nowych ofert dziennie ≈ 2 $/dzień. Dokładne zużycie tokenów: log kroku („usage”) |
 
 ## 8. Panel właściciela
 

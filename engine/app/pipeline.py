@@ -109,8 +109,9 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
             values (%s, %s, %s, {", ".join(["%s"] * len(JOB_COLUMNS))}, now())
             on conflict (dedup_hash) do update set {sets}, raw_job_id = excluded.raw_job_id,
               last_verified_at = now(),
-              summary_tr = case when jobs.title is distinct from excluded.title
-                or jobs.description is distinct from excluded.description then null else jobs.summary_tr end
+              content_tr = case when jobs.title is distinct from excluded.title
+                or jobs.description is distinct from excluded.description
+                or jobs.salary_raw_text is distinct from excluded.salary_raw_text then null else jobs.content_tr end
             returning id, (xmax = 0) as inserted""",
         [job.dedup_hash, source_id, raw_id, *values],
     )

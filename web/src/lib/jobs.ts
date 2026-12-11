@@ -84,13 +84,37 @@ export function plTitle(j: { title: string; title_tr?: { pl?: string; src?: stri
   return tr?.pl && tr.src === j.title ? tr.pl : j.title;
 }
 
-/** Krótkie podsumowanie oferty („W skrócie”) w języku strony; silnik czyści je, gdy ogłoszenie się zmieni. */
-export function summaryText(
-  j: { summary_tr?: Record<string, unknown> | null },
+/** Sekcje opisu oferty w kolejności na karcie (silnik: engine/app/localize.py SECTIONS). */
+export const CONTENT_SECTIONS = ['duties', 'requirements', 'offer', 'details'] as const;
+export type ContentSection = { k: (typeof CONTENT_SECTIONS)[number]; items: string[] };
+export type LocalContent = {
+  title?: string;
+  summary?: string;
+  sections?: { k: string; items: string[] }[];
+  check?: { ok?: boolean; issues?: string[]; rounds?: number; at?: string };
+};
+type WithContent = { content_tr?: Record<string, unknown> | null };
+
+/** Opis oferty w języku strony z wynikiem kontroli – także niezaliczony (panel). Silnik czyści go po zmianie ogłoszenia. */
+export function rawContent(j: WithContent, locale: Locale = DEFAULT_LOCALE): LocalContent | null {
+  const v = j.content_tr?.[locale];
+  return v && typeof v === 'object' ? (v as LocalContent) : null;
+}
+
+/** Opis dla klienta: tylko taki, który przeszedł kontrolę; nieznane sekcje i puste punkty pomijamy. */
+export function localContent(
+  j: WithContent,
   locale: Locale = DEFAULT_LOCALE,
-): string | null {
-  const s = j.summary_tr?.[locale];
-  return typeof s === 'string' && s.trim() ? s.trim() : null;
+): { summary: string | null; sections: ContentSection[] } | null {
+  const loc = rawContent(j, locale);
+  if (!loc?.check?.ok) return null;
+  const sections = CONTENT_SECTIONS.map((k) => {
+    const sec = (loc.sections ?? []).find((x) => x?.k === k);
+    const items = (sec?.items ?? []).filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+    return { k, items };
+  }).filter((x) => x.items.length > 0);
+  const summary = typeof loc.summary === 'string' && loc.summary.trim() ? loc.summary.trim() : null;
+  return summary || sections.length ? { summary, sections } : null;
 }
 
 export function accommodationKey(j: {

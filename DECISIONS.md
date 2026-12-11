@@ -55,10 +55,20 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Tłumaczenie zależy od języka, nie od marki, więc trzymamy je w `jobs.title_tr` (`{"pl", "src", "by", "at"}`). `src` = tytuł źródłowy: zmiana tytułu u źródła unieważnia tłumaczenie. Tabela `job_translations` zostaje na pełne teksty marek.
 - Język tytułu rozpoznajemy bez LLM (`app/lang.py`: słowa funkcyjne opisu + lista obcych nazw stanowisk). Tłumaczy `python -m app translate` (Claude Sonnet 5.5, tylko tytuł, nic nie dopisuje). Kontrola dodaje błąd `no_pl_title`, więc klient nie zobaczy obcego tytułu.
 
-### D13. „W skrócie” zamiast zdania z ogłoszenia na karcie oferty
-- Klient widział zdanie z ogłoszenia, z którego wzięliśmy stawkę. Często było w obcym języku i wyrwane z kontekstu, więc nic mu nie mówiło. Teraz karta pokazuje bardzo krótkie podsumowanie całej oferty w języku strony (`jobs.summary_tr` = `{"src", "by", "at", "pl", …}`). Każda kolejna wersja językowa strony to nowy klucz.
-- Pisze je `python -m app summarize` (Claude Sonnet 5.5): 1–2 zdania, tylko fakty z ogłoszenia, bez kwot (stawka jest osobno), bez danych osób i kontaktów. Odpowiedź z kwotą, e-mailem, telefonem albo linkiem odrzucamy. Zmiana tytułu lub opisu przy imporcie czyści podsumowanie, a `src` (skrót tytułu i opisu) pilnuje reszty.
-- Zdanie ze stawką (`facts.salary_quote`) zostaje w silniku i w panelu jako dowód dla kontroli ofert. Klient go nie widzi.
+### D13. Opis oferty w języku strony + warstwa kontroli przed publikacją
+- Klient widział zdanie z ogłoszenia, z którego wzięliśmy stawkę. Często było w obcym języku i bez kontekstu. Teraz karta pokazuje opis w języku strony: tytuł, „W skrócie” (1–2 zdania) i sekcje w punktach według szablonu: zadania, wymagania, co oferuje pracodawca, ważne informacje. Opis firmy, ogólniki, RODO, dane osób i kontakty są usuwane. Zapis: `jobs.content_tr` = `{"src", "<język>": {"title", "summary", "sections", "check"}}`. Każda kolejna wersja językowa strony to nowy klucz.
+- Kontrola przed publikacją (`python -m app localize`, Claude Sonnet 5.5):
+  1. szkic;
+  2. kontrola w kodzie: szablon, język, brak kontaktów, każda liczba z opisu musi stać w ogłoszeniu;
+  3. niezależny kontroler (osobne zapytanie) porównuje opis i naszą stawkę (kwota, waluta, okres, brutto/netto) ze źródłem;
+  4. uwagi z 2. i 3. wracają do szkicu, najwyżej 2 podejścia.
+- Kontrola ofert (`app review`):
+  - nowa oferta zostaje zatwierdzona tylko z opisem, który przeszedł (`no_pl_content`);
+  - opis, który nie przeszedł, cofa ofertę do przejrzenia (`pl_content_failed`); uwagi kontrolera widać w panelu;
+  - zatwierdzonych ofert sam brak opisu nie cofa, bo opis dojdzie w nocy.
+- Zmiana tytułu, opisu albo pola stawki przy imporcie czyści opis, a `src` pilnuje reszty. Przeliczenie stawki na zł zostaje w kodzie (kursy NBP), bez LLM.
+- Zdanie ze stawką (`facts.salary_quote`) zostaje w silniku i panelu jako dowód dla kontroli. Klient go nie widzi.
+- Koszt: wynik przebiegu zawiera licznik tokenów (`usage`). Pełne porównanie ze źródłem to ok. 2 zapytania na ofertę.
 
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 

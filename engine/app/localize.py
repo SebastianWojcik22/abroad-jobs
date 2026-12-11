@@ -1,0 +1,463 @@
+"""Opis oferty w języku strony + kontrola przed publikacją (python -m app localize).
+
+Dla każdej oferty, która poza opisem przechodzi kontrolę (app.verify), albo jest już zatwierdzona:
+1. Przygotowanie (Claude): tytuł, „W skrócie” (1–2 zdania) i sekcje w punktach według szablonu
+   (zadania, wymagania, co oferuje pracodawca, ważne informacje). Tylko treść ogłoszenia, bez opisu firmy
+   i ogólników, bez danych osób i kontaktów.
+2. Kontrola w kodzie: szablon (sekcje, liczba i długość punktów), język strony, brak kontaktów,
+   każda liczba z opisu musi stać w ogłoszeniu (model nie może „poprawić” kwoty ani godzin).
+3. Kontrola niezależnym zapytaniem (Claude jako kontroler): opis ze źródłem punkt po punkcie
+   + stawka odczytana przez nasz system (kwota, waluta, okres, brutto/netto).
+4. Błędy z 2. i 3. wracają do kroku 1 jako uwagi; najwyżej MAX_ROUNDS podejść.
+Wynik w `jobs.content_tr` = {"src", "<język>": {"title", "summary", "sections", "check"}}; `check.ok` = przeszło.
+Kontrola ofert (app.review) zatwierdza tylko oferty z opisem, który przeszedł; klient widzi wyłącznie taki opis.
+Zmiana tytułu, opisu albo pola stawki u źródła czyści opis (import), a `src` pilnuje reszty.
+Bez klucza ANTHROPIC_API_KEY polecenie tylko liczy, ile ofert czeka.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from app.lang import title_is_polish, word_counts
+from app.llm import MODEL, call_items
+
+log = logging.getLogger(__name__)
+
+# języki strony (web/locales/<locale>/) -> jak poprosić model o ten język; nowa wersja językowa = nowy wpis
+LANGS: dict[str, dict[str, str]] = {"pl": {"write": "po polsku", "name": "polska"}}
+SECTIONS = ("duties", "requirements", "offer", "details")  # kolejność na karcie; nagłówki: web/locales content.*
+MAX_ITEMS = 8
+ITEM_MAX = 200
+SUMMARY_MAX = 220
+TOTAL_MAX = 2600
+TEXT_CHARS = 6000
+BATCH = 4
+MAX_ROUNDS = 2
+# te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
+CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed"}
+NO_ANSWER = "kontroler nie odpowiedział"
+
+DRAFT_SYSTEM = (
+    "Przygotowujesz ogłoszenia o pracę za granicą dla portalu z ofertami pracy. Odbiorca: osoba z Polski "
+    "szukająca pracy za granicą. Pisz {write}.\n"
+    "Dla każdej oferty z wejścia zwróć:\n"
+    "- title: nazwa stanowiska; jeśli tytuł już jest w tym języku, zostaw go. Usuń oznaczenia płci "
+    "typu (m/w/d), (m/k/n). Nazwy firm, miejscowości i technologii bez zmian.\n"
+    "- summary: 1–2 zdania, najwyżej 180 znaków: na czym polega praca i gdzie + 1–2 najważniejsze warunki. "
+    "Bez kwot.\n"
+    "- sections: tylko sekcje, które mają treść w ogłoszeniu, w tej kolejności:\n"
+    "  duties – zadania na stanowisku;\n"
+    "  requirements – wymagania pracodawcy;\n"
+    "  offer – co oferuje pracodawca: wynagrodzenie i dodatki dokładnie jak w ogłoszeniu (kwota, waluta, "
+    "za godzinę/tydzień/miesiąc, brutto/netto), zakwaterowanie, dojazd, umowa, benefity;\n"
+    "  details – ważne informacje praktyczne: miejsce pracy, godziny i zmiany, start, czas trwania, "
+    "przebieg rekrutacji.\n"
+    "  Każda sekcja to krótkie punkty (do 150 znaków, najwyżej 8 punktów).\n"
+    "Zasady:\n"
+    "- Tłumacz wiernie. Niczego nie dopisuj, nie zgaduj i nie uogólniaj; czego nie ma w ogłoszeniu – pomiń.\n"
+    "- Kwoty, liczby i daty przepisuj dokładnie jak w ogłoszeniu (wolno zmienić tylko zapis, np. przecinek "
+    "dziesiętny). Nie przeliczaj walut i nie licz niczego sam.\n"
+    "- Pomiń opis firmy (kim jesteśmy, misja, historia), ogólniki, klauzule o danych osobowych, zachęty "
+    "i formułki rekrutacyjne. Zostaw samo sedno oferty.\n"
+    "- Bez imion i nazwisk, telefonów, e-maili i linków. Zamiast „wyślij CV do Anny” napisz "
+    "„Zgłoszenia przez stronę ogłoszenia”.\n"
+    "- Bez ocen i słów reklamowych, bez wykrzykników i emoji.\n"
+    "- Jeśli oferta ma pole feedback, poprzednia wersja miała te błędy – popraw je wszystkie.\n"
+    "Zwróć wynik dla każdego id z wejścia."
+)
+
+CHECK_SYSTEM = (
+    "Jesteś niezależnym kontrolerem jakości portalu z ofertami pracy. Dla każdej oferty dostajesz ogłoszenie "
+    "źródłowe (source), stawkę odczytaną przez nasz system (salary) i przygotowaną wersję {name} (draft). "
+    "Porównaj draft ze źródłem punkt po punkcie.\n"
+    "Zgłoś problem, gdy:\n"
+    "1. draft zawiera coś, czego nie ma w źródle, albo coś, co przeczy źródłu (kwota, waluta, okres, "
+    "brutto/netto, zakwaterowanie, umowa, godziny, wymagania, miejsce);\n"
+    "2. tytuł nie oddaje stanowiska ze źródła;\n"
+    "3. pominięto ważny fakt ze źródła: wynagrodzenie, zakwaterowanie, dojazd, wymagany język, prawo jazdy "
+    "lub uprawnienia, godziny pracy;\n"
+    "4. salary nie zgadza się ze źródłem (inna kwota, waluta, okres albo brutto/netto) – napisz to z prefiksem "
+    "„salary:”;\n"
+    "5. tekst nie jest w języku: {name}, albo zawiera opis firmy, ogólniki, imiona i nazwiska, telefony, "
+    "e-maile lub linki.\n"
+    "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu.\n"
+    "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
+    "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
+    "ok = true tylko wtedy, gdy nie ma żadnego problemu. Zwróć wynik dla każdego id z wejścia."
+)
+
+DRAFT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "k": {"type": "string", "enum": list(SECTIONS)},
+                                "items": {"type": "array", "items": {"type": "string"}},
+                            },
+                            "required": ["k", "items"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["id", "title", "summary", "sections"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["items"],
+    "additionalProperties": False,
+}
+
+CHECK_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "ok": {"type": "boolean"},
+                    "issues": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["id", "ok", "issues"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["items"],
+    "additionalProperties": False,
+}
+
+_WS = re.compile(r"\s+")
+_CUR = r"€|£|\$|zł|eur|pln|kr|nok|sek|dkk|chf|gbp|usd"
+_MONEY = re.compile(
+    rf"\d[\d\s.,]*\s?(?:{_CUR})(?![a-ząćęłńóśźż])|(?:€|£|\$|eur|pln|nok|sek|dkk|chf)\s?\d", re.IGNORECASE
+)
+_CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://|www\.|\+?\d[\d\s-]{7,}\d", re.IGNORECASE)
+_NUM = re.compile(r"\d+(?:[.,\u0020\u00a0\u202f']\d+)*")
+_EMOJI = re.compile("[\U0001f000-\U0001faff☀-➿]")
+PER = {"hour": "godz.", "day": "dzień", "week": "tydz.", "month": "mies.", "year": "rok"}
+
+
+def src_hash(job: dict[str, Any]) -> str:
+    raw = f"{job.get('title') or ''}\n{job.get('description') or ''}\n{job.get('salary_raw_text') or ''}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def content_for(job: dict[str, Any], lang: str = "pl") -> dict[str, Any] | None:
+    """Opis w danym języku dla obecnej wersji ogłoszenia (także ten, który nie przeszedł kontroli)."""
+    tr = job.get("content_tr") or {}
+    loc = tr.get(lang)
+    return loc if isinstance(loc, dict) and tr.get("src") == src_hash(job) else None
+
+
+def content_status(job: dict[str, Any], lang: str = "pl") -> str:
+    """'ok' – opis przeszedł kontrolę; 'failed' – nie przeszedł; 'missing' – brak albo nieaktualny."""
+    loc = content_for(job, lang)
+    if loc is None:
+        return "missing"
+    return "ok" if (loc.get("check") or {}).get("ok") else "failed"
+
+
+def _num_forms(tok: str) -> set[str]:
+    """Możliwe odczyty liczby: 15,90 / 15.90 -> 15.9; 1,500 -> 1.5 albo 1500; 06 -> 6."""
+    out: set[str] = set()
+    plain = re.sub(r"[\s\u00a0\u202f']", "", tok)
+    for cand in (plain.replace(",", "."), plain.replace(",", "").replace(".", "")):
+        if cand.count(".") > 1:
+            continue
+        try:
+            out.add(format(Decimal(cand).normalize(), "f"))
+        except InvalidOperation:
+            continue
+    return out
+
+
+def _numbers(text: str) -> list[tuple[str, set[str]]]:
+    return [(m.group(0), _num_forms(m.group(0))) for m in _NUM.finditer(text or "")]
+
+
+def _known_numbers(text: str) -> set[str]:
+    """Liczby z ogłoszenia: całe zapisy i ich części (01.03.2027 -> też 1, 3, 2027; 06:00 -> 6, 0)."""
+    known: set[str] = set()
+    for tok, forms in _numbers(text):
+        known |= forms
+        for part in re.split(r"[.,\s\u00a0\u202f']", tok):
+            if part:
+                known |= _num_forms(part)
+    return known
+
+
+def _texts(draft: dict[str, Any]) -> list[str]:
+    return [draft.get("title") or "", draft.get("summary") or ""] + [
+        it for sec in draft.get("sections") or [] for it in sec.get("items") or []
+    ]
+
+
+def clean_draft(raw: dict[str, Any]) -> dict[str, Any]:
+    """Porządek po modelu: białe znaki, cudzysłowy, puste punkty, sekcje w kolejności szablonu."""
+
+    def c(s: Any) -> str:
+        return _WS.sub(" ", str(s or "")).strip().strip("\"'„”").strip()
+
+    secs: dict[str, list[str]] = {}
+    for sec in raw.get("sections") or []:
+        k = sec.get("k")
+        if k in SECTIONS and k not in secs:
+            secs[k] = [c(x).lstrip("•-–* ").strip() for x in sec.get("items") or [] if c(x)]
+    return {
+        "title": c(raw.get("title")),
+        "summary": c(raw.get("summary")),
+        "sections": [{"k": k, "items": secs[k]} for k in SECTIONS if secs.get(k)],
+    }
+
+
+def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -> list[str]:
+    """Kontrola w kodzie: szablon, język, kontakty, liczby spoza ogłoszenia. Pusta lista = OK."""
+    issues: list[str] = []
+    title, summary, secs = draft["title"], draft["summary"], draft["sections"]
+    if not 3 <= len(title) <= 160:
+        issues.append("title: tytuł pusty albo za długi")
+    if not 20 <= len(summary) <= SUMMARY_MAX:
+        issues.append(f"summary: „W skrócie” musi mieć 20–{SUMMARY_MAX} znaków")
+    elif _MONEY.search(summary):
+        issues.append("summary: bez kwot – stawka jest na karcie osobno")
+    if not secs:
+        issues.append("sections: brak sekcji z treścią ogłoszenia")
+    for sec in secs:
+        if len(sec["items"]) > MAX_ITEMS:
+            issues.append(f"{sec['k']}: najwyżej {MAX_ITEMS} punktów")
+        if any(len(x) > ITEM_MAX for x in sec["items"]):
+            issues.append(f"{sec['k']}: punkt dłuższy niż {ITEM_MAX} znaków – skróć")
+    texts = _texts(draft)
+    if sum(len(t) for t in texts) > TOTAL_MAX:
+        issues.append("sections: opis za długi – zostaw samo sedno")
+    joined = "\n".join(texts)
+    if _CONTACT.search(joined):
+        issues.append("kontakty: usuń e-maile, telefony i linki")
+    if _EMOJI.search(joined):
+        issues.append("styl: bez emoji")
+    if lang == "pl":
+        pl, other = word_counts(joined)
+        if other >= 3 and other >= pl:
+            issues.append("język: tekst nie jest po polsku")
+    source = f"{job.get('title') or ''}\n{job.get('description') or ''}\n{job.get('salary_raw_text') or ''}"
+    known = _known_numbers(source)
+    missing = sorted({tok for tok, forms in _numbers(joined) if forms and not forms & known})
+    if missing:
+        issues.append(
+            "liczby: " + ", ".join(missing[:6]) + " – nie ma ich w ogłoszeniu; przepisz dokładnie jak w źródle "
+            "albo usuń"
+        )
+    return issues
+
+
+def salary_text(job: dict[str, Any]) -> str:
+    """Stawka z naszego systemu w czytelnej postaci – do porównania przez kontrolera."""
+    smin, smax, cur = job.get("salary_min"), job.get("salary_max"), job.get("salary_currency")
+    if smin is None or not cur:
+        return "brak stawki w naszym systemie"
+    amount = f"{smin}" if smax in (None, smin) else f"{smin}–{smax}"
+    kind = {"gross": "brutto", "net": "netto"}.get(job.get("salary_type") or "", "brutto/netto nieznane")
+    return f"{amount} {cur} za {PER.get(job.get('salary_period') or '', job.get('salary_period') or '?')}, {kind}"
+
+
+def draft_batch(client, jobs: list[dict[str, Any]], feedback: dict[str, list[str]], lang: str, usage) -> dict:
+    payload = []
+    for j in jobs:
+        item: dict[str, Any] = {
+            "id": str(j["id"]),
+            "title": j["title"],
+            "country": j.get("country"),
+            "text": (j.get("description") or "")[:TEXT_CHARS],
+        }
+        if j.get("salary_raw_text"):
+            item["salary_field"] = j["salary_raw_text"]
+        if feedback.get(str(j["id"])):
+            item["feedback"] = feedback[str(j["id"])]
+        payload.append(item)
+    system = DRAFT_SYSTEM.format(**LANGS[lang])
+    items = call_items(client, system, payload, DRAFT_SCHEMA, max_tokens=12000, what="Opisy ofert", usage=usage)
+    ids = {p["id"] for p in payload}
+    return {it["id"]: clean_draft(it) for it in items if it.get("id") in ids}
+
+
+def check_batch(client, pairs: list[tuple[dict[str, Any], dict[str, Any]]], lang: str, usage) -> dict:
+    payload = [
+        {
+            "id": str(j["id"]),
+            "source": {
+                "title": j["title"],
+                "text": (j.get("description") or "")[:TEXT_CHARS],
+                "salary_field": j.get("salary_raw_text"),
+            },
+            "salary": salary_text(j),
+            "draft": d,
+        }
+        for j, d in pairs
+    ]
+    system = CHECK_SYSTEM.format(**LANGS[lang])
+    items = call_items(client, system, payload, CHECK_SCHEMA, max_tokens=6000, what="Kontrola opisów", usage=usage)
+    ids = {p["id"] for p in payload}
+    out: dict[str, list[str]] = {}
+    for it in items:
+        if it.get("id") not in ids:
+            continue
+        issues = [_WS.sub(" ", str(x)).strip() for x in it.get("issues") or [] if str(x).strip()]
+        if not it.get("ok") and not issues:
+            issues = ["kontroler odrzucił opis bez podania powodu"]
+        out[it["id"]] = [] if it.get("ok") and not issues else issues
+    return out
+
+
+@dataclass
+class LocalizeResult:
+    waiting: int = 0  # ile ofert czeka na opis (przed limitem)
+    passed: int = 0
+    failed: int = 0  # nie przeszły kontroli po MAX_ROUNDS podejściach (widać w panelu)
+    skipped: int = 0  # brak odpowiedzi API – spróbujemy następnym razem
+    rounds: int = 0
+    usage: dict[str, int] = field(default_factory=dict)
+    items: list[dict[str, Any]] = field(default_factory=list)  # podgląd: oferty z błędami
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "waiting": self.waiting,
+            "passed": self.passed,
+            "failed": self.failed,
+            "skipped": self.skipped,
+            "rounds": self.rounds,
+            "usage": self.usage,
+        }
+
+
+def _candidates(cur, lang: str) -> list[dict[str, Any]]:
+    """Najpierw nowe oferty, które poza opisem są gotowe do publikacji, potem zatwierdzone bez opisu."""
+    from app.review import load_context
+    from app.verify import check_job
+
+    ctx = load_context(cur)
+    cur.execute(
+        "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
+        " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
+        " title_tr, content_tr from public.jobs where review_status in ('pending', 'approved')"
+        " order by published_at desc nulls last"
+    )
+    new, old = [], []
+    for j in cur.fetchall():
+        if content_status(j, lang) != "missing":
+            continue
+        if j["review_status"] == "approved":
+            old.append(j)
+            continue
+        prev = (j.get("check_result") or {}).get("fails") or []
+        other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS]
+        if not j["review_manual"] and not other and "spot_salary_missing" not in prev:
+            new.append(j)
+    return new + old
+
+
+def _batches(xs: list[Any], n: int) -> list[list[Any]]:
+    return [xs[i : i + n] for i in range(0, len(xs), n)]
+
+
+def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl") -> LocalizeResult:
+    import anthropic
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    res = LocalizeResult()
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        todo = _candidates(cur, lang)
+        res.waiting = len(todo)
+        todo = todo[:limit]
+        if client is None or not apply:
+            res.items = [{"id": str(j["id"]), "title": j["title"], "status": j["review_status"]} for j in todo[:20]]
+            conn.rollback()
+            return res
+
+        drafts: dict[str, dict[str, Any]] = {}
+        issues: dict[str, list[str]] = {}
+        rounds: dict[str, int] = {}
+        left = list(todo)
+        api_down = False
+        for rnd in range(1, MAX_ROUNDS + 1):
+            if not left or api_down:
+                break
+            res.rounds = rnd
+            feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
+            got: dict[str, dict[str, Any]] = {}
+            for batch in _batches(left, BATCH):
+                try:
+                    got.update(draft_batch(client, batch, feedback, lang, res.usage))
+                except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+                    log.error("Opisy: błąd API: %s", e)
+                    api_down = True
+                    break
+            to_check = []
+            for j in left:
+                jid = str(j["id"])
+                if jid not in got:
+                    continue
+                rounds[jid] = rnd
+                drafts[jid] = got[jid]
+                issues[jid] = draft_issues(j, got[jid], lang)
+                if not issues[jid]:
+                    to_check.append((j, got[jid]))
+            checked: dict[str, list[str]] = {}
+            for batch in _batches(to_check, BATCH):
+                if api_down:
+                    break
+                try:
+                    checked.update(check_batch(client, batch, lang, res.usage))
+                except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+                    log.error("Kontrola opisów: błąd API: %s", e)
+                    api_down = True
+            for j, _ in to_check:
+                jid = str(j["id"])
+                issues[jid] = checked.get(jid, [NO_ANSWER])
+            left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
+
+        at = datetime.now(UTC).isoformat(timespec="seconds")
+        for j in todo:
+            jid = str(j["id"])
+            if jid not in drafts or issues.get(jid) == [NO_ANSWER]:
+                res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
+                continue
+            ok = not issues.get(jid)
+            check = {"ok": ok, "issues": issues.get(jid, []), "rounds": rounds[jid], "by": MODEL, "at": at}
+            loc = {**drafts[jid], "check": check}
+            h = src_hash(j)
+            old = j.get("content_tr") or {}
+            tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
+            cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+            if ok and lang == "pl" and not title_is_polish(j["title"] or "", j.get("description")):
+                title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
+                cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
+            if ok:
+                res.passed += 1
+            else:
+                res.failed += 1
+                if len(res.items) < 40:
+                    res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": check["issues"]})
+        conn.commit()
+    return res
