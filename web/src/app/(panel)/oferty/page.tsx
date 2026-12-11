@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card, PageTitle } from '@/components/Card';
+import { CheckResult, CheckSummary } from '@/components/CheckResult';
 import { ReviewCard } from '@/components/ReviewButtons';
 import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
@@ -65,7 +66,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual',
       { count: 'exact' },
     )
     .eq('review_status', status)
@@ -124,6 +125,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {t('jobs.manual.add')}
         </Link>
       )}
+
+      <CheckSummary supabase={supabase} />
 
       <nav className="mb-3 grid grid-cols-3 gap-1.5">
         {REVIEW_TABS.map((s) => (
@@ -315,7 +318,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             };
             return (
               <li key={j.id}>
-                <ReviewCard id={j.id} status={j.review_status} canEdit={canEdit}>
+                <ReviewCard id={j.id} status={j.review_status} canEdit={canEdit} approveBlocked={j.salary_min == null}>
                   <Link href={`/oferty/${j.id}`} className="block">
                     <p className="text-sm text-muted">
                       {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
@@ -339,6 +342,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       </p>
                     )}
                     <Requirements list={j.requirements} className="mt-2" />
+                    <CheckResult check={j.check_result} manual={j.review_manual} status={j.review_status} />
                     {j.pay_score != null && (
                       <p className="mt-2 flex gap-2 text-xs">
                         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">

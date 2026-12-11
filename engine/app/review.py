@@ -1,0 +1,125 @@
+"""Codzienna kontrola ofert przed zatwierdzeniem (python -m app review).
+
+- Oferta „do przejrzenia”, która przechodzi wszystkie kontrole (app.verify.check_job) -> zatwierdzona.
+- Oferta zatwierdzona, która przestała przechodzić (np. zniknęła stawka) -> wraca do przejrzenia.
+- Status ustawiony ręcznie w panelu (review_manual) automat zostawia w spokoju.
+Wynik każdej oferty trafia do jobs.check_result, podsumowanie do review_runs (panel: Oferty).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from app.verify import CheckContext, check_job
+
+KR = {"SEK", "NOK", "DKK"}
+ITEMS_MAX = 60  # tyle ofert z problemem zapisujemy w historii kontroli
+
+
+@dataclass
+class ReviewResult:
+    checked: int = 0
+    approved: int = 0  # nowo zatwierdzone
+    demoted: int = 0  # cofnięte z zatwierdzonych
+    kept_pending: int = 0
+    manual_skipped: int = 0
+    fails: Counter[str] = field(default_factory=Counter)
+    items: list[dict[str, Any]] = field(default_factory=list)
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "checked": self.checked,
+            "approved": self.approved,
+            "demoted": self.demoted,
+            "kept_pending": self.kept_pending,
+            "manual_skipped": self.manual_skipped,
+            "fails": dict(self.fails.most_common()),
+        }
+
+
+def load_context(cur, brand_slug: str = "pl") -> CheckContext:
+    cur.execute(
+        """select t.country, t.monthly_pln_max from public.brand_pay_thresholds t
+           join public.brands b on b.id = t.brand_id where b.slug = %s and t.monthly_pln_max is not null""",
+        (brand_slug,),
+    )
+    caps = {r["country"]: Decimal(r["monthly_pln_max"]) for r in cur.fetchall()}
+    cur.execute("select country, category, amount, currency, period from public.sector_min_wages where is_active")
+    mins = {(r["country"], r["category"]): (Decimal(r["amount"]), r["currency"], r["period"]) for r in cur.fetchall()}
+    cur.execute("select country, currency, hours_per_week from public.country_settings")
+    rows = cur.fetchall()
+    return CheckContext(
+        max_monthly_pln=caps,
+        min_wages=mins,
+        kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
+        hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
+    )
+
+
+def decide(status: str, manual: bool, fails: list[str]) -> str:
+    """Nowy status oferty po kontroli."""
+    if manual:
+        return status
+    if status == "pending" and not fails:
+        return "approved"
+    if status == "approved" and fails:
+        return "pending"
+    return status
+
+
+def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResult:
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    res = ReviewResult()
+    now = datetime.now(UTC)
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        ctx = load_context(cur, brand_slug)
+        cur.execute(
+            "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
+            " salary_period, salary_raw_text, monthly_pln, review_status, review_manual, check_result"
+            " from public.jobs where review_status in ('pending', 'approved')"
+        )
+        jobs = cur.fetchall()
+        updates: list[tuple[Any, ...]] = []
+        for j in jobs:
+            res.checked += 1
+            fails = check_job(j, ctx)
+            # nocny przegląd nie znalazł kwoty na stronie ogłoszenia: blokada do czasu ponownego przeglądu
+            prev = (j.get("check_result") or {}).get("fails") or []
+            if "spot_salary_missing" in prev and j["review_status"] == "pending":
+                fails.append("spot_salary_missing")
+            res.fails.update(fails)
+            new = decide(j["review_status"], j["review_manual"], fails)
+            if j["review_manual"]:
+                res.manual_skipped += 1
+            if new == "approved" and j["review_status"] == "pending":
+                res.approved += 1
+            elif new == "pending" and j["review_status"] == "approved":
+                res.demoted += 1
+                if len(res.items) < ITEMS_MAX:
+                    res.items.append({"id": str(j["id"]), "title": (j["title"] or "")[:120], "result": fails})
+            elif new == "pending":
+                res.kept_pending += 1
+            check = {"ok": not fails, "fails": fails, "at": now.isoformat(timespec="seconds")}
+            updates.append((new, new != j["review_status"], Jsonb(check), j["id"]))
+        if apply:
+            cur.executemany(
+                "update public.jobs set review_status = %s,"
+                " reviewed_at = case when %s then now() else reviewed_at end, check_result = %s where id = %s",
+                updates,
+            )
+            cur.execute(
+                "insert into public.review_runs (kind, started_at, finished_at, stats, items)"
+                " values ('auto', %s, now(), %s, %s)",
+                (now, Jsonb(res.stats()), Jsonb(res.items)),
+            )
+    if apply:
+        conn.commit()
+    else:
+        conn.rollback()
+    return res

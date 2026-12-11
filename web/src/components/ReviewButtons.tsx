@@ -6,10 +6,15 @@ import { Card } from '@/components/Card';
 import { t } from '@/lib/i18n';
 import type { ReviewStatus } from '@/lib/jobs';
 
-type Props = { id: string; status: ReviewStatus; canEdit?: boolean };
+type Props = { id: string; status: ReviewStatus; canEdit?: boolean; approveBlocked?: boolean };
 
 /** Przyciski przeglądu. Zapis idzie w tle – nie czekamy na serwer (onDone wywołujemy od razu). */
-function Buttons({ status, canEdit = true, onDone }: Props & { onDone: (s: ReviewStatus) => void | Promise<void> }) {
+function Buttons({
+  status,
+  canEdit = true,
+  approveBlocked = false,
+  onDone,
+}: Props & { onDone: (s: ReviewStatus) => void | Promise<void> }) {
   if (!canEdit) return null;
   const btn = (to: ReviewStatus, cls: string, label: string) => (
     <button type="button" onClick={() => onDone(to)} className={`w-full rounded-xl active:scale-[0.98] ${cls}`}>
@@ -20,7 +25,17 @@ function Buttons({ status, canEdit = true, onDone }: Props & { onDone: (s: Revie
   return (
     <div className="grid grid-cols-2 gap-2">
       {btn('rejected', 'h-14 border border-border text-base font-medium', `✕ ${t('jobs.reject')}`)}
-      {btn('approved', 'h-14 bg-accent text-base font-semibold text-white dark:text-black', `✓ ${t('jobs.approve')}`)}
+      {approveBlocked ? (
+        <button
+          type="button"
+          disabled
+          className="h-14 w-full rounded-xl border border-border px-2 text-sm leading-tight text-muted"
+        >
+          {t('check.noSalaryApprove')}
+        </button>
+      ) : (
+        btn('approved', 'h-14 bg-accent text-base font-semibold text-white dark:text-black', `✓ ${t('jobs.approve')}`)
+      )}
     </div>
   );
 }

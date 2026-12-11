@@ -32,7 +32,9 @@ export async function getFx(supabase: SupabaseClient): Promise<FxSnapshot> {
 }
 
 export async function getCountries(supabase: SupabaseClient): Promise<Record<string, CountrySetting>> {
-  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week, showcase_rank, color');
+  const { data } = await supabase
+    .from('country_settings')
+    .select('country, name_pl, flag, hours_per_week, showcase_rank, color');
   return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
 }
 
@@ -49,7 +51,10 @@ export async function getMinWages(supabase: SupabaseClient): Promise<Record<stri
     .select('country, category, amount, currency, period')
     .eq('is_active', true);
   return Object.fromEntries(
-    (data ?? []).map((w) => [`${w.country}:${w.category}`, { amount: Number(w.amount), currency: w.currency, period: w.period }]),
+    (data ?? []).map((w) => [
+      `${w.country}:${w.category}`,
+      { amount: Number(w.amount), currency: w.currency, period: w.period },
+    ]),
   );
 }
 
@@ -58,6 +63,12 @@ export const minWageFor = (
   map: Record<string, MinWage>,
   j: { country: string; category?: string | null; salary_min?: unknown },
 ): MinWage | undefined => (j.salary_min == null && j.category ? map[`${j.country}:${j.category}`] : undefined);
+
+/** Minimum branżowe jako dodatek przy ofercie ze stawką (porównanie, nigdy zamiast stawki). */
+export const sectorMinWage = (
+  map: Record<string, MinWage>,
+  j: { country: string; category?: string | null },
+): MinWage | undefined => (j.category ? map[`${j.country}:${j.category}`] : undefined);
 
 export const DEFAULT_HOURS = 40;
 

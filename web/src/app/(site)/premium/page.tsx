@@ -36,8 +36,10 @@ import {
   getFx,
   getMinWages,
   minWageFor,
+  sectorMinWage,
   type CountrySetting,
 } from "@/lib/jobs";
+import { minWageView } from "@/components/SalaryLine";
 import { createClient } from "@/lib/supabase/server";
 import { plural, t } from "@/lib/i18n";
 import { openBillingPortal } from "../kup/actions";
@@ -263,7 +265,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline",
+          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -620,7 +622,26 @@ export default async function PremiumPage({
                   [t("facts.start"), startText(f)],
                 ];
                 if (deadline) rows.push([t("facts.deadline"), deadline]);
-                const shown = rows.filter(([, v]) => v);
+                // minimum branżowe tylko jako dodatek przy stawce z ogłoszenia (porównanie)
+                const sector = sectorMinWage(minWages, j);
+                const sectorView =
+                  sector && j.salary_min != null && j.segment === "basic"
+                    ? minWageView(
+                        sector,
+                        fx.rates,
+                        countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
+                      )
+                    : null;
+                const extra: [string, React.ReactNode][] = sectorView
+                  ? [
+                      [
+                        t("facts.minWage"),
+                        t("facts.minWageV", { v: sectorView.original }),
+                      ],
+                    ]
+                  : [];
+                const quote = f?.salary_quote?.t ?? null;
+                const shown = [...rows.filter(([, v]) => v), ...extra];
                 const missing = rows
                   .filter(([, v]) => !v)
                   .map(([k]) => k.toLocaleLowerCase("pl"));
@@ -647,10 +668,17 @@ export default async function PremiumPage({
                     {pay.kind === "min" && (
                       <p className="s-offer__note">{t("jobs.minWage.note")}</p>
                     )}
-                    {original && (
-                      <p className="s-offer__note">
-                        {t("facts.original", { v: original })}
-                      </p>
+                    {quote ? (
+                      <figure className="s-offer__quote">
+                        <figcaption>{t("facts.quote")}</figcaption>
+                        <blockquote>„{quote}”</blockquote>
+                      </figure>
+                    ) : (
+                      original && (
+                        <p className="s-offer__note">
+                          {t("facts.original", { v: original })}
+                        </p>
+                      )
                     )}
                     {(tag || j.experience_level === "none") && (
                       <p className="s-offer__tags">

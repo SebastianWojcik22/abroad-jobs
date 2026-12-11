@@ -8,6 +8,8 @@ export type JobFacts = {
   schedule?: Item[];
   contract?: Item | null;
   start?: Item | null;
+  /** zdanie z ogłoszenia, z którego wzięliśmy stawkę (silnik: app/verify.py) */
+  salary_quote?: { t: string; src: string } | null;
 };
 
 const PER: Record<string, string> = { h: 'h', day: 'dzień', week: 'tydz.' };

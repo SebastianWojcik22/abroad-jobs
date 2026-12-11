@@ -43,6 +43,14 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 
 ---
 
+## 2026-12-11 – Kontrola ofert
+
+### D11. Zatwierdzamy tylko oferty ze stawką z ogłoszenia; kontrola automatyczna co rano i przegląd losowy co noc
+- `python -m app review` (po imporcie w `daily.yml`): oferta czekająca bez błędów → zatwierdzona; zatwierdzona z błędem → z powrotem do sprawdzenia. Kontrole: brak stawki, kwota nie występuje w tekście, tytuł mówi co innego niż opis, stawka nierealna, podejrzanie wysoka (`brand_pay_thresholds.monthly_pln_max`, edytowalne w Ustawieniach), poniżej minimum branżowego.
+- Decyzja człowieka w panelu (`jobs.review_manual`) ma pierwszeństwo przed automatem. Panel nie pozwala zatwierdzić oferty bez stawki.
+- `python -m app spotcheck` (`przeglad.yml`, co noc): 30 losowych zatwierdzonych ofert otwieramy u źródła (grzecznie, z robots.txt). 404/410 → wygasła; stawki nie ma na stronie → do sprawdzenia. Wyniki w `review_runs`, widoczne na górze listy ofert.
+- Przy stawce pokazujemy dosłowne zdanie z ogłoszenia (`facts.salary_quote`, bez kontaktów). Minimum branżowe jest tylko dodatkiem z opisem „z przepisów, nie z ogłoszenia”, nigdy zamiast stawki.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

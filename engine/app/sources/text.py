@@ -201,6 +201,14 @@ def infer_period(amount: Decimal, currency: str) -> str | None:
     return fits[0] if len(fits) == 1 else None
 
 
+_BROKEN_NUM = re.compile(r"(\d)([.,])[ \t]*\n[ \t]*(\d{2,3})(?!\d)")
+
+
+def fix_broken_numbers(text: str) -> str:
+    """Kwota rozbita przez HTML na dwa wiersze („od 17,” + „58 EUR”) -> „od 17,58 EUR”."""
+    return _BROKEN_NUM.sub(r"\1\2\3", text)
+
+
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
     """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy).
 
@@ -208,6 +216,7 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
     """
     if not text:
         return None
+    text = fix_broken_numbers(text)
     for m in _SAL.finditer(text):
         cur_raw = (m.group("c1") or m.group("c2") or "").lower()
         currency = kr_currency if cur_raw in ("kr", "kronor", ":-") else _CUR.get(cur_raw)

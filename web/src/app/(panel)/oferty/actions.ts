@@ -12,9 +12,19 @@ export async function setReviewStatus(formData: FormData) {
   const status = String(formData.get('status') ?? '') as ReviewStatus;
   if (!id || !ALLOWED.includes(status)) throw new Error('Nieprawidłowe dane');
   const supabase = await createClient();
+  if (status === 'approved') {
+    // zasada: zatwierdzamy tylko oferty ze stawką z ogłoszenia
+    const { data: job } = await supabase.from('jobs').select('salary_min').eq('id', id).maybeSingle();
+    if (!job || job.salary_min == null) throw new Error('Brak stawki w ogłoszeniu – nie można zatwierdzić');
+  }
+  // review_manual: decyzja człowieka, automatyczna kontrola jej nie zmienia
   const { error } = await supabase
     .from('jobs')
-    .update({ review_status: status, reviewed_at: status === 'pending' ? null : new Date().toISOString() })
+    .update({
+      review_status: status,
+      reviewed_at: status === 'pending' ? null : new Date().toISOString(),
+      review_manual: true,
+    })
     .eq('id', id);
   if (error) throw new Error(error.message);
   // Bez revalidatePath('/oferty'): lista jest dynamiczna, a przerysowanie 100 kart po każdym kliknięciu zamulało panel.
