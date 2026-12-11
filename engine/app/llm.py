@@ -1,7 +1,7 @@
 """Wspólne wywołanie Claude z odpowiedzią w JSON: lista {id, …} dla paczki ofert.
 
 Używają go tłumaczenie tytułów (app/translate.py) oraz opis oferty i jego kontrola (app/localize.py).
-Odmowa modelu: włączony serwerowy fallback na inny model; gdy i tak brak odpowiedzi – pusta lista.
+Odmowa modelu albo ucięta odpowiedź – pusta lista (oferta czeka do następnego przebiegu).
 """
 
 from __future__ import annotations
@@ -12,8 +12,7 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-MODEL = "claude-sonnet-5-5"  # PLAN.md: tłumaczenie PL – Sonnet 5.5
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
+MODEL = "claude-haiku-5-5"  # najtańszy model (decyzja właściciela, DECISIONS D14); kontrole w kodzie bez zmian
 
 
 def items_schema(field: str) -> dict[str, Any]:
@@ -50,11 +49,9 @@ def call_items(
 
     `usage` (opcjonalnie) sumuje tokeny wejścia i wyjścia – licznik kosztu w raporcie przebiegu.
     """
-    resp = client.beta.messages.create(
+    resp = client.messages.create(
         model=MODEL,
         max_tokens=max_tokens,
-        betas=[FALLBACK_BETA],
-        fallbacks="default",
         output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
         system=system,
         messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],

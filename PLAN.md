@@ -36,7 +36,7 @@ Do zrobienia:
 **Test:** testy jednostkowe (parsowanie, dedup, waluty), testy integracyjne na fixtures (bez prawdziwego API w CI), ręcznie: `Run workflow` → nowe oferty w panelu.
 
 ## Faza 2 – AI i treści ⬜
-Ekstrakcja brakujących pól (Haiku 5.5, JSON + walidacja pydantic + ponowienie), tłumaczenie PL (Sonnet 5.5), cache po hashu treści, licznik tokenów i kosztu, `pay_score` (progi per marka i kraj, bonus za zakwaterowanie i wyżywienie) i `quality_score` (port wzorców z `iceland-jobs`), szablon tytułu, paczka dzienna (kategorie jak u konkurencji, kopiowanie jednym kliknięciem), generator rolek (zawsze z `job_id`), raport dzienny.
+Ekstrakcja brakujących pól (Haiku 5.5, JSON + walidacja pydantic + ponowienie), tłumaczenie PL i opis oferty z kontrolą (Haiku 5.5 – koszt, D14), cache po hashu treści, licznik tokenów i kosztu, `pay_score` (progi per marka i kraj, bonus za zakwaterowanie i wyżywienie) i `quality_score` (port wzorców z `iceland-jobs`), szablon tytułu, paczka dzienna (kategorie jak u konkurencji, kopiowanie jednym kliknięciem), generator rolek (zawsze z `job_id`), raport dzienny.
 **Gotowe, gdy:** rano dostajesz stronę z 20–50 gotowymi postami po polsku i 3–5 szkicami rolek.
 **Test:** testy promptów na zapisanych ofertach (golden files), test „model nie dopisuje danych” (pole nieobecne w źródle → `null`), test kosztu.
 

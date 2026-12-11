@@ -73,7 +73,7 @@ class FakeClaude:
 
     def __init__(self, ids):
         self.ids, self.calls = ids, []
-        self.beta = SimpleNamespace(messages=self)
+        self.messages = self
 
     def create(self, **kw):
         payload = json.loads(kw["messages"][0]["content"])
