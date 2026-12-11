@@ -11,6 +11,7 @@ Nowa agencja = wiersz w `sources` z config, bez kodu:
   "labels": {"city": "Lokalizacja", "start_date": "Start pracy", "salary": "Stawka", "pairs": "Dla par"},
   "delay_s": 2,
   "content_end": ["Oferta Pracy Tymczasowej", "Udostępnij:"]   # gdzie kończy się treść oferty na stronie
+  "listing_marker": "Zobacz ofertę"   # 3+ razy na stronie = lista ofert (oferta zdjęta), pomijamy
 }
 """
 
@@ -117,6 +118,10 @@ class WordPressSource(Source):
                 log.warning("%s: robots.txt zabrania strony oferty %s", self.slug, item["link"])
             except Exception as e:  # jedna oferta nie może zatrzymać reszty
                 log.warning("%s: nie pobrano szczegółów %s: %s", self.slug, item["link"], e)
+        # Strona oferty pokazuje listę wielu ofert (oferta zdjęta, przekierowanie na listę) -> pomijamy.
+        if (mark := self.config.get("listing_marker")) and text.count(mark) >= 3:
+            log.info("%s: %s to lista ofert, nie oferta – pomijam", self.slug, item.get("link"))
+            return None
         if labels := self.config.get("labels"):
             fields = extract_labeled(text, labels)
         fields = {**fields, **acf_fields}

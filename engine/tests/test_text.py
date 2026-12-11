@@ -207,3 +207,12 @@ def test_clean_description_cuts_form_and_recruiter_names():
     )
     assert clean_description(t) == "Francja, Nieppe\nOferujemy:\n• 12,20 € na godzinę"
     assert clean_description("Opis.\nSkrót „m / k / n” ma charakter wyłącznie informacyjny") == "Opis."
+
+
+def test_plausible_salary_rejects_monthly_amount_as_hourly():
+    from decimal import Decimal
+
+    from app.sources.text import plausible_salary
+
+    assert not plausible_salary(Decimal(2600), "EUR", "hour")
+    assert plausible_salary(Decimal(2600), "EUR", "month")

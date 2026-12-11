@@ -185,6 +185,11 @@ def _plausible(amount: Decimal, currency: str, period: str) -> bool:
     return lo <= float(amount) * rate <= hi
 
 
+def plausible_salary(amount: Decimal, currency: str, period: str) -> bool:
+    """Czy kwota pasuje do okresu (np. 2600 EUR „za godzinę” z systemu firmy – nie)."""
+    return _plausible(amount, currency, period)
+
+
 def infer_period(amount: Decimal, currency: str) -> str | None:
     """Okres z samej wysokości kwoty – tylko gdy dokładnie jeden okres jest realny (np. 2880 EUR -> miesiąc)."""
     rate = _EUR_APPROX.get(currency)
