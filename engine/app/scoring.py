@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from app.classify import classify_full, classify_segment
+from app.classify import classify_full, place
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -150,9 +150,7 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
             val = monthly_value(j, rate, hours.get(j["country"], Decimal(40)), th) if rate else None
             level, cat, reqs = reclassify(j)
-            segment, pro_cat, sub = classify_segment(j["title"])
-            if pro_cat:
-                level, cat = "specialist", pro_cat
+            segment, level, cat, sub = place(j["title"], level, cat)
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
                 " requirements = %s, segment = %s, subcategory = %s where id = %s",

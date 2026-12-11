@@ -258,3 +258,19 @@ main > section { height: auto; min-height: 0; }
 .s-segs { margin-top: 16px; }
 .s-segs .s-seg { font-size: 1rem; padding: 12px 18px; font-weight: 600; }
 .s-pro-note { margin-top: 20px; }
+
+/* Opis oferty – jeden szablon dla wszystkich źródeł */
+.jd { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--p-ink); }
+.jd > * + * { margin-top: 10px; }
+.jd h4 { margin: 20px 0 0; font: 700 13px/1.3 var(--font-text); letter-spacing: .04em; text-transform: uppercase; color: var(--s-navy); }
+.jd h4:first-child { margin-top: 4px; }
+.jd p { margin: 10px 0 0; }
+.jd ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.jd li { position: relative; padding-left: 18px; }
+.jd li + li { margin-top: 6px; }
+.jd li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--s-navy); opacity: .55; }
+.jd dl { margin: 10px 0 0; display: grid; border: 1px solid var(--s-line); border-radius: 12px; overflow: hidden; }
+.jd dl > div { display: grid; grid-template-columns: minmax(96px, 38%) 1fr; gap: 12px; padding: 10px 12px; }
+.jd dl > div + div { border-top: 1px solid var(--s-line); }
+.jd dt { color: var(--p-ink); opacity: .7; font-size: 14px; }
+.jd dd { margin: 0; font-weight: 600; }

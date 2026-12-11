@@ -13,10 +13,10 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.classify import classify_full, classify_segment
+from app.classify import classify_full, place
 from app.sources import registry
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
-from app.sources.text import scrub_contacts
+from app.sources.text import clean_description, scrub_contacts
 
 log = logging.getLogger(__name__)
 
@@ -90,16 +90,17 @@ def save_raw(cur: psycopg.Cursor, source_id: str, raw: RawJob) -> tuple[str, boo
 def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, job: NormalizedJob) -> tuple[bool, str]:
     """Zwraca True, gdy oferta nowa. Status przeglądu (review_status) nie jest nadpisywany."""
     data = job.model_dump()
-    data["description"] = scrub_contacts(data.get("description"))
+    data["description"] = clean_description(scrub_contacts(data.get("description")))
     level, cat, reqs = classify_full(job.title, job.description, raw.payload)
     if not data.get("experience_level"):
         data["experience_level"], data["category"] = level, cat
     elif reqs and level == "specialist":  # źródło podało poziom, ale ogłoszenie ma twarde blokery
         data["experience_level"] = "specialist"
     data["requirements"] = data.get("requirements") or reqs
-    data["segment"], pro_cat, data["subcategory"] = classify_segment(job.title)
-    if pro_cat:  # specjalista (IT, biuro, kierownictwo...): osobna zakładka i własne kategorie
-        data["experience_level"], data["category"] = "specialist", pro_cat
+    # specjaliści (IT, biuro…) i fachowcy (spawacz, elektryk…) -> zakładka „Specjalistyczne”
+    data["segment"], data["experience_level"], data["category"], data["subcategory"] = place(
+        job.title, data["experience_level"], data["category"]
+    )
     values = [Jsonb(data[c]) if c == "languages_required" and data[c] is not None else data[c] for c in JOB_COLUMNS]
     cols = ", ".join(JOB_COLUMNS)
     sets = ", ".join(f"{c} = excluded.{c}" for c in JOB_COLUMNS)

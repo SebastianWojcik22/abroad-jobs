@@ -9,7 +9,9 @@ export const parseCat = (v?: string): Cat | null => (CATS.includes(v as Cat) ? (
 // Sekcja „Specjaliści”: IT, inżynieria, biuro i finanse, sprzedaż i marketing, zdrowie, kierownictwo.
 export const SEGMENTS = ['basic', 'pro'] as const;
 export type Segment = (typeof SEGMENTS)[number];
-export const PRO_CATS = ['it', 'engineering', 'office', 'sales', 'health', 'management'] as const;
+export const PRO_CATS = ['it', 'trades', 'engineering', 'office', 'sales', 'health', 'management'] as const;
+// Poziomy w sekcji „Bez doświadczenia” (fachowcy są w „Specjalistyczne” → Fachowcy).
+export const BASIC_LEVELS = ['none', 'some'] as const;
 export type ProCat = (typeof PRO_CATS)[number];
 export const IT_SUBS = ['dev', 'data', 'devops', 'support', 'qa', 'security', 'product'] as const;
 export type ItSub = (typeof IT_SUBS)[number];
@@ -29,3 +31,7 @@ export const parseList = <T extends string>(list: readonly T[], v?: string): T[]
   (v ?? '').split(',').filter((x): x is T => list.includes(x as T));
 export const toggle = <T extends string>(arr: readonly T[], v: T): T[] =>
   arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
+
+/** Etykieta podkategorii: specjalizacja IT albo branża fachowca (budowa, produkcja…). */
+export const subKey = (category: string | null, sub: string | null): string | null =>
+  !sub ? null : category === 'trades' ? `cat.${sub}` : `sub.${sub}`;
