@@ -6,7 +6,15 @@ import re
 from typing import Any
 
 _WORD = re.compile(r"[a-ząćęłńóśźżäöüåæøß]+", re.IGNORECASE)
-_PL_LETTERS = re.compile(r"[ąćęłńśźż]", re.IGNORECASE)
+_PL_LETTERS = re.compile(r"[ąćęłńóśźż]", re.IGNORECASE)
+# polskie nazwy stanowisk: tytuł z nimi jest polski, nawet gdy w nawiasie stoi obcy termin (reachtruck)
+_PL_JOB = re.compile(
+    r"\b(pracowni\w*|magazyn\w*|operator\w*|kierowc\w*|kompletowani\w*|monter\w*|spawacz\w*|"
+    r"opiekun\w*|sprz[aą]ta\w*|pomocnik\w*|kucharz\w*|elektryk\w*|mechanik\w*|stolarz\w*|cie[sś]l\w*|"
+    r"murarz\w*|tynkarz\w*|malarz\w*|hydraulik\w*|ogrodnik\w*|piel[eę]gniar\w*)\b",
+    re.IGNORECASE,
+)
+_HARD_FOREIGN = re.compile(r"\b(order\s*picker|kfz|hausmeister)\b", re.IGNORECASE)
 
 # słowa typowe dla polskiego tekstu (bez dwuznacznych „i”, „to”, „do”, „o”)
 _PL_WORDS = frozenset(
@@ -42,11 +50,14 @@ def text_is_polish(text: str) -> bool:
 def title_is_polish(title: str, description: str | None) -> bool:
     """Tytuł polski: polskie litery albo polski opis bez obcej nazwy stanowiska w tytule."""
     t = title or ""
-    if _FOREIGN_TITLE.search(t):
-        return bool(_PL_LETTERS.search(t)) and not re.search(r"\b(order\s*picker|kfz|hausmeister)\b", t, re.I)
-    if _PL_LETTERS.search(t):
-        return True
     desc = (description or "").strip()
+    desc_pl = len(desc) < 200 or text_is_polish(desc)
+    if _FOREIGN_TITLE.search(t):
+        if _HARD_FOREIGN.search(t):
+            return False
+        return bool(_PL_LETTERS.search(t)) or bool(_PL_JOB.search(t) and desc_pl)
+    if _PL_LETTERS.search(t) or (_PL_JOB.search(t) and desc_pl):
+        return True
     if len(desc) >= 200:
         return text_is_polish(desc)
     pl, other = _counts(t)

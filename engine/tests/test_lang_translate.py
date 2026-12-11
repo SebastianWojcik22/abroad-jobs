@@ -31,6 +31,10 @@ def test_polish_titles():
     assert title_is_polish("Mechatronik (Niemcy) (m / k / n)", PL_DESC)
     assert title_is_polish("Operator/ operatorka wózka widłowego (M/K)", PL_DESC)
     assert title_is_polish("Pracownik magazynu", "")
+    # polski tytuł z obcym terminem w nawiasie
+    assert title_is_polish("Pracownik/Pracowniczka magazynu (Reachtruck) - Holandia", PL_DESC)
+    assert title_is_polish("Operator wózka przedniego (heftruck)", PL_DESC)
+    assert title_is_polish("Kierowca kat. C", "")
 
 
 def test_foreign_titles():
@@ -41,6 +45,7 @@ def test_foreign_titles():
     assert not title_is_polish("ORDER PICKER – JUMBO", PL_DESC)
     assert not title_is_polish("KFZ Mechatronik, Birstein, Niemcy", PL_DESC)
     assert not title_is_polish("Hausmeister, Korb, Niemcy", PL_DESC)
+    assert not title_is_polish("Reachtruck operator", NL_DESC)
 
 
 def test_translation_must_match_current_title():
