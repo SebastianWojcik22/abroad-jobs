@@ -90,3 +90,11 @@ def test_pipeline_builds_employer_directory_and_expires(pg_conn):
         assert expire_inactive(cur, "nav_no", {"a1"}) == 1
         cur.execute("select review_status from public.jobs")
         assert cur.fetchone()[0] == "expired"
+
+
+def test_styrk_filter_with_pro_prefixes():
+    e = simple_entry("it")["ad_content"]
+    e["categoryList"] = [{"categoryType": "STYRK08", "code": "2512", "name": "Programvareutviklere"}]
+    assert not is_simple_job(e)
+    assert is_simple_job(e, ("25",))
+    assert not is_simple_job(ENTRY["ad_content"], ("25",))  # policjant (3355) dalej pomijany

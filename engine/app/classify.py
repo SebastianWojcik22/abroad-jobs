@@ -168,6 +168,8 @@ _IT = (
     r"|analyst|architect)|datenanaly|machine\s+learning|\bml\b|\bai\b|künstliche\s+intelligenz|cyber|security\s+(analyst"
     r"|engineer)|informationssicherheit|penetration|\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat"
     r"|scrum\s+master|product\s+owner|ux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
+    r"|programmeur|informatique|administrateur\s+(système|réseau)|systemutvikl|systemutveckl|nettverk|nätverk"
+    r"|it[\s-]?(tekniker|konsulent|rådgiver|rådgivare|drift|ansvarig|chef|sjef)|drifttekniker"
     r"|(?-i:\bIT\b)"
 )
 _IT_SUB: list[tuple[str, str]] = [
@@ -175,11 +177,15 @@ _IT_SUB: list[tuple[str, str]] = [
     ("data", r"data|daten|machine\s+learning|\bml\b|\bai\b|künstliche|analytics|\bbi\b|business\s+intelligence"),
     (
         "devops",
-        r"devops|\bsre\b|reliability|cloud|kubernetes|sysadmin|system\s*admin|systemadmin|netzwerk|network|infra",
+        r"devops|\bsre\b|reliability|cloud|kubernetes|sysadmin|system\s*admin|systemadmin|netzwerk|network|infra"
+        r"|administrateur\s+(système|réseau)|nettverk|nätverk|drift",
     ),
     ("qa", r"\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat|quality\s+assurance"),
-    ("support", r"support|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level|technician|techniker"),
-    ("product", r"product\s+(owner|manager)|scrum|ux|ui\s+designer|designer|projekt|project"),
+    (
+        "support",
+        r"support|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level|technician|techniker|tekniker|technicien",
+    ),
+    ("product", r"product\s+(owner|manager)|scrum|ux|ui\s+designer|designer|projekt|project|projet|prosjekt"),
     ("dev", r"."),
 ]
 PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
@@ -215,6 +221,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|sekretär|secretary|office|kaufm|sachbearbeit|customer\s+service|kundendienst|klantenservice|kundenservice"
             r"|legal|jurist|lawyer|anwalt|einkäufer|einkauf|buyer|purchas|disponent|planner|planer\b|logistics\s+coord"
             r"|administrat|backoffice|back\s+office|receptionist\s+office|inkoper|adviseur|calculat|werkvoorbereid"
+            r"|økonomi|ekonomi|regnskap|redovisning|kontormedarbeid|kontorsmedarbet|kontorist|kontorsassist|saksbehandler"
+            r"|handläggare|rådgiver|rådgivare|konsulent\b|kundtjänstmedarbet|kundeservicemedarbeid|kundesenter|comptable|secrétaire|assistant\s+administratif"
         ),
     ),
     (
@@ -223,7 +231,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"manager|managerin|director|directeur|direktor|head\s+of|\bhead\b|leiter|leitung|responsable|teamlead"
             r"|team\s+lead|supervisor|superviseur|coordinator|koordinator|kierownik|hoofd\b|teamleider|leidinggevend"
             r"|\bceo\b|\bcfo\b|\bcoo\b|\bcto\b|geschäftsführ|filialleit|store\s+manager|shop\s+manager|daglig\s+leder"
-            r"|avdelingsleder|chef\s+de\s+service|chef\s+d'équipe|gérant"
+            r"|avdelingsleder|chef\s+de\s+service|chef\s+d'équipe|gérant|prosjektleder|projektledare|projektleiter"
+            r"|\w+(?<!vei)leder\b|\w*sjef\b|butikschef|enhetschef|avdelningschef|verksamhetschef|platschef|gruppchef"
         ),
     ),
 ]

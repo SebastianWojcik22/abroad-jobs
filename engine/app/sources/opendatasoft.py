@@ -85,15 +85,19 @@ def _list(v: Any) -> list[str]:
     return [str(x) for x in v if x] if isinstance(v, list) else []
 
 
-def is_simple_offer(r: dict[str, Any], prefixes: tuple[str, ...], full_time_only: bool = True) -> bool:
+def is_simple_offer(
+    r: dict[str, Any], prefixes: tuple[str, ...], full_time_only: bool = True, pro_prefixes: tuple[str, ...] = ()
+) -> bool:
+    """Proste prace; zawody z pro_prefixes (np. M18 = informatyka) bierzemy też przy wymaganych studiach."""
     code = r.get("metiercodedimeco") or ""
-    if not code.startswith(prefixes):
+    pro = bool(pro_prefixes) and code.startswith(pro_prefixes)
+    if not (pro or code.startswith(prefixes)):
         return False
     if full_time_only and r.get("regimetravail") != "Temps plein":
         return False
     if EXCLUDED_CONTRACT.search(r.get("typecontrat") or ""):
         return False
-    return not any(HIGHER_EDUCATION.search(e) for e in _list(r.get("niveauxetudes")))
+    return pro or not any(HIGHER_EDUCATION.search(e) for e in _list(r.get("niveauxetudes")))
 
 
 ANONYMOUS = "Pracodawca (Belgia)"
@@ -190,6 +194,9 @@ class OpenDataSoftSource(Source):
     def _prefixes(self) -> tuple[str, ...]:
         return tuple(self.config.get("code_prefixes") or DEFAULT_CODE_PREFIXES)
 
+    def _pro_prefixes(self) -> tuple[str, ...]:
+        return tuple(self.config.get("pro_code_prefixes") or ())
+
     def export_url(self) -> str:
         base = (self.config.get("base_url") or "https://www.odwb.be").rstrip("/")
         dataset = self.config.get("dataset") or "offres-d-emploi-forem"
@@ -200,7 +207,7 @@ class OpenDataSoftSource(Source):
         parts = [f"datefindiffusion >= date'{today.isoformat()}'"]
         if self.config.get("full_time_only", True):
             parts.append('regimetravail = "Temps plein"')
-        codes = " or ".join(f'startswith(metiercodedimeco, "{p}")' for p in self._prefixes())
+        codes = " or ".join(f'startswith(metiercodedimeco, "{p}")' for p in self._prefixes() + self._pro_prefixes())
         parts.append(f"({codes})")
         return " and ".join(parts)
 
@@ -215,7 +222,7 @@ class OpenDataSoftSource(Source):
             for r in rows
             if r.get("numerooffreforem")
             and (r.get("datefindiffusion") or "") >= today.isoformat()
-            and is_simple_offer(r, prefixes, full_time)
+            and is_simple_offer(r, prefixes, full_time, self._pro_prefixes())
         ]
         # Przy limicie najpierw oferty prosto od pracodawców, potem agencje; w każdej grupie najnowsze.
         picked.sort(key=lambda r: r.get("datedebutdiffusion") or "", reverse=True)

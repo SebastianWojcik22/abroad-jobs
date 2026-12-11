@@ -21,3 +21,15 @@ def test_simple_and_trades_stay_basic():
 def test_trainees_dropped():
     assert DROP_TITLE.search("Werkstudent IT")
     assert not DROP_TITLE.search("Software Developer")
+
+
+def test_nordic_and_french_specialists():
+    from app.classify import classify_segment
+
+    assert classify_segment("Technicien informatique") == ("pro", "it", "support")
+    assert classify_segment("Administrateur système") == ("pro", "it", "devops")
+    assert classify_segment("Systemutvikler") == ("pro", "it", "dev")
+    assert classify_segment("Prosjektleder") == ("pro", "management", None)
+    assert classify_segment("Ekonomiassistent") == ("pro", "office", None)
+    for basic in ("Städare till kontor och hem", "Kundeveileder 100 %", "Chef de partie", "Lagerarbetare", "Kokk"):
+        assert classify_segment(basic)[0] == "basic", basic
