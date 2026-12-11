@@ -14,7 +14,12 @@ TITLE = "Pracownik magazynu Venlo"
 
 def content(desc, ok=True):
     """Opis po polsku, który przeszedł (albo nie) kontrolę – dla obecnej wersji ogłoszenia."""
-    loc = {"title": TITLE, "summary": "Praca w magazynie w Venlo.", "sections": [], "check": {"ok": ok}}
+    loc = {
+        "title": TITLE,
+        "summary": "Praca w magazynie w Venlo przy kompletowaniu zamówień.",
+        "sections": [{"k": "duties", "items": ["Kompletowanie zamówień"]}],
+        "check": {"ok": ok},
+    }
     return {"src": src_hash({"title": TITLE, "description": desc}), "pl": loc}
 
 

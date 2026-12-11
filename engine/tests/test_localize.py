@@ -1,7 +1,15 @@
 import json
 from types import SimpleNamespace
 
-from app.localize import clean_draft, content_status, draft_issues, localize_jobs, salary_text, src_hash
+from app.localize import (
+    clean_draft,
+    content_status,
+    draft_issues,
+    localize_jobs,
+    recheck_jobs,
+    salary_text,
+    src_hash,
+)
 from app.review import review_jobs
 
 DESC = (
@@ -73,6 +81,7 @@ class FakeClaude:
 
     def __init__(self, ids):
         self.ids, self.calls = ids, []
+        self.bad = {ids["b"]}  # oferty, w których kontroler znajduje błąd
         self.messages = self
 
     def create(self, **kw):
@@ -80,7 +89,7 @@ class FakeClaude:
         self.calls.append((kw["system"][:40], payload))
         if "kontrolerem" in kw["system"]:
             items = [
-                {"id": p["id"], "ok": p["id"] != self.ids["b"], "issues": [] if p["id"] != self.ids["b"]
+                {"id": p["id"], "ok": p["id"] not in self.bad, "issues": [] if p["id"] not in self.bad
                  else ["offer: w źródle brutto, w drafcie netto"]}
                 for p in payload
             ]  # fmt: skip
@@ -162,3 +171,24 @@ def test_localize_and_review_on_db(pg_conn):
         assert st == "pending" and "pl_content_failed" in chk["fails"]  # opis z błędem -> cofnięta
         st, _, _, chk = get(cur, ids["d"])
         assert st == "approved" and chk["fails"] == ["no_pl_content"]  # opis dojdzie – zostaje
+
+    # ponowna próba opisu, który nie przeszedł (z uwagami z poprzedniej), najwyżej MAX_ATTEMPTS razy
+    res = localize_jobs(pg_conn, client, limit=2)  # D (brak opisu) przed B (ponowna próba)
+    assert (res.passed, res.failed) == (1, 1)
+    with pg_conn.cursor() as cur:
+        _, tr, _, _ = get(cur, ids["b"])
+        assert tr["pl"]["check"]["attempts"] == 2
+    sent = [p for s, pl in client.calls if "kontrolerem" not in s for p in pl if p["id"] == ids["b"]]
+    assert sent[-2]["feedback"] == ["offer: w źródle brutto, w drafcie netto"]  # 1. podejście ponownej próby
+
+    # ponowna kontrola opisu, który już jest na stronie: kontroler znajduje błąd -> oferta schodzi ze strony
+    client.bad.add(ids["a"])
+    rc = recheck_jobs(pg_conn, client, limit=10)
+    assert (rc.checked, rc.failed, rc.still_ok) == (2, 1, 1)  # A z błędem, D bez
+    with pg_conn.cursor() as cur:
+        _, tr, _, _ = get(cur, ids["a"])
+        assert tr["pl"]["check"]["ok"] is False and tr["pl"]["check"]["failed_on"] == "recheck"
+    review_jobs(pg_conn)
+    with pg_conn.cursor() as cur:
+        st, _, _, chk = get(cur, ids["a"])
+        assert st == "pending" and "pl_content_failed" in chk["fails"]

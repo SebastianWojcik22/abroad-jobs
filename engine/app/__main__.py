@@ -109,13 +109,15 @@ def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
 
 def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
-    from app.localize import localize_jobs
+    from app.localize import localize_jobs, recheck_jobs
 
     client = _claude(settings, args.dry_run, "oferty bez opisu w języku strony")
     with connect(settings) as conn:
         res = localize_jobs(conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang)
+        rc = recheck_jobs(conn, client, limit=args.recheck, apply=not args.dry_run, lang=args.lang)
     print(json.dumps({"dry_run": args.dry_run or client is None, "lang": args.lang, **res.stats(),
-                      "examples": res.items}, ensure_ascii=False, indent=1))  # fmt: skip
+                      "examples": res.items, "recheck": {**rc.stats(), "examples": rc.items}},
+                     ensure_ascii=False, indent=1))  # fmt: skip
     return 0
 
 
@@ -230,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("localize", help="Opis oferty w języku strony + kontrola przed publikacją (Claude)")
     p.add_argument("--limit", type=int, default=300)
     p.add_argument("--lang", default="pl", choices=sorted(CONTENT_LANGS), help="język strony")
+    p.add_argument("--recheck", type=int, default=0, help="ile opisów ze strony sprawdzić ponownie")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
     p.set_defaults(func=cmd_localize)
 
