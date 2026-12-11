@@ -177,3 +177,10 @@ export function placeLine(city: string | null | undefined, country: string): str
   if (c.toLocaleLowerCase('pl').includes(country.toLocaleLowerCase('pl'))) return cap(c);
   return `${cap(c)}, ${country}`;
 }
+
+/** Samo miasto do karty (kraj pokazuje osobny znacznik): bez kodu pocztowego, null gdy to sam kraj. */
+export function cityLabel(city: string | null | undefined, country: string): string | null {
+  const c = (city ?? '').replace(/^\d{4,5}\s+/, '').replace(/\s+/g, ' ').trim();
+  if (!c || c.toLocaleLowerCase('pl') === country.toLocaleLowerCase('pl')) return null;
+  return cap(c);
+}

@@ -10,7 +10,7 @@ const inp = 'h-11 w-full rounded-lg border border-border bg-bg px-2 text-base te
 export default async function SettingsPage() {
   const { supabase, user, role } = await getSessionWithRole();
   const [{ data: countries }, { data: brand }] = await Promise.all([
-    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank').order('name_pl'),
+    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank, color').order('name_pl'),
     supabase
       .from('brands')
       .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, accommodation_bonus, meals_bonus)')
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const canEdit = role === 'owner' || role === 'editor';
   const rows = [
     ...(countries ?? []).map((c) => ({ ...c, key: c.country, label: `${c.flag} ${c.name_pl}` })),
-    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '', showcase_rank: null },
+    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '', showcase_rank: null, color: null },
   ];
   const def = th['*'];
 
@@ -84,6 +84,18 @@ export default async function SettingsPage() {
                         defaultValue={c.showcase_rank != null ? String(c.showcase_rank) : ''}
                         disabled={!canEdit}
                         className={inp}
+                      />
+                    </label>
+                  )}
+                  {c.key !== '*' && (
+                    <label className="flex items-center justify-between gap-3 text-xs text-muted">
+                      {t('settings.color')}
+                      <input
+                        type="color"
+                        name="color"
+                        defaultValue={c.color ?? '#475569'}
+                        disabled={!canEdit}
+                        className="h-11 w-16 cursor-pointer rounded-lg border border-border bg-bg p-1"
                       />
                     </label>
                   )}

@@ -22,16 +22,16 @@ export const metadata: Metadata = {
 const KIT = ['system.css', 'ui/cards.css', 'motion/motion.css', 'backgrounds/backgrounds.css', 'layout/layout.css', 'layout/demo.css'];
 
 const tokens = `:root{
---p-bg:#f4f6fa;--p-surface:#e9eef6;--p-ink:#0d1526;--p-muted:#566074;
+--p-bg:#eef2f8;--p-surface:#e4eaf3;--p-ink:#0a1222;--p-muted:#3f4a5e;
 --p-accent:#2346e8;--p-accent-ink:#ffffff;--p-action:#2346e8;--p-action-ink:#ffffff;
---p-inv-bg:#0d1526;--p-inv-surface:#16213a;--p-inv-ink:#f2f5fb;--p-inv-muted:#a3adc2;
+--p-inv-bg:#0d1526;--p-inv-surface:#16213a;--p-inv-ink:#f2f5fb;--p-inv-muted:#c3cbdb;
 --p-inv-accent:#7c9bff;--p-inv-accent-ink:#0b1020;--p-inv-action:#7c9bff;--p-inv-action-ink:#0b1020;
 --s-acc:#2346e8;--s-acc-ink:#ffffff;--s-acc-soft:#e3e9ff;--s-acc-deep:#1a35b8;--s-hi:#9db4ff;
---s-dark:#0d1526;--s-shade:#0a1020;--s-pay:#15803d;--s-eyebrow:#2346e8;--s-line:rgb(13 21 38/.1);
+--s-dark:#0d1526;--s-shade:#0a1020;--s-pay:#15803d;--s-eyebrow:#2346e8;--s-line:rgb(13 21 38/.16);
 --font-display:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-text:${urbanist.style.fontFamily},system-ui,sans-serif;
 --font-mono:${dmMono.style.fontFamily},ui-monospace,Menlo,Consolas,monospace;
---display-weight:500;--display-tracking:-0.03em;--display-tracking-xl:-0.04em}`;
+--display-weight:600;--display-tracking:-0.03em;--display-tracking-xl:-0.04em}`;
 
 // atrybuty <html>, których wymaga zestaw; ustawiane przed pierwszym malowaniem
 const boot = `(function(d){d.lang='pl';d.dataset.type='software';d.dataset.radius='soft';d.dataset.ground='sage';d.dataset.buttons='solid';d.dataset.motion='';d.classList.add('m-enter','mo-js');setTimeout(function(){d.classList.add('m-enter-done')},700);setTimeout(function(){d.classList.add('mo-safe')},2500)})(document.documentElement)`;

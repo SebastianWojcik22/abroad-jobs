@@ -9,6 +9,8 @@ export interface CountrySetting {
   flag: string;
   hours_per_week: number;
   showcase_rank?: number | null;
+  /** kolor znacznika kraju na stronie (#rrggbb, z panelu) */
+  color?: string | null;
 }
 
 export interface FxSnapshot {
@@ -30,7 +32,7 @@ export async function getFx(supabase: SupabaseClient): Promise<FxSnapshot> {
 }
 
 export async function getCountries(supabase: SupabaseClient): Promise<Record<string, CountrySetting>> {
-  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week, showcase_rank');
+  const { data } = await supabase.from('country_settings').select('country, name_pl, flag, hours_per_week, showcase_rank, color');
   return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
 }
 

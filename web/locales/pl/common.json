@@ -369,6 +369,7 @@
   "buy.daily": "dziennie",
   "settings.showcase": "Kolejność na stronie sprzedażowej (1 = pierwszy)",
   "settings.showcaseAuto": "puste = wg liczby ofert",
+  "settings.color": "Kolor kraju na stronie",
   "site.h1Pay": "Praca za granicą nawet za {pay} na miesiąc",
   "site.bestWhere": "{title}, {country}",
   "site.cats.eyebrow": "Wybierz swoją branżę",

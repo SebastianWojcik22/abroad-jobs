@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTitle, displayEmployer, displayTitle, placeLine } from './title';
+import { cityLabel, cleanTitle, displayEmployer, displayTitle, placeLine } from './title';
 
 const cases: [string, string][] = [
   ['Frezer CNC – praca na 2 zmiany (Niemcy) (m / k / n)', 'Frezer CNC – praca na 2 zmiany'],
@@ -144,4 +144,11 @@ describe('displayEmployer()', () => {
       'Persona Mobile Personaldienstleistungen GmbH',
     ));
   it('pusty', () => expect(displayEmployer(null)).toBeNull());
+});
+
+describe('cityLabel()', () => {
+  it('miasto', () => expect(cityLabel('78333 Stockach', 'Niemcy')).toBe('Stockach'));
+  it('sam kraj', () => expect(cityLabel('Holandia', 'Holandia')).toBeNull());
+  it('pusto', () => expect(cityLabel(null, 'Belgia')).toBeNull());
+  it('wielka litera', () => expect(cityLabel('różne lokalizacje', 'Holandia')).toBe('Różne lokalizacje'));
 });
