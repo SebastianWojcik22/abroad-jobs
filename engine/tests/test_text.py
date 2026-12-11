@@ -216,3 +216,10 @@ def test_plausible_salary_rejects_monthly_amount_as_hourly():
 
     assert not plausible_salary(Decimal(2600), "EUR", "hour")
     assert plausible_salary(Decimal(2600), "EUR", "month")
+
+
+def test_html_comments_and_seo_tail_removed():
+    from app.sources.text import clean_description
+
+    assert html_to_text("<p>Opis</p><!-- skrót = idealny dla LLM --><p>Dalej</p>") == "Opis\n\nDalej"
+    assert clean_description("Opis.\nSzukasz innych ofert pracy na produkcji? Sprawdź blog") == "Opis."

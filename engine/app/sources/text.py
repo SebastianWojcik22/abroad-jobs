@@ -27,7 +27,8 @@ def html_to_text(html: str) -> str:
 
     Znaczniki w linii (pogrubienie, link, span) nie łamią wiersza – „od <b>17,</b>58 EUR” zostaje jednym zdaniem.
     """
-    t = _DROP.sub("\n", html)
+    t = re.sub(r"<!--.*?-->", "", html, flags=re.S)  # komentarze HTML to nie treść oferty
+    t = _DROP.sub("\n", t)
     t = _INLINE.sub("", t)
     t = re.sub(r"<li\b[^>]*>", "\n• ", t, flags=re.I)
     t = _PARA_END.sub("\n\n", t)
@@ -414,7 +415,8 @@ def scrub_contacts(text: str | None) -> str | None:
 _DESC_END = re.compile(
     r"^(wypełnij pola|imię i nazwisko\s*\*?$|wyrażam zgodę|\*wyrażam zgodę|przeciągnij plik|maximum file size"
     r"|skrót „?m ?/ ?k ?/ ?n”? ma charakter|klauzula informacyjna|administratorem (twoich|pani|danych)"
-    r"|aplikuj teraz$|aplikuj$|apply now$|jetzt bewerben$|bewirb dich jetzt$)",
+    r"|aplikuj teraz$|aplikuj$|apply now$|jetzt bewerben$|bewirb dich jetzt$"
+    r"|szukasz innych ofert|\*?więcej przydatnych informacji|oferty? powiązan|sprawdź (też|również) inne oferty)",
     re.I,
 )
 # RODO: linie z imieniem rekrutera („Rekruter Agata”, „Oferta pracy – Joanna”, „Kontakt: Anna”).
@@ -423,7 +425,9 @@ _PERSON_LINE = re.compile(
     r"[:\s–-]*[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+(\s[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+)?\.?$"
     r"|^(?i:oferta pracy)\s*[–-]\s*[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+$",
 )
-_JUNK_LINE = re.compile(r"^(-->|<!--|\[kontakt w oryginale ogłoszenia\]|https?://\S+|translation \w+ -->)$", re.I)
+_JUNK_LINE = re.compile(
+    r"^(-->|<!--|\[kontakt w oryginale ogłoszenia\]|https?://\S+|translation \w+ -->)$|-->|<!--", re.I
+)
 
 
 def clean_description(text: str | None) -> str | None:
