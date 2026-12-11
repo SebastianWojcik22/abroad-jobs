@@ -123,10 +123,10 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 
 | Co | Wartość |
 |---|---|
-| Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry: na start ok. 40 $ (uzupełnienie opisów), potem ok. 60 $ miesięcznie) |
+| Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry: 5 $ wystarczy na kilka miesięcy) |
 | Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza kroki „Polskie tytuły” i „Opis oferty” tylko liczą oferty, a nowe oferty nie są publikowane) |
-| Użycie | „Zadania dzienne”, model Claude Sonnet 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
-| Koszt | opis + kontrola ok. 0,02 $ za ofertę (2 zapytania, czasem poprawka); pierwsze uzupełnienie ok. 1 400 ofert ≈ 25–30 $, potem ok. 100 nowych ofert dziennie ≈ 2 $/dzień. Dokładne zużycie tokenów: log kroku („usage”) |
+| Użycie | „Zadania dzienne”, model Claude Haiku 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
+| Koszt | ok. 0,001 $ za ofertę (opis + kontrola); na start (ok. 1 400 ofert) ok. 1–2 $, potem ok. 1–3 $/mies. Zużycie tokenów: log kroku („usage”) |
 
 ## 8. Panel właściciela
 

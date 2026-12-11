@@ -66,7 +66,7 @@ class FakeMessages:
 
 
 def fake_client(reply, stop="end_turn"):
-    return SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages(reply, stop)))
+    return SimpleNamespace(messages=FakeMessages(reply, stop))
 
 
 def test_translate_batch_keeps_only_known_ids_and_sane_titles():
@@ -78,7 +78,7 @@ def test_translate_batch_keeps_only_known_ids_and_sane_titles():
         {"id": "a", "pl": "  Kierowca  "}, {"id": "b", "pl": "x"}, {"id": "zzz", "pl": "Obcy"},
     ]})  # fmt: skip
     assert translate_batch(client, jobs) == {"a": "Kierowca"}
-    call = client.beta.messages.calls[0]
+    call = client.messages.calls[0]
     assert call["output_config"]["format"]["type"] == "json_schema"
     assert "Chauffeur" in call["messages"][0]["content"]
 

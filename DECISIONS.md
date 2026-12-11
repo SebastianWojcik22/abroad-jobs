@@ -53,11 +53,11 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 
 ### D12. Polskie tytuły: `jobs.title_tr` zamiast `job_translations`; obcy tytuł bez tłumaczenia nie jest zatwierdzany
 - Tłumaczenie zależy od języka, nie od marki, więc trzymamy je w `jobs.title_tr` (`{"pl", "src", "by", "at"}`). `src` = tytuł źródłowy: zmiana tytułu u źródła unieważnia tłumaczenie. Tabela `job_translations` zostaje na pełne teksty marek.
-- Język tytułu rozpoznajemy bez LLM (`app/lang.py`: słowa funkcyjne opisu + lista obcych nazw stanowisk). Tłumaczy `python -m app translate` (Claude Sonnet 5.5, tylko tytuł, nic nie dopisuje). Kontrola dodaje błąd `no_pl_title`, więc klient nie zobaczy obcego tytułu.
+- Język tytułu rozpoznajemy bez LLM (`app/lang.py`: słowa funkcyjne opisu + lista obcych nazw stanowisk). Tłumaczy `python -m app translate` (Claude, tylko tytuł, nic nie dopisuje). Kontrola dodaje błąd `no_pl_title`, więc klient nie zobaczy obcego tytułu.
 
 ### D13. Opis oferty w języku strony + warstwa kontroli przed publikacją
 - Klient widział zdanie z ogłoszenia, z którego wzięliśmy stawkę. Często było w obcym języku i bez kontekstu. Teraz karta pokazuje opis w języku strony: tytuł, „W skrócie” (1–2 zdania) i sekcje w punktach według szablonu: zadania, wymagania, co oferuje pracodawca, ważne informacje. Opis firmy, ogólniki, RODO, dane osób i kontakty są usuwane. Zapis: `jobs.content_tr` = `{"src", "<język>": {"title", "summary", "sections", "check"}}`. Każda kolejna wersja językowa strony to nowy klucz.
-- Kontrola przed publikacją (`python -m app localize`, Claude Sonnet 5.5):
+- Kontrola przed publikacją (`python -m app localize`, Claude):
   1. szkic;
   2. kontrola w kodzie: szablon, język, brak kontaktów, każda liczba z opisu musi stać w ogłoszeniu;
   3. niezależny kontroler (osobne zapytanie) porównuje opis i naszą stawkę (kwota, waluta, okres, brutto/netto) ze źródłem;
@@ -69,6 +69,13 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Zmiana tytułu, opisu albo pola stawki przy imporcie czyści opis, a `src` pilnuje reszty. Przeliczenie stawki na zł zostaje w kodzie (kursy NBP), bez LLM.
 - Zdanie ze stawką (`facts.salary_quote`) zostaje w silniku i panelu jako dowód dla kontroli. Klient go nie widzi.
 - Koszt: wynik przebiegu zawiera licznik tokenów (`usage`). Pełne porównanie ze źródłem to ok. 2 zapytania na ofertę.
+
+### D14. Model Claude: Haiku 5.5 zamiast Sonnet 5.5 (koszt)
+- Opis z kontrolą na Sonnet 5.5 kosztowałby ok. 60 $/mies.; właściciel uznał to za za drogo. Haiku 5.5 jest ok. 20× tańszy: ok. 1–3 $/mies. przy ~100 nowych ofertach dziennie.
+- Najgroźniejsze błędy (zmieniona kwota/godziny, kontakty, język, szablon) łapią kontrole w kodzie, niezależne od modelu. Słabszy model częściej obleje kontrolę – wtedy oferta czeka w panelu, nic błędnego nie trafia na stronę.
+- Haiku nie ma serwerowego fallbacku przy odmowie: odmowa = brak opisu w tym przebiegu, następny spróbuje znowu.
+- Batch API (−50%) odłożone: oszczędność ok. 1–2 $/mies., a wymaga zlecenia w kilku etapach rozłożonych na godziny.
+- Przed pełnym uruchomieniem: krok „localize-test” (20 ofert) i przegląd wyników.
 
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
