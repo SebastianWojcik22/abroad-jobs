@@ -1,6 +1,6 @@
 """Weryfikacja oferty przed zatwierdzeniem (deterministycznie, bez LLM).
 
-1. salary_quote(): zdanie z ogłoszenia, z którego wzięliśmy stawkę (klient widzi je obok kwoty).
+1. salary_quote(): zdanie z ogłoszenia, z którego wzięliśmy stawkę (dowód w panelu; klient widzi „W skrócie”).
 2. check_job(): lista powodów, dla których oferta NIE może być zatwierdzona automatycznie.
    Pusta lista = oferta przechodzi. Kody tłumaczy panel (web/locales: check.<kod>).
 

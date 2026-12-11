@@ -9,6 +9,7 @@ import sys
 
 from app.config import Settings
 from app.sources import registry
+from app.summary import LANGS as SUMMARY_LANGS
 
 log = logging.getLogger("app")
 
@@ -81,22 +82,40 @@ def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _claude(settings: Settings, dry_run: bool, what: str):
+    """Klient Claude albo None (próba albo brak klucza – wtedy polecenie tylko liczy)."""
+    if dry_run:
+        return None
+    if not settings.anthropic_api_key:
+        log.warning("Brak ANTHROPIC_API_KEY – tylko liczę %s", what)
+        return None
+    import anthropic
+
+    return anthropic.Anthropic(api_key=settings.anthropic_api_key)
+
+
 def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.translate import translate_titles
 
-    client = None
-    if settings.anthropic_api_key and not args.dry_run:
-        import anthropic
-
-        client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    elif not args.dry_run:
-        log.warning("Brak ANTHROPIC_API_KEY – tylko liczę oferty bez polskiego tytułu")
+    client = _claude(settings, args.dry_run, "oferty bez polskiego tytułu")
     with connect(settings) as conn:
         res = translate_titles(conn, client, limit=args.limit, apply=not args.dry_run)
     print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(),
                       "waiting_titles": res.items if args.list else res.items[:20]},
                      ensure_ascii=False, indent=1))  # fmt: skip
+    return 0
+
+
+def cmd_summarize(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.summary import summarize_jobs
+
+    client = _claude(settings, args.dry_run, "oferty bez podsumowania")
+    with connect(settings) as conn:
+        res = summarize_jobs(conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang)
+    print(json.dumps({"dry_run": args.dry_run or client is None, "lang": args.lang, **res.stats(),
+                      "waiting_examples": res.items}, ensure_ascii=False, indent=1))  # fmt: skip
     return 0
 
 
@@ -207,6 +226,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--list", action="store_true", help="wypisz wszystkie czekające tytuły (id, tytuł)")
     p.set_defaults(func=cmd_translate)
+
+    p = sub.add_parser("summarize", help="Krótkie podsumowanie oferty „W skrócie” (Claude); bez klucza tylko liczy")
+    p.add_argument("--limit", type=int, default=600)
+    p.add_argument("--lang", default="pl", choices=sorted(SUMMARY_LANGS), help="język strony")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_summarize)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)

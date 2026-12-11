@@ -7,7 +7,6 @@ Bez klucza ANTHROPIC_API_KEY polecenie tylko liczy i wypisuje, co czeka na tłum
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -15,10 +14,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.lang import needs_translation
+from app.llm import MODEL, call_items, items_schema
 
 log = logging.getLogger(__name__)
 
-MODEL = "claude-sonnet-5-5"  # PLAN.md: tłumaczenie PL – Sonnet 5.5
 BATCH = 40
 CONTEXT_CHARS = 300
 
@@ -34,22 +33,7 @@ SYSTEM = (
     "Zwróć tłumaczenie dla każdego id z wejścia."
 )
 
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "items": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {"id": {"type": "string"}, "pl": {"type": "string"}},
-                "required": ["id", "pl"],
-                "additionalProperties": False,
-            },
-        }
-    },
-    "required": ["items"],
-    "additionalProperties": False,
-}
+SCHEMA = items_schema("pl")
 
 _WS = re.compile(r"\s+")
 
@@ -80,27 +64,10 @@ def translate_batch(client, jobs: list[dict[str, Any]]) -> dict[str, str]:
         {"id": str(j["id"]), "title": j["title"], "country": j.get("country"), "context": _snippet(j["description"])}
         for j in jobs
     ]
-    resp = client.beta.messages.create(
-        model=MODEL,
-        max_tokens=8000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
-        system=SYSTEM,
-        messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-    )
-    if resp.stop_reason in ("refusal", "max_tokens"):
-        log.warning("Tłumaczenie przerwane (%s), request %s", resp.stop_reason, resp._request_id)
-        return {}
-    text = next((b.text for b in resp.content if b.type == "text"), "")
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        log.warning("Nieczytelna odpowiedź tłumaczenia, request %s", resp._request_id)
-        return {}
+    items = call_items(client, SYSTEM, payload, SCHEMA, max_tokens=8000, what="Tłumaczenie tytułów")
     ids = {p["id"] for p in payload}
     out: dict[str, str] = {}
-    for it in data.get("items", []):
+    for it in items:
         pl = _valid(it.get("pl", ""))
         if it.get("id") in ids and pl:
             out[it["id"]] = pl
