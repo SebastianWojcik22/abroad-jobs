@@ -54,7 +54,7 @@ CHECKS = (
     "pl_content_failed",
 )
 # blokują tylko nowe oferty; zatwierdzonych z tego powodu nie cofamy (opis i poprawiony tytuł dojdą w nocy)
-SOFT_FAILS = frozenset({"no_pl_content", "title_style"})
+SOFT_FAILS: frozenset[str] = frozenset()  # właściciel 12.2026: na stronie tylko oferty po pełnej kontroli
 RANGE_MAX = Decimal("2.5")  # widełki szersze niż 2,5× = podejrzane (błąd odczytu albo „od-do” z różnych stanowisk)
 
 

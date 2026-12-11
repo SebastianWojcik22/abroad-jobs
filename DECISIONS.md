@@ -95,6 +95,10 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
   - kontrola w kodzie codziennie przy kontroli ofert;
   - kontroler AI na 100 opisach dziennie (`localize --recheck 100`), od najdawniej sprawdzonych.
   Opis, który nie przeszedł, dostaje nową próbę z uwagami, łącznie 3 próby.
+- Właściciel (12.2026): na stronie tylko oferty po pełnej kontroli.
+  - Opis przechodzi kod i **dwie** niezależne kontrole AI (druga z osobnym poleceniem).
+  - `SOFT_FAILS` jest puste, więc oferta bez sprawdzonego opisu albo z tytułem do poprawy schodzi ze strony.
+  - Zapytania idą równolegle (4 naraz).
 
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 

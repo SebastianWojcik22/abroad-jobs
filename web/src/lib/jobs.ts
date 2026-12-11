@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 
-export type ReviewStatus = 'pending' | 'approved' | 'rejected';
-export const REVIEW_TABS: ReviewStatus[] = ['pending', 'approved', 'rejected'];
+export type ReviewStatus = "pending" | "approved" | "rejected";
+export const REVIEW_TABS: ReviewStatus[] = ["pending", "approved", "rejected"];
 
 export interface CountrySetting {
   country: string;
@@ -22,35 +22,45 @@ export interface FxSnapshot {
 /** Najnowszy kurs każdej waluty (PLN za 1 jednostkę). */
 export async function getFx(supabase: SupabaseClient): Promise<FxSnapshot> {
   const { data } = await supabase
-    .from('fx_rates')
-    .select('from_currency, rate, rate_date')
-    .eq('to_currency', 'PLN')
-    .order('rate_date', { ascending: false })
+    .from("fx_rates")
+    .select("from_currency, rate, rate_date")
+    .eq("to_currency", "PLN")
+    .order("rate_date", { ascending: false })
     .limit(200);
   const rates: Record<string, number> = {};
-  for (const r of data ?? []) if (!(r.from_currency in rates)) rates[r.from_currency] = Number(r.rate);
+  for (const r of data ?? [])
+    if (!(r.from_currency in rates)) rates[r.from_currency] = Number(r.rate);
   return { rates, date: data?.[0]?.rate_date ?? null };
 }
 
-export async function getCountries(supabase: SupabaseClient): Promise<Record<string, CountrySetting>> {
+export async function getCountries(
+  supabase: SupabaseClient,
+): Promise<Record<string, CountrySetting>> {
   const { data } = await supabase
-    .from('country_settings')
-    .select('country, name_pl, flag, hours_per_week, showcase_rank, color');
-  return Object.fromEntries((data ?? []).map((c) => [c.country, { ...c, hours_per_week: Number(c.hours_per_week) }]));
+    .from("country_settings")
+    .select("country, name_pl, flag, hours_per_week, showcase_rank, color");
+  return Object.fromEntries(
+    (data ?? []).map((c) => [
+      c.country,
+      { ...c, hours_per_week: Number(c.hours_per_week) },
+    ]),
+  );
 }
 
 export interface MinWage {
   amount: number;
   currency: string;
-  period: 'hour' | 'month';
+  period: "hour" | "month";
 }
 
 /** Oficjalne minimalne stawki branżowe (sector_min_wages), klucz "KRAJ:kategoria". */
-export async function getMinWages(supabase: SupabaseClient): Promise<Record<string, MinWage>> {
+export async function getMinWages(
+  supabase: SupabaseClient,
+): Promise<Record<string, MinWage>> {
   const { data } = await supabase
-    .from('sector_min_wages')
-    .select('country, category, amount, currency, period')
-    .eq('is_active', true);
+    .from("sector_min_wages")
+    .select("country, category, amount, currency, period")
+    .eq("is_active", true);
   return Object.fromEntries(
     (data ?? []).map((w) => [
       `${w.country}:${w.category}`,
@@ -63,42 +73,73 @@ export async function getMinWages(supabase: SupabaseClient): Promise<Record<stri
 export const minWageFor = (
   map: Record<string, MinWage>,
   j: { country: string; category?: string | null; salary_min?: unknown },
-): MinWage | undefined => (j.salary_min == null && j.category ? map[`${j.country}:${j.category}`] : undefined);
+): MinWage | undefined =>
+  j.salary_min == null && j.category
+    ? map[`${j.country}:${j.category}`]
+    : undefined;
 
 /** Minimum branżowe jako dodatek przy ofercie ze stawką (porównanie, nigdy zamiast stawki). */
 export const sectorMinWage = (
   map: Record<string, MinWage>,
   j: { country: string; category?: string | null },
-): MinWage | undefined => (j.category ? map[`${j.country}:${j.category}`] : undefined);
+): MinWage | undefined =>
+  j.category ? map[`${j.country}:${j.category}`] : undefined;
 
 export const DEFAULT_HOURS = 40;
 
 export const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  iso
+    ? new Date(iso).toLocaleDateString("pl-PL", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
 
-const CUR_SYMBOL: Record<string, string> = { EUR: '€', PLN: 'zł' };
+const CUR_SYMBOL: Record<string, string> = { EUR: "€", PLN: "zł" };
 
 /** Tytuł do pokazania: polskie tłumaczenie, gdy pasuje do obecnego tytułu źródłowego. */
-export function plTitle(j: { title: string; title_tr?: { pl?: string; src?: string } | null }): string {
+export function plTitle(j: {
+  title: string;
+  title_tr?: { pl?: string; src?: string } | null;
+}): string {
   const tr = j.title_tr;
   return tr?.pl && tr.src === j.title ? tr.pl : j.title;
 }
 
 /** Sekcje opisu oferty w kolejności na karcie (silnik: engine/app/localize.py SECTIONS). */
-export const CONTENT_SECTIONS = ['duties', 'requirements', 'offer', 'details'] as const;
-export type ContentSection = { k: (typeof CONTENT_SECTIONS)[number]; items: string[] };
+export const CONTENT_SECTIONS = [
+  "duties",
+  "requirements",
+  "offer",
+  "details",
+] as const;
+export type ContentSection = {
+  k: (typeof CONTENT_SECTIONS)[number];
+  items: string[];
+};
 export type LocalContent = {
   title?: string;
   summary?: string;
   sections?: { k: string; items: string[] }[];
-  check?: { ok?: boolean; issues?: string[]; rounds?: number; at?: string };
+  check?: {
+    ok?: boolean;
+    issues?: string[];
+    rounds?: number;
+    at?: string;
+    checks?: number | null;
+    rechecks?: number;
+  };
 };
 type WithContent = { content_tr?: Record<string, unknown> | null };
 
 /** Opis oferty w języku strony z wynikiem kontroli – także niezaliczony (panel). Silnik czyści go po zmianie ogłoszenia. */
-export function rawContent(j: WithContent, locale: Locale = DEFAULT_LOCALE): LocalContent | null {
+export function rawContent(
+  j: WithContent,
+  locale: Locale = DEFAULT_LOCALE,
+): LocalContent | null {
   const v = j.content_tr?.[locale];
-  return v && typeof v === 'object' ? (v as LocalContent) : null;
+  return v && typeof v === "object" ? (v as LocalContent) : null;
 }
 
 /** Opis dla klienta: tylko taki, który przeszedł kontrolę; nieznane sekcje i puste punkty pomijamy. */
@@ -107,13 +148,21 @@ export function localContent(
   locale: Locale = DEFAULT_LOCALE,
 ): { summary: string | null; sections: ContentSection[] } | null {
   const loc = rawContent(j, locale);
-  if (!loc?.check?.ok) return null;
+  // tylko opis po kodzie + dwóch niezależnych kontrolach AI (silnik: localize.content_status)
+  const c = loc?.check;
+  if (!loc || !c?.ok || ((c.checks ?? 1) < 2 && (c.rechecks ?? 0) < 1))
+    return null;
   const sections = CONTENT_SECTIONS.map((k) => {
     const sec = (loc.sections ?? []).find((x) => x?.k === k);
-    const items = (sec?.items ?? []).filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+    const items = (sec?.items ?? []).filter(
+      (x): x is string => typeof x === "string" && x.trim() !== "",
+    );
     return { k, items };
   }).filter((x) => x.items.length > 0);
-  const summary = typeof loc.summary === 'string' && loc.summary.trim() ? loc.summary.trim() : null;
+  const summary =
+    typeof loc.summary === "string" && loc.summary.trim()
+      ? loc.summary.trim()
+      : null;
   return summary || sections.length ? { summary, sections } : null;
 }
 
@@ -123,13 +172,19 @@ export function accommodationKey(j: {
   accommodation_currency: string | null;
   accommodation_cost_period: string | null;
 }): { key: string; vars?: Record<string, string> } {
-  const a = j.accommodation ?? 'unknown';
-  if (a === 'paid' && j.accommodation_cost != null && j.accommodation_currency && j.accommodation_cost_period) {
+  const a = j.accommodation ?? "unknown";
+  if (
+    a === "paid" &&
+    j.accommodation_cost != null &&
+    j.accommodation_currency &&
+    j.accommodation_cost_period
+  ) {
     return {
-      key: 'jobs.accommodation.paidCost',
+      key: "jobs.accommodation.paidCost",
       vars: {
-        cost: Number(j.accommodation_cost).toLocaleString('pl-PL'),
-        currency: CUR_SYMBOL[j.accommodation_currency] ?? j.accommodation_currency,
+        cost: Number(j.accommodation_cost).toLocaleString("pl-PL"),
+        currency:
+          CUR_SYMBOL[j.accommodation_currency] ?? j.accommodation_currency,
         period: `{period.${j.accommodation_cost_period}}`,
       },
     };
