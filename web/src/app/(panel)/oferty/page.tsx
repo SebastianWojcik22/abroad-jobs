@@ -16,7 +16,19 @@ import {
 } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
-import { BASIC_LEVELS, CATS, IT_SUBS, parseLevel, parseList, PRO_CATS, SEGMENTS, subKey, toggle, type Segment } from '@/lib/filters';
+import { stripEmoji } from '@/lib/description';
+import {
+  BASIC_LEVELS,
+  CATS,
+  IT_SUBS,
+  parseLevel,
+  parseList,
+  PRO_CATS,
+  SEGMENTS,
+  subKey,
+  toggle,
+  type Segment,
+} from '@/lib/filters';
 
 type Search = {
   status?: string;
@@ -157,10 +169,15 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   on ? 'bg-accent/15 font-semibold' : 'border border-border'
                 }`}
               >
-                <span aria-hidden className="text-base">
-                  {on ? '☑' : '☐'}
+                <span
+                  aria-hidden
+                  className={`grid size-5 shrink-0 place-items-center rounded-md border text-xs font-bold ${
+                    on ? 'border-accent bg-accent text-white dark:text-black' : 'border-border bg-card'
+                  }`}
+                >
+                  {on ? '✓' : ''}
                 </span>
-                {t(`cat.${c}`)}
+                {stripEmoji(t(`cat.${c}`))}
               </Link>
             );
           })}
@@ -179,10 +196,15 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       on ? 'bg-accent/15 font-semibold' : 'border border-border'
                     }`}
                   >
-                    <span aria-hidden className="text-base">
-                      {on ? '☑' : '☐'}
+                    <span
+                      aria-hidden
+                      className={`grid size-5 shrink-0 place-items-center rounded-md border text-xs font-bold ${
+                        on ? 'border-accent bg-accent text-white dark:text-black' : 'border-border bg-card'
+                      }`}
+                    >
+                      {on ? '✓' : ''}
                     </span>
-                    {t(`sub.${sb}`)}
+                    {stripEmoji(t(`sub.${sb}`))}
                   </Link>
                 );
               })}
@@ -255,7 +277,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 level === lv ? 'bg-fg text-bg' : 'border border-border'
               }`}
             >
-              {t(`level.${lv ?? 'all'}`)}
+              {stripEmoji(t(`level.${lv ?? 'all'}`))}
             </Link>
           ))}
         </nav>
@@ -311,9 +333,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <AccommodationLine job={j} className="mt-1 text-sm text-muted" />
                     {j.experience_level && (
                       <p className="mt-1 text-xs text-muted">
-                        {t(`level.${j.experience_level}`)}
-                        {j.category ? ` · ${t(`cat.${j.category}`)}` : ''}
-                        {j.subcategory ? ` · ${t(subKey(j.category, j.subcategory)!)}` : ''}
+                        {stripEmoji(t(`level.${j.experience_level}`))}
+                        {j.category ? ` · ${stripEmoji(t(`cat.${j.category}`))}` : ''}
+                        {j.subcategory ? ` · ${stripEmoji(t(subKey(j.category, j.subcategory)!))}` : ''}
                       </p>
                     )}
                     <Requirements list={j.requirements} className="mt-2" />
