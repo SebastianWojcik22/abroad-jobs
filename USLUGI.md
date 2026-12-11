@@ -117,7 +117,16 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 |---|---|
 | Repo | https://github.com/SebastianWojcik22/abroad-jobs (prywatne) |
 | Sekrety Actions | `SUPABASE_DB_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `KRAZ_API_KEY` |
-| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie ofert, ocena) |
+| Workflowy | CI (testy), Migracje bazy (produkcja), Zadania dzienne (pobieranie, tłumaczenie tytułów, kontrola), Nocny przegląd ofert |
+
+## 7a. Tłumaczenia tytułów – Anthropic (Claude API)
+
+| Co | Wartość |
+|---|---|
+| Konto | https://console.anthropic.com (konto API, osobne od claude.ai; płatność z góry, np. 5 $) |
+| Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza krok „Polskie tytuły” tylko liczy oferty) |
+| Użycie | `python -m app translate` w „Zadaniach dziennych”, model Claude Sonnet 5.5, tylko tytuły z obcych źródeł |
+| Koszt | ok. 40 tytułów na zapytanie; dziennie zwykle grosze |
 
 ## 8. Panel właściciela
 
@@ -135,6 +144,7 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 - [x] Stripe: Public details → Website i regulamin na `getbetterjob.eu`.
 - [x] Regulamin + polityka prywatności (`/regulamin`, `/polityka-prywatnosci`), zgoda na regulamin w Stripe Checkout.
 - [ ] Regulamin: dane sprzedawcy. Prawo konsumenckie wymaga imienia i nazwiska (albo firmy) oraz adresu – wpisać w Vercelu `SELLER_NAME` / `SELLER_ADDRESS` (można adres wirtualnego biura). Przed kampaniami – przegląd przez prawnika.
+- [ ] Anthropic: założyć konto API, kupić kredyt, utworzyć klucz i wpisać go w GitHub → Settings → Secrets → Actions jako `ANTHROPIC_API_KEY` (tłumaczenie tytułów).
 - [ ] Resend: usunąć nieużywany pierwszy klucz API.
 - [ ] Supabase: Authentication → Sign In / Providers → Email → włączyć „Prevent use of leaked passwords” (jeśli dostępne w planie).
 - [ ] OVH: zwrot pieniędzy za nieudane zamówienia (jeśli pobrali).

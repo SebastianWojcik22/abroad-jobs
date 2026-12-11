@@ -51,6 +51,10 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - `python -m app spotcheck` (`przeglad.yml`, co noc): 30 losowych zatwierdzonych ofert otwieramy u źródła (grzecznie, z robots.txt). 404/410 → wygasła; stawki nie ma na stronie → do sprawdzenia. Wyniki w `review_runs`, widoczne na górze listy ofert.
 - Przy stawce pokazujemy dosłowne zdanie z ogłoszenia (`facts.salary_quote`, bez kontaktów). Minimum branżowe jest tylko dodatkiem z opisem „z przepisów, nie z ogłoszenia”, nigdy zamiast stawki.
 
+### D12. Polskie tytuły: `jobs.title_tr` zamiast `job_translations`; obcy tytuł bez tłumaczenia nie jest zatwierdzany
+- Tłumaczenie zależy od języka, nie od marki, więc trzymamy je w `jobs.title_tr` (`{"pl", "src", "by", "at"}`). `src` = tytuł źródłowy: zmiana tytułu u źródła unieważnia tłumaczenie. Tabela `job_translations` zostaje na pełne teksty marek.
+- Język tytułu rozpoznajemy bez LLM (`app/lang.py`: słowa funkcyjne opisu + lista obcych nazw stanowisk). Tłumaczy `python -m app translate` (Claude Sonnet 5.5, tylko tytuł, nic nie dopisuje). Kontrola dodaje błąd `no_pl_title`, więc klient nie zobaczy obcego tytułu.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

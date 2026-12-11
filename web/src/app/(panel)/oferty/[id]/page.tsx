@@ -8,7 +8,7 @@ import { ReviewButtons } from '@/components/ReviewButtons';
 import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
-import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor } from '@/lib/jobs';
+import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor, plTitle } from '@/lib/jobs';
 import { t } from '@/lib/i18n';
 import { benefitsText, contractText, deadlineText, scheduleText, startText, type JobFacts } from '@/lib/facts';
 
@@ -39,7 +39,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
         {j.city && j.city !== c?.name_pl ? ` · ${j.city}` : ''}
       </p>
-      <h1 className="mt-1 mb-3 text-2xl leading-tight font-semibold">{j.title}</h1>
+      <h1 className="mt-1 text-2xl leading-tight font-semibold">{plTitle(j)}</h1>
+      <p className="mb-3 text-sm text-muted">{plTitle(j) !== j.title ? j.title : ''}</p>
 
       <Card className="mb-3">
         <SalaryLine

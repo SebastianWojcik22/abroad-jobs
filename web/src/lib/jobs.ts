@@ -77,6 +77,12 @@ export const fmtDate = (iso: string | null | undefined) =>
 
 const CUR_SYMBOL: Record<string, string> = { EUR: '€', PLN: 'zł' };
 
+/** Tytuł do pokazania: polskie tłumaczenie, gdy pasuje do obecnego tytułu źródłowego. */
+export function plTitle(j: { title: string; title_tr?: { pl?: string; src?: string } | null }): string {
+  const tr = j.title_tr;
+  return tr?.pl && tr.src === j.title ? tr.pl : j.title;
+}
+
 export function accommodationKey(j: {
   accommodation: string | null;
   accommodation_cost: number | string | null;

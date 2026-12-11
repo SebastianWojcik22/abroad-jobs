@@ -417,6 +417,7 @@
   "check.below_min_wage": "stawka poniżej minimum w branży",
   "check.no_title": "brak tytułu",
   "check.spot_salary_missing": "nocny przegląd: stawki nie ma już na stronie ogłoszenia",
+  "check.no_pl_title": "Tytuł w obcym języku – czeka na polskie tłumaczenie",
   "check.spot.gone": "zniknęła ze strony źródła – oznaczona jako wygasła",
   "check.spot.salary_missing": "stawki nie ma już na stronie – wróciła do przejrzenia",
   "jobs.requirements": "Wymagania z ogłoszenia",

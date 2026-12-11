@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.fx.convert import to_monthly
+from app.lang import needs_translation
 from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
 QUOTE_MAX = 220
@@ -36,6 +37,7 @@ CHECKS = (
     "below_min_wage",
     "no_title",
     "spot_salary_missing",
+    "no_pl_title",
 )
 
 
@@ -193,6 +195,8 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     title = (job.get("title") or "").strip()
     if len(title) < 4:
         fails.append("no_title")
+    if title and needs_translation(job):  # obcy tytuł bez polskiej wersji nie trafia do klientów
+        fails.append("no_pl_title")
     smin, cur, per = job.get("salary_min"), job.get("salary_currency"), job.get("salary_period")
     if smin is None or not cur or not per:
         fails.append("no_salary")

@@ -83,7 +83,7 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
         ctx = load_context(cur, brand_slug)
         cur.execute(
             "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
-            " salary_period, salary_raw_text, monthly_pln, review_status, review_manual, check_result"
+            " salary_period, salary_raw_text, monthly_pln, review_status, review_manual, check_result, title_tr"
             " from public.jobs where review_status in ('pending', 'approved')"
         )
         jobs = cur.fetchall()

@@ -36,6 +36,7 @@ import {
   getFx,
   getMinWages,
   minWageFor,
+  plTitle,
   sectorMinWage,
   type CountrySetting,
 } from "@/lib/jobs";
@@ -265,7 +266,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment",
+          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -583,7 +584,7 @@ export default async function PremiumPage({
                   j.job_url && j.apply_url && j.job_url !== j.apply_url,
                 );
                 const host = hostOf(j.job_url);
-                const ct = cleanTitle(j.title);
+                const ct = cleanTitle(plTitle(j));
                 const city = cityLabel(j.city || ct.place, c.name_pl);
                 const subLabel = j.subcategory
                   ? t(subKey(j.category, j.subcategory)!)
