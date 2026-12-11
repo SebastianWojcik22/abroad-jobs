@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { stripEmoji } from "@/lib/description";
 import { Icon } from "@/components/Icon";
-import { cleanTitle, displayEmployer, placeLine } from "@/lib/title";
+import { cityLabel, cleanTitle, displayEmployer } from "@/lib/title";
+import { CountryTag, countryStyle } from "@/components/site/CountryTag";
 import { LoginHelp } from "@/components/LoginHelp";
 import { HARD } from "@/components/Requirements";
 import { accommodationValue } from "@/components/AccommodationLine";
@@ -100,7 +101,7 @@ function Drop({
   children,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   active: boolean;
   children: React.ReactNode;
 }) {
@@ -271,8 +272,10 @@ export default async function PremiumPage({
     .map((id) => byId.get(id))
     .filter((j): j is NonNullable<typeof j> => Boolean(j));
 
-  const country = (c: string): Pick<CountrySetting, "flag" | "name_pl"> =>
-    countries[c] ?? { flag: "🌍", name_pl: c };
+  const country = (
+    c: string,
+  ): Pick<CountrySetting, "flag" | "name_pl" | "color"> =>
+    countries[c] ?? { flag: "🌍", name_pl: c, color: null };
   const count = (key: "kraj" | "poziom" | "branza", val: string) =>
     all.filter(
       (j) =>
@@ -385,9 +388,15 @@ export default async function PremiumPage({
               <Drop
                 label={t("premium.f.country")}
                 value={
-                  kraj
-                    ? `${country(kraj).flag} ${country(kraj).name_pl}`
-                    : t("premium.f.allCountries")
+                  kraj ? (
+                    <CountryTag
+                      flag={country(kraj).flag}
+                      name={country(kraj).name_pl}
+                      color={country(kraj).color}
+                    />
+                  ) : (
+                    t("premium.f.allCountries")
+                  )
                 }
                 active={Boolean(kraj)}
               >
@@ -405,7 +414,8 @@ export default async function PremiumPage({
                     role="listitem"
                     href={href({ kraj: c })}
                     aria-current={kraj === c ? "true" : undefined}
-                    className={`s-tab${kraj === c ? " is-on" : ""}${!count("kraj", c) ? " is-zero" : ""}`}
+                    className={`s-tab s-tab--ctry${kraj === c ? " is-on" : ""}${!count("kraj", c) ? " is-zero" : ""}`}
+                    style={countryStyle(country(c).color)}
                   >
                     <span className="s-tab__flag" aria-hidden="true">
                       {country(c).flag}
@@ -572,6 +582,7 @@ export default async function PremiumPage({
                 );
                 const host = hostOf(j.job_url);
                 const ct = cleanTitle(j.title);
+                const city = cityLabel(j.city || ct.place, c.name_pl);
                 const subLabel = j.subcategory
                   ? t(subKey(j.category, j.subcategory)!)
                   : null;
@@ -620,10 +631,12 @@ export default async function PremiumPage({
                     className="s-offer s-offer--open"
                   >
                     <p className="s-offer__top">
-                      <span className="s-offer__flag" aria-hidden="true">
-                        {c.flag}
-                      </span>
-                      {placeLine(j.city || ct.place, c.name_pl)}
+                      <CountryTag
+                        flag={c.flag}
+                        name={c.name_pl}
+                        color={c.color}
+                      />
+                      {city && <span className="s-offer__city">{city}</span>}
                     </p>
                     <h2 className="s-offer__title">{ct.title}</h2>
                     <p className={`s-offer__pay s-offer__pay--${pay.kind}`}>

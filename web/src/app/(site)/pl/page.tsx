@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
 import { BASIC_LEVELS, parseLevel } from '@/lib/filters';
 import { displayTitle } from '@/lib/title';
+import { CountryTag, countryStyle } from '@/components/site/CountryTag';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
 import {
   dailyBelow,
@@ -109,7 +110,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     ? t('site.unlockN', { n: fmtInt(offers), offers: plural(offers, t('site.stat.offers')) })
     : t('site.unlock');
   const hoursOf = (c: string) => countries[c]?.hours_per_week ?? DEFAULT_HOURS;
-  const country = (c: string): Pick<CountrySetting, 'flag' | 'name_pl'> => countries[c] ?? { flag: '🌍', name_pl: c };
+  const country = (c: string): Pick<CountrySetting, 'flag' | 'name_pl' | 'color'> =>
+    countries[c] ?? { flag: '🌍', name_pl: c, color: null };
 
   const priced = teasers.map((j) => ({ j, pay: teaserPay(j, fx.rates, hoursOf(j.country)) }));
   const best = priced
@@ -294,7 +296,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <p className="s-best">
                 <span>{t('site.best')}</span>
                 <b>{t('site.bestValue', { value: fmtPln(best.pay.monthly!) })}</b>
-                <em>{t('site.bestWhere', { title: displayTitle(best.j.title), country: country(best.j.country).name_pl })}</em>
+                <em>
+                  {t('site.bestWhere', { title: displayTitle(best.j.title), country: country(best.j.country).name_pl })}
+                </em>
                 {price && bestHourly > price && <small>{t('site.bestHour')}</small>}
               </p>
             )}
@@ -344,10 +348,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       aria-label={t('site.offerLabel', { title: displayTitle(j.title) })}
                     >
                       <span className="s-offer__top">
-                        <span className="s-offer__flag" aria-hidden="true">
-                          {c.flag}
-                        </span>
-                        {c.name_pl}
+                        <CountryTag flag={c.flag} name={c.name_pl} color={c.color} />
                       </span>
                       <span className="s-offer__title">{displayTitle(j.title)}</span>
                       <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
@@ -469,7 +470,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             {inBase.length > 0 && (
               <ul className="s-flags">
                 {inBase.map((c) => (
-                  <li key={c}>
+                  <li key={c} style={countryStyle(countries[c].color)}>
                     <span aria-hidden="true">{countries[c].flag}</span> {countries[c].name_pl}
                   </li>
                 ))}

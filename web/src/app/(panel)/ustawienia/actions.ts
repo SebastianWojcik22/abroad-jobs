@@ -16,6 +16,9 @@ export async function saveCountry(f: FormData) {
   const min = num(f, 'min', 0, 200000);
   const target = num(f, 'target', 1, 300000);
   if (target <= min) throw new Error('Cel musi być większy od minimum');
+  const rawColor = String(f.get('color') ?? '').trim();
+  if (rawColor && !/^#[0-9a-fA-F]{6}$/.test(rawColor)) throw new Error('Zły kolor');
+  const color = rawColor ? rawColor.toLowerCase() : null;
   const supabase = await createClient();
   if (country !== '*') {
     const { error } = await supabase
@@ -23,6 +26,7 @@ export async function saveCountry(f: FormData) {
       .update({
         hours_per_week: num(f, 'hours', 10, 70),
         showcase_rank: String(f.get('showcase') ?? '').trim() ? Math.round(num(f, 'showcase', 1, 99)) : null,
+        ...(color ? { color } : {}),
       })
       .eq('country', country);
     if (error) throw new Error(error.message);
@@ -36,4 +40,5 @@ export async function saveCountry(f: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath('/ustawienia');
   revalidatePath('/pl');
+  revalidatePath('/premium');
 }
