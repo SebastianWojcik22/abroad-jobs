@@ -9,6 +9,15 @@ export function accommodationText(j: Acc) {
   return t(key, { ...vars, period: t(vars.period.slice(1, -1)) });
 }
 
+/** Sama wartość do wiersza „Zakwaterowanie” karty (bez powtarzania słowa); brak informacji -> null. */
+export function accommodationValue(j: Acc): string | null {
+  const { key, vars } = accommodationKey(j);
+  if (key.endsWith('.unknown')) return null;
+  const k = key.replace('jobs.accommodation.', 'facts.acc.');
+  if (!vars) return t(k);
+  return t(k, { ...vars, period: t(vars.period.slice(1, -1)) });
+}
+
 export function AccommodationLine({ job, className = '' }: { job: Acc; className?: string }) {
   const known = job.accommodation === 'included' || job.accommodation === 'paid';
   return (

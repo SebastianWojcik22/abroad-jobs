@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { stripEmoji } from "@/lib/description";
 import { LoginHelp } from "@/components/LoginHelp";
 import { HARD } from "@/components/Requirements";
-import { accommodationText } from "@/components/AccommodationLine";
+import { accommodationValue } from "@/components/AccommodationLine";
 import { teaserPay } from "@/components/site/pay";
 import type { Teaser } from "@/components/site/TeaserCard";
-import { JobDescription } from "@/components/JobDescription";
 import {
   IT_SUBS,
   BASIC_LEVELS,
@@ -20,6 +19,14 @@ import {
   sortOffers,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
+import {
+  benefitsText,
+  contractText,
+  deadlineText,
+  scheduleText,
+  startText,
+  type JobFacts,
+} from "@/lib/facts";
 import {
   DEFAULT_HOURS,
   getCountries,
@@ -82,6 +89,37 @@ function Gate({ children }: { children: React.ReactNode }) {
     </>
   );
 }
+
+/** Wiersz karty: etykieta + wartość z ogłoszenia albo „brak informacji”. */
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  const empty =
+    children === null ||
+    children === undefined ||
+    children === false ||
+    children === "";
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className={empty ? "is-none" : undefined}>
+        {empty ? t("facts.none") : children}
+      </dd>
+    </div>
+  );
+}
+
+const hostOf = (url: string | null) => {
+  try {
+    return url ? new URL(url).hostname.replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+};
 
 export default async function PremiumPage({
   searchParams,
@@ -195,7 +233,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, description, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements",
+          "id, title, employer_name, country, city, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline",
         )
         .in("id", pageIds)
     : { data: [] };
@@ -453,6 +491,24 @@ export default async function PremiumPage({
                 );
                 const city = j.city && j.city !== c.name_pl ? j.city : null;
                 const reqs = (j.requirements as string[] | null) ?? [];
+                const f = j.facts as JobFacts | null;
+                const deadline = deadlineText(j.application_deadline);
+                const original = salaryView(
+                  {
+                    min: j.salary_min != null ? Number(j.salary_min) : null,
+                    max: j.salary_max != null ? Number(j.salary_max) : null,
+                    currency: j.salary_currency,
+                    period: j.salary_period,
+                    type: j.salary_type,
+                  },
+                  fx.rates,
+                  countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
+                )?.original;
+                const apply = j.apply_url ?? j.job_url;
+                const separateAd = Boolean(
+                  j.job_url && j.apply_url && j.job_url !== j.apply_url,
+                );
+                const host = hostOf(j.job_url);
                 return (
                   <article key={j.id} className="s-offer s-offer--open">
                     <span className="s-offer__top">
@@ -482,59 +538,74 @@ export default async function PremiumPage({
                         {t("jobs.minWage.note")}
                       </span>
                     )}
-                    {(j.experience_level === "none" ||
-                      j.accommodation === "included") && (
+                    {j.experience_level === "none" && (
                       <span className="s-offer__tags">
-                        {j.experience_level === "none" && (
-                          <span>{stripEmoji(t("level.none"))}</span>
-                        )}
-                        {j.accommodation === "included" && (
-                          <span>{t("site.accIncluded")}</span>
-                        )}
+                        <span>{stripEmoji(t("level.none"))}</span>
+                      </span>
+                    )}
+                    {original && (
+                      <span className="s-offer__note">
+                        {t("facts.original", { v: original })}
                       </span>
                     )}
                     <dl className="s-offer__facts">
-                      <div>
-                        <dt>{t("premium.factEmployer")}</dt>
-                        <dd>{j.employer_name}</dd>
-                      </div>
-                      <div>
-                        <dt>{t("premium.factAcc")}</dt>
-                        <dd>{accommodationText(j)}</dd>
-                      </div>
-                    </dl>
-                    {reqs.length > 0 && (
-                      <p className="s-reqs" aria-label={t("jobs.requirements")}>
-                        {reqs.map((r) => (
-                          <span
-                            key={r}
-                            className={
-                              HARD.test(r) ? "s-req s-req--hard" : "s-req"
-                            }
-                          >
-                            {r}
+                      <Fact label={t("premium.factEmployer")}>
+                        {j.employer_name}
+                      </Fact>
+                      <Fact label={t("premium.factAcc")}>
+                        {accommodationValue(j)}
+                      </Fact>
+                      <Fact label={t("facts.req")}>
+                        {reqs.length > 0 && (
+                          <span className="s-reqs">
+                            {reqs.map((r) => (
+                              <span
+                                key={r}
+                                className={
+                                  HARD.test(r) ? "s-req s-req--hard" : "s-req"
+                                }
+                              >
+                                {r}
+                              </span>
+                            ))}
                           </span>
-                        ))}
-                      </p>
-                    )}
-                    {j.description && (
-                      <details className="s-desc">
-                        <summary>{t("jobs.description")}</summary>
-                        <JobDescription
-                          text={j.description}
-                          title={j.title}
-                          employer={j.employer_name}
-                        />
-                      </details>
-                    )}
-                    <a
-                      href={j.apply_url ?? j.job_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn--primary s-cta s-apply"
-                    >
-                      {t("premium.apply")}
-                    </a>
+                        )}
+                      </Fact>
+                      <Fact label={t("facts.benefits")}>{benefitsText(f)}</Fact>
+                      <Fact label={t("facts.schedule")}>{scheduleText(f)}</Fact>
+                      <Fact label={t("facts.contract")}>{contractText(f)}</Fact>
+                      <Fact label={t("facts.start")}>{startText(f)}</Fact>
+                      {deadline && (
+                        <Fact label={t("facts.deadline")}>{deadline}</Fact>
+                      )}
+                    </dl>
+                    <div className="s-offer__actions">
+                      <a
+                        href={apply}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--primary s-cta s-apply"
+                      >
+                        {separateAd
+                          ? t("premium.apply")
+                          : t("facts.openAndApply")}
+                      </a>
+                      {separateAd && (
+                        <a
+                          href={j.job_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="s-adlink"
+                        >
+                          {t("facts.openAd")}
+                        </a>
+                      )}
+                      {host && (
+                        <span className="s-offer__src">
+                          {t("facts.source", { host })}
+                        </span>
+                      )}
+                    </div>
                   </article>
                 );
               })}

@@ -9,13 +9,18 @@ import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, fmtDate, getCountries, getFx, getMinWages, minWageFor } from '@/lib/jobs';
 import { t } from '@/lib/i18n';
+import { benefitsText, contractText, deadlineText, scheduleText, startText, type JobFacts } from '@/lib/facts';
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, role } = await getSessionWithRole();
   const canEdit = role === 'owner' || role === 'editor';
   const [{ data: j }, fx, countries, minWages] = await Promise.all([
-    supabase.from('jobs').select('*, source:sources!jobs_primary_source_id_fkey(name, attribution)').eq('id', id).maybeSingle(),
+    supabase
+      .from('jobs')
+      .select('*, source:sources!jobs_primary_source_id_fkey(name, attribution)')
+      .eq('id', id)
+      .maybeSingle(),
     getFx(supabase),
     getCountries(supabase),
     getMinWages(supabase),
@@ -31,7 +36,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       </Link>
       <p className="text-sm text-muted">
         {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
-        {j.city ? ` · ${j.city}` : ''}
+        {j.city && j.city !== c?.name_pl ? ` · ${j.city}` : ''}
       </p>
       <h1 className="mt-1 mb-3 text-2xl leading-tight font-semibold">{j.title}</h1>
 
@@ -58,9 +63,24 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           <li>
             <AccommodationLine job={j} />
           </li>
-          {j.start_date && <li>{t('jobs.start', { date: fmtDate(j.start_date) })}</li>}
           <li className="text-muted">{j.employer_name}</li>
         </ul>
+        <dl className="mt-3 grid gap-1.5 text-sm">
+          {(
+            [
+              ['facts.benefits', benefitsText(j.facts as JobFacts)],
+              ['facts.schedule', scheduleText(j.facts as JobFacts)],
+              ['facts.contract', contractText(j.facts as JobFacts)],
+              ['facts.start', startText(j.facts as JobFacts)],
+              ['facts.deadline', deadlineText(j.application_deadline)],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[96px_1fr] gap-2">
+              <dt className="text-muted">{t(k)}</dt>
+              <dd className={v ? 'font-medium' : 'text-muted'}>{v ?? t('facts.none')}</dd>
+            </div>
+          ))}
+        </dl>
         <Requirements list={j.requirements} className="mt-3" />
       </Card>
 
