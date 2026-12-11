@@ -61,3 +61,5 @@ Sprawdzane uczciwym User-Agentem `abroad-jobs-bot`. Strony, które blokują UA u
 | hogastjob.com (AT, hotele) | brak zakazów | ochrona przed botami (Botschutz w polityce prywatności) | ❌ nie używamy |
 | hogapage.de (DE/AT/CH, hotele) | zakazuje /jobs/suche* | portal z ogłoszeniami | partner, nie scrapujemy |
 | alfred.is (IS) | **zakazuje `/api/*`** i stron z filtrami | – | nie używamy ich API; strony ofert tylko po sprawdzeniu regulaminu |
+
+**Specjaliści ze źródeł urzędowych (od 2026-12-11):** NAV bierze też zawody STYRK z `pro_styrk_prefixes` (IT, inżynierowie, biuro, sprzedaż, kierownictwo, zdrowie), JobTech ma dodatkowe zapytania o IT/biuro/kierownictwo, a FOREM – kody ROME z `pro_code_prefixes` (M18 informatyka). Sekcję „Specjaliści” nadaje silnik po tytule; wszystko konfigurowalne w `sources.config`.

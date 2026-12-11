@@ -126,3 +126,16 @@ def test_company_name():
     assert company_name("CITE DE L ESPOIR, A.S.B.L. - CITE DE L ESPOIR ASBL") == "CITE DE L ESPOIR, A.S.B.L."
     assert company_name("DELAERE ENGINEERING") == "DELAERE ENGINEERING"
     assert company_name(None) == "Pracodawca (Belgia)"
+
+
+def test_pro_prefixes_allow_higher_education():
+    p = tuple(DEFAULT_CODE_PREFIXES)
+    r = {
+        "metiercodedimeco": "M1805",
+        "regimetravail": "Temps plein",
+        "typecontrat": "CDI",
+        "niveauxetudes": ["Enseignement supérieur"],
+    }
+    assert not is_simple_offer(r, p)
+    assert is_simple_offer(r, p, pro_prefixes=("M18",))
+    assert not is_simple_offer({**r, "typecontrat": "Étudiant"}, p, pro_prefixes=("M18",))

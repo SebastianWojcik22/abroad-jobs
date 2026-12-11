@@ -8,9 +8,9 @@ import { getSessionWithRole } from '@/lib/supabase/server';
 import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
-import { ALL_CATS, LEVELS, parseAnyCat, parseLevel } from '@/lib/filters';
+import { ALL_CATS, LEVELS, parseAnyCat, parseLevel, SEGMENTS, type Segment } from '@/lib/filters';
 
-type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string; level?: string; cat?: string };
+type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string; level?: string; cat?: string; seg?: string };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -20,6 +20,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const onlySalary = sp.salary !== 'all'; // domyślnie tylko oferty z podaną stawką
   const level = parseLevel(sp.level);
   const cat = parseAnyCat(sp.cat);
+  const seg: Segment | null = SEGMENTS.includes(sp.seg as Segment) ? (sp.seg as Segment) : null;
 
   const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
   const { supabase, role } = await getSessionWithRole();
@@ -27,7 +28,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, requirements',
+      'id, title, employer_name, country, city, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements',
       { count: 'exact' },
     )
     .eq('review_status', status)
@@ -37,6 +38,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   if (onlySalary) q = q.not('salary_min', 'is', null);
   if (level) q = q.eq('experience_level', level);
   if (cat) q = q.eq('category', cat);
+  if (seg) q = q.eq('segment', seg);
   if (country) q = q.eq('country', country);
   if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
@@ -61,6 +63,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (lv) s.set('level', lv);
     const ct = p.cat === undefined ? cat : p.cat;
     if (ct) s.set('cat', ct);
+    const sg = p.seg === undefined ? seg : p.seg;
+    if (sg) s.set('seg', sg);
     const qs = s.toString();
     return `/oferty${qs ? `?${qs}` : ''}`;
   };
@@ -87,6 +91,20 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             }`}
           >
             {t(`jobs.tab.${s}`)}
+          </Link>
+        ))}
+      </nav>
+
+      <nav className="mb-3 grid grid-cols-3 gap-2 text-sm">
+        {[null, ...SEGMENTS].map((sg) => (
+          <Link
+            key={sg ?? 'all'}
+            href={href({ seg: sg ?? '' })}
+            className={`flex h-10 items-center justify-center rounded-xl ${
+              seg === sg ? 'bg-accent font-semibold text-white dark:text-black' : 'border border-border bg-card'
+            }`}
+          >
+            {sg ? t(`premium.seg.${sg}`) : t('jobs.seg.all')}
           </Link>
         ))}
       </nav>
@@ -200,6 +218,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       <p className="mt-1 text-xs text-muted">
                         {t(`level.${j.experience_level}`)}
                         {j.category ? ` · ${t(`cat.${j.category}`)}` : ''}
+                        {j.subcategory ? ` · ${t(`sub.${j.subcategory}`)}` : ''}
                       </p>
                     )}
                     <Requirements list={j.requirements} className="mt-2" />

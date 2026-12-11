@@ -39,9 +39,10 @@ def styrk_codes(ad: dict[str, Any]) -> list[str]:
     ]
 
 
-def is_simple_job(ad: dict[str, Any]) -> bool:
+def is_simple_job(ad: dict[str, Any], pro_prefixes: tuple[str, ...] = ()) -> bool:
+    """Proste prace (STYRK 51, 6–9) oraz – gdy podane w konfiguracji – zawody specjalistów (np. 25 = IT)."""
     codes = styrk_codes(ad)
-    return bool(codes) and any(c.startswith(SIMPLE_STYRK_PREFIXES) for c in codes)
+    return bool(codes) and any(c.startswith(SIMPLE_STYRK_PREFIXES + pro_prefixes) for c in codes)
 
 
 def _contract(ad: dict[str, Any]) -> str | None:
@@ -96,6 +97,7 @@ class NavSource(Source):
 
         self.inactive_external_ids = {u for u, it in latest.items() if it["_feed_entry"]["status"] != "ACTIVE"}
         active = [it for it in latest.values() if it["_feed_entry"]["status"] == "ACTIVE"]
+        pro = tuple(str(p) for p in self.config.get("pro_styrk_prefixes") or ())
         out: list[RawJob] = []
         for it in active[: int(self.config.get("max_details", 1500))]:
             try:
@@ -107,7 +109,7 @@ class NavSource(Source):
             if not ad or entry.get("status") != "ACTIVE":
                 self.inactive_external_ids.add(entry.get("uuid") or it["_feed_entry"]["uuid"])
                 continue
-            if not is_simple_job(ad):
+            if not is_simple_job(ad, pro):
                 continue
             ad = {k: v for k, v in ad.items() if k != "contactList"}  # RODO: bez danych osób kontaktowych
             out.append(
