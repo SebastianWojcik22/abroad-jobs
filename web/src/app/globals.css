@@ -66,3 +66,18 @@
     transform: translateX(300%);
   }
 }
+
+/* Opis oferty (panel) – jeden szablon dla wszystkich źródeł */
+.jd { font-size: 15px; line-height: 1.6; color: var(--fg); }
+.jd > * + * { margin-top: 10px; }
+.jd h4 { margin-top: 18px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.jd h4:first-child { margin-top: 0; }
+.jd ul { list-style: none; padding: 0; }
+.jd li { position: relative; padding-left: 18px; }
+.jd li + li { margin-top: 6px; }
+.jd li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.jd dl { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.jd dl > div { display: grid; grid-template-columns: minmax(96px, 38%) 1fr; gap: 12px; padding: 10px 12px; }
+.jd dl > div + div { border-top: 1px solid var(--border); }
+.jd dt { color: var(--muted); font-size: 14px; }
+.jd dd { font-weight: 600; }

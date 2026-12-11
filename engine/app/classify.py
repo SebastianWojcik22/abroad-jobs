@@ -201,7 +201,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         "engineering",
         RX(
             r"ingenieur|ingénieur|engineer|ingeniør|ingenjör|konstrukteur|bauingenieur|statiker|architekt|architect"
-            r"|projektingenieur|verfahrenstechn|elektroingenieur|maschinenbau"
+            r"|projektingenieur|verfahrenstechn|elektroingenieur|maschinenbau|inżynier|inzynier|kosztorysant|planista"
         ),
     ),
     (
@@ -222,7 +222,9 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|legal|jurist|lawyer|anwalt|einkäufer|einkauf|buyer|purchas|disponent|planner|planer\b|logistics\s+coord"
             r"|administrat|backoffice|back\s+office|receptionist\s+office|inkoper|adviseur|calculat|werkvoorbereid"
             r"|økonomi|ekonomi|regnskap|redovisning|kontormedarbeid|kontorsmedarbet|kontorist|kontorsassist|saksbehandler"
-            r"|handläggare|rådgiver|rådgivare|konsulent\b|kundtjänstmedarbet|kundeservicemedarbeid|kundesenter|comptable|secrétaire|assistant\s+administratif"
+            r"|handläggare|rådgiver|rådgivare|konsulent\b|kundtjänstmedarbet|kundeservicemedarbeid|kundesenter|comptable"
+            r"|secrétaire|assistant\s+administratif|\banalyst\b|analityk|\bspecialist\b|specjalista|\bspezialist|księgow"
+            r"|operations\s+(manager|coordinator|lead)"
         ),
     ),
     (
@@ -251,3 +253,19 @@ def classify_segment(title: str) -> tuple[str, str | None, str | None]:
             sub = next(s for s, p in _IT_SUB if re.search(p, t, re.I)) if name == "it" else None
             return "pro", name, sub
     return "basic", None, None
+
+
+def place(title: str, level: str | None, category: str | None) -> tuple[str, str | None, str | None, str | None]:
+    """Ostateczna sekcja oferty: (sekcja, poziom, kategoria, podkategoria).
+
+    - specjaliści po tytule (IT, biuro, kierownictwo…) -> 'pro' z własną kategorią,
+    - fachowcy (poziom 'specialist': spawacz, elektryk, kierowca C+E…) -> 'pro', kategoria 'trades',
+      a podkategoria = branża (budowa, produkcja, transport…),
+    - reszta (bez doświadczenia, z przyuczeniem) -> 'basic'.
+    """
+    _, pro_cat, sub = classify_segment(title)
+    if pro_cat:
+        return "pro", "specialist", pro_cat, sub
+    if level == "specialist":
+        return "pro", "specialist", "trades", category or "other"
+    return "basic", level, category, None

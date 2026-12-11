@@ -14,14 +14,35 @@ _DROP = re.compile(r"<(script|style|noscript|svg|header|footer|nav)\b.*?</\1>", 
 _TAG = re.compile(r"<[^>]+>")
 
 
+_INLINE = re.compile(
+    r"</?(a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|small|span|strong|sub|sup|u|time|label|wbr)\b[^>]*>", re.I
+)
+_PARA_END = re.compile(
+    r"<hr\b[^>]*>|</(p|ul|ol|h[1-6]|table|section|article|blockquote)>|<(h[1-6]|ul|ol)\b[^>]*>", re.I
+)
+
+
 def html_to_text(html: str) -> str:
-    """HTML -> tekst z zachowaniem podziału na linie (jedna linia na element)."""
+    """HTML -> czytelny tekst: akapity oddzielone pustą linią, punkty list z „• ”.
+
+    Znaczniki w linii (pogrubienie, link, span) nie łamią wiersza – „od <b>17,</b>58 EUR” zostaje jednym zdaniem.
+    """
     t = _DROP.sub("\n", html)
-    t = re.sub(r"<br\s*/?>|</(p|div|li|h[1-6]|tr|dt|dd)>", "\n", t, flags=re.I)
+    t = _INLINE.sub("", t)
+    t = re.sub(r"<li\b[^>]*>", "\n• ", t, flags=re.I)
+    t = _PARA_END.sub("\n\n", t)
+    t = re.sub(r"<br\s*/?>|</(div|li|tr|dt|dd)>", "\n", t, flags=re.I)
     t = _TAG.sub("\n", t)
     t = html_lib.unescape(t).replace("\xa0", " ")
     lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in t.splitlines()]
-    return "\n".join(ln for ln in lines if ln)
+    lines = [ln for ln in lines if ln not in ("•", "• ")]
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    out = re.sub(r"\n\n+(?=• )", "\n", out)  # punkty listy jeden pod drugim
+    return re.sub(r"^• *\n+", "", out, flags=re.M)
+
+
+def _bare(line: str) -> str:
+    return line.lstrip("•").strip()
 
 
 def trim_text(text: str, start: list[str] | None = None, end: list[str] | None = None) -> str:
@@ -32,9 +53,9 @@ def trim_text(text: str, start: list[str] | None = None, end: list[str] | None =
     lines = text.splitlines()
     lo, hi = 0, len(lines)
     if start:
-        lo = next((i for i, ln in enumerate(lines) if any(ln.startswith(m) for m in start)), 0)
+        lo = next((i for i, ln in enumerate(lines) if any(_bare(ln).startswith(m) for m in start)), 0)
     if end:
-        hi = next((i for i, ln in enumerate(lines) if i > lo and any(ln.startswith(m) for m in end)), hi)
+        hi = next((i for i, ln in enumerate(lines) if i > lo and any(_bare(ln).startswith(m) for m in end)), hi)
     return "\n".join(lines[lo:hi])
 
 
@@ -43,7 +64,7 @@ def extract_labeled(text: str, labels: dict[str, str]) -> dict[str, str]:
 
     labels: {nazwa_pola: etykieta}, np. {"city": "Lokalizacja"}.
     """
-    lines = text.splitlines()
+    lines = [_bare(ln) for ln in text.splitlines() if ln.strip()]
     out: dict[str, str] = {}
     for field, label in labels.items():
         pat = re.compile(rf"^{re.escape(label)}\s*:?\s*(.*)$", re.I)
@@ -382,3 +403,34 @@ def scrub_contacts(text: str | None) -> str | None:
         return CONTACT_PLACEHOLDER
 
     return _PHONE.sub(repl, out)
+
+
+# Koniec treści oferty: formularz aplikacyjny, zgody RODO, klauzule – dalej nie ma nic dla kandydata.
+_DESC_END = re.compile(
+    r"^(wypełnij pola|imię i nazwisko\s*\*?$|wyrażam zgodę|\*wyrażam zgodę|przeciągnij plik|maximum file size"
+    r"|skrót „?m ?/ ?k ?/ ?n”? ma charakter|klauzula informacyjna|administratorem (twoich|pani|danych)"
+    r"|aplikuj teraz$|aplikuj$|apply now$|jetzt bewerben$|bewirb dich jetzt$)",
+    re.I,
+)
+# RODO: linie z imieniem rekrutera („Rekruter Agata”, „Oferta pracy – Joanna”, „Kontakt: Anna”).
+_PERSON_LINE = re.compile(
+    r"^(?i:rekruter(ka)?|konsultant(ka)?|opiekun(ka)?|kontakt|osoba kontaktowa|ansprechpartner(in)?|contact person)\b"
+    r"[:\s–-]*[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+(\s[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+)?\.?$"
+    r"|^(?i:oferta pracy)\s*[–-]\s*[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+$",
+)
+_JUNK_LINE = re.compile(r"^(-->|<!--|\[kontakt w oryginale ogłoszenia\]|https?://\S+|translation \w+ -->)$", re.I)
+
+
+def clean_description(text: str | None) -> str | None:
+    """Treść oferty bez formularza aplikacyjnego, zgód RODO, imion rekruterów i śmieci z kodu strony."""
+    if not text:
+        return text
+    out: list[str] = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if _DESC_END.match(s.lstrip("•* ").strip()):
+            break
+        if _PERSON_LINE.match(s) or _JUNK_LINE.match(s):
+            continue
+        out.append(ln)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() or None

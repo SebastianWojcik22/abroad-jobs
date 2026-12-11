@@ -4,11 +4,12 @@ import { HARD } from "@/components/Requirements";
 import { accommodationText } from "@/components/AccommodationLine";
 import { teaserPay } from "@/components/site/pay";
 import type { Teaser } from "@/components/site/TeaserCard";
-import { shortDescription } from "@/lib/content";
+import { JobDescription } from "@/components/JobDescription";
 import {
   IT_SUBS,
-  LEVELS,
+  BASIC_LEVELS,
   PRO_CATS,
+  subKey,
   parseCat,
   parseItSub,
   parseLevel,
@@ -291,7 +292,7 @@ export default async function PremiumPage({
                 role="list"
                 aria-label={t("premium.f.level")}
               >
-                {[null, ...LEVELS].map((lv) => (
+                {[null, ...BASIC_LEVELS].map((lv) => (
                   <a
                     key={lv ?? "all"}
                     role="listitem"
@@ -469,7 +470,7 @@ export default async function PremiumPage({
                           {" "}
                           · {noEmoji(t(`cat.${j.category}`))}
                           {j.subcategory
-                            ? ` · ${t(`sub.${j.subcategory}`)}`
+                            ? ` · ${noEmoji(t(subKey(j.category, j.subcategory)!))}`
                             : ""}
                         </span>
                       )}
@@ -523,7 +524,11 @@ export default async function PremiumPage({
                     {j.description && (
                       <details className="s-desc">
                         <summary>{t("jobs.description")}</summary>
-                        <p>{shortDescription(j.description, 1500)}</p>
+                        <JobDescription
+                          text={j.description}
+                          title={j.title}
+                          employer={j.employer_name}
+                        />
                       </details>
                     )}
                     <a

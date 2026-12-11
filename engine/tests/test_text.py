@@ -17,7 +17,7 @@ FIX = Path(__file__).parent / "fixtures"
 
 def test_html_to_text_keeps_lines_and_drops_scripts():
     t = html_to_text("<div>A&nbsp;b</div><script>x()</script><p>C &amp; D</p>")
-    assert t == "A b\nC & D"
+    assert t == "A b\n\nC & D"  # akapit <p> oddzielony pustą linią
 
 
 def test_extract_labeled_value_on_next_line():
@@ -188,3 +188,22 @@ def test_period_near_amount_or_unambiguous_magnitude(text, expected):
 def test_ambiguous_magnitude_is_not_guessed():
     assert parse_salary("Wynagrodzenie 700 EUR brutto") is None  # tydzień czy miesiąc? nie zgadujemy
     assert parse_salary("2880 EUR brutto tygodniowo") is None  # nierealne tygodniowo -> odrzucone
+
+
+def test_html_to_text_inline_tags_and_lists():
+    t = html_to_text(
+        "<h2>Oferujemy:</h2><ul><li>wynagrodzenie od <strong>17,</strong>58 EUR</li><li>zakwaterowanie</li></ul>"
+        "<p>Opis <a href=x>firmy</a>.</p>"
+    )
+    assert t == "Oferujemy:\n• wynagrodzenie od 17,58 EUR\n• zakwaterowanie\n\nOpis firmy."
+
+
+def test_clean_description_cuts_form_and_recruiter_names():
+    from app.sources.text import clean_description
+
+    t = (
+        "Francja, Nieppe\nRekruter Agata\n[kontakt w oryginale ogłoszenia]\nOferujemy:\n• 12,20 € na godzinę\n"
+        "Wypełnij pola i zaznacz zgodę, aby aktywować przycisk Aplikuj!\nOferta pracy – Joanna\nImię i nazwisko\n*"
+    )
+    assert clean_description(t) == "Francja, Nieppe\nOferujemy:\n• 12,20 € na godzinę"
+    assert clean_description("Opis.\nSkrót „m / k / n” ma charakter wyłącznie informacyjny") == "Opis."

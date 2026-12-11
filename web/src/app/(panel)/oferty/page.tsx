@@ -16,7 +16,7 @@ import {
 } from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
-import { CATS, IT_SUBS, LEVELS, parseLevel, parseList, PRO_CATS, SEGMENTS, toggle, type Segment } from '@/lib/filters';
+import { BASIC_LEVELS, CATS, IT_SUBS, parseLevel, parseList, PRO_CATS, SEGMENTS, subKey, toggle, type Segment } from '@/lib/filters';
 
 type Search = {
   status?: string;
@@ -247,7 +247,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
       {seg === 'basic' && (
         <nav className="mb-3 grid grid-cols-2 gap-2 text-sm">
-          {[null, ...LEVELS].map((lv) => (
+          {[null, ...BASIC_LEVELS].map((lv) => (
             <Link
               key={lv ?? 'all'}
               href={href({ level: lv ?? '' })}
@@ -313,7 +313,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       <p className="mt-1 text-xs text-muted">
                         {t(`level.${j.experience_level}`)}
                         {j.category ? ` · ${t(`cat.${j.category}`)}` : ''}
-                        {j.subcategory ? ` · ${t(`sub.${j.subcategory}`)}` : ''}
+                        {j.subcategory ? ` · ${t(subKey(j.category, j.subcategory)!)}` : ''}
                       </p>
                     )}
                     <Requirements list={j.requirements} className="mt-2" />

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { JobDescription } from '@/components/JobDescription';
 import { notFound } from 'next/navigation';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card } from '@/components/Card';
@@ -84,9 +85,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       </Card>
 
       {j.description && (
-        <details className="rounded-2xl border border-border bg-card p-4">
+        <details open className="rounded-2xl border border-border bg-card p-4">
           <summary className="cursor-pointer font-medium">{t('jobs.description')}</summary>
-          <p className="mt-3 text-sm leading-relaxed whitespace-pre-line">{j.description}</p>
+          <JobDescription text={j.description} title={j.title} employer={j.employer_name} className="mt-3" />
         </details>
       )}
     </>

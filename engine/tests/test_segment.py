@@ -33,3 +33,12 @@ def test_nordic_and_french_specialists():
     assert classify_segment("Ekonomiassistent") == ("pro", "office", None)
     for basic in ("Städare till kontor och hem", "Kundeveileder 100 %", "Chef de partie", "Lagerarbetare", "Kokk"):
         assert classify_segment(basic)[0] == "basic", basic
+
+
+def test_place_moves_trades_and_specialists_to_pro():
+    from app.classify import place
+
+    assert place("Spawacz MAG", "specialist", "production") == ("pro", "specialist", "trades", "production")
+    assert place("Magazynier", "none", "warehouse") == ("basic", "none", "warehouse", None)
+    assert place("Inżynier Elektryk na budowie", "specialist", "construction")[2] == "engineering"
+    assert place("Operations Specialist", "some", "warehouse")[:3] == ("pro", "specialist", "office")
