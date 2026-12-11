@@ -70,6 +70,32 @@ def cmd_audit(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.review import review_jobs
+
+    with connect(settings) as conn:
+        res = review_jobs(conn, apply=not args.dry_run)
+    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:20]},
+                     ensure_ascii=False, indent=1))  # fmt: skip
+    return 0
+
+
+def cmd_spotcheck(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.sources.http import PoliteClient
+    from app.spotcheck import spot_check
+
+    client = PoliteClient(settings, delay_s=1.0)
+    try:
+        with connect(settings) as conn:
+            res = spot_check(conn, client, n=args.n, apply=not args.dry_run)
+    finally:
+        client.close()
+    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "problems": res.items}, ensure_ascii=False, indent=1))
+    return 0
+
+
 def cmd_osm(args: argparse.Namespace, settings: Settings) -> int:
     from app.osm import fetch_osm, save_employers
 
@@ -152,6 +178,15 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("audit", help="Audyt klasyfikacji aktywnych ofert (bez zapisu): różnice i twarde wymagania")
     p.add_argument("--examples", type=int, default=40)
     p.set_defaults(func=cmd_audit)
+
+    p = sub.add_parser("review", help="Kontrola ofert: zatwierdza tylko te ze stawką z ogłoszenia, cofa wadliwe")
+    p.add_argument("--dry-run", action="store_true", help="tylko policz, nic nie zapisuj")
+    p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
+    p.add_argument("--n", type=int, default=30)
+    p.add_argument("--dry-run", action="store_true", help="tylko sprawdź, nic nie zapisuj")
+    p.set_defaults(func=cmd_spotcheck)
 
     p = sub.add_parser("enrich", help="Firmowe kontakty pracodawców ze stron www (tylko adresy ogólne)")
     p.add_argument("--limit", type=int, default=150)

@@ -16,6 +16,8 @@ export async function saveCountry(f: FormData) {
   const min = num(f, 'min', 0, 200000);
   const target = num(f, 'target', 1, 300000);
   if (target <= min) throw new Error('Cel musi być większy od minimum');
+  const max = String(f.get('max') ?? '').trim() ? num(f, 'max', 1, 1000000) : null;
+  if (max != null && max <= target) throw new Error('Próg „podejrzanie wysoko” musi być większy od celu');
   const rawColor = String(f.get('color') ?? '').trim();
   if (rawColor && !/^#[0-9a-fA-F]{6}$/.test(rawColor)) throw new Error('Zły kolor');
   const color = rawColor ? rawColor.toLowerCase() : null;
@@ -34,7 +36,7 @@ export async function saveCountry(f: FormData) {
   const { error } = await supabase
     .from('brand_pay_thresholds')
     .upsert(
-      { brand_id: brandId, country, monthly_pln_min: min, monthly_pln_target: target },
+      { brand_id: brandId, country, monthly_pln_min: min, monthly_pln_target: target, monthly_pln_max: max },
       { onConflict: 'brand_id,country' },
     );
   if (error) throw new Error(error.message);

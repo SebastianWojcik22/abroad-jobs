@@ -3,6 +3,7 @@
 grant usage on schema public to authenticated, anon;
 grant select, insert, update, delete on all tables in schema public to authenticated, anon;
 insert into app_users (email, role) values ('owner@example.com', 'owner'), ('view@example.com', 'viewer');
+insert into review_runs (kind, stats) values ('auto', '{"checked": 1}');
 
 create function pg_temp.assert(cond boolean, msg text) returns void language plpgsql as $$
 begin if not cond then raise exception 'ASSERT FAILED: %', msg; end if; end $$;
@@ -11,15 +12,21 @@ set role authenticated;
 set request.jwt.claims = '{"email":"stranger@example.com"}';
 select pg_temp.assert((select count(*) from sources) = 0, 'obcy nie widzi źródeł');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'obcy nie widzi stawek minimalnych');
+select pg_temp.assert((select count(*) from review_runs) = 0, 'obcy nie widzi kontroli ofert');
 
 set request.jwt.claims = '{"email":"VIEW@example.com"}';
 select pg_temp.assert((select count(*) from sources) > 0, 'viewer widzi źródła');
 update country_settings set hours_per_week = 1 where country = 'SE';
 select pg_temp.assert((select hours_per_week from country_settings where country = 'SE') = 40, 'viewer nie edytuje');
+select pg_temp.assert((select count(*) from review_runs) = 1, 'viewer widzi kontrole ofert');
+update review_runs set stats = '{}';
+select pg_temp.assert((select stats->>'checked' from review_runs) = '1', 'viewer nie edytuje kontroli ofert');
 
 set request.jwt.claims = '{"email":"owner@example.com"}';
 update country_settings set hours_per_week = 41 where country = 'SE';
 select pg_temp.assert((select hours_per_week from country_settings where country = 'SE') = 41, 'owner edytuje');
+update review_runs set stats = '{"checked": 2}';
+select pg_temp.assert((select stats->>'checked' from review_runs) = '2', 'owner edytuje kontrole ofert');
 
 reset role;
 set role anon;
@@ -38,6 +45,7 @@ set request.jwt.claims = '{"email":"sub@example.com"}';
 select pg_temp.assert((select count(*) from jobs) = 1, 'subskrybent widzi tylko zatwierdzone');
 select pg_temp.assert((select count(*) from sources) = 0, 'subskrybent nie widzi źródeł');
 select pg_temp.assert((select count(*) from agencies) = 0, 'subskrybent nie widzi CRM');
+select pg_temp.assert((select count(*) from review_runs) = 0, 'subskrybent nie widzi kontroli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) > 0, 'subskrybent widzi stawki minimalne');
 update sector_min_wages set amount = 1 where country = 'NO' and category = 'fish';
 select pg_temp.assert((select min(amount) from sector_min_wages) > 1, 'subskrybent nie edytuje stawek minimalnych');
@@ -65,6 +73,7 @@ update jobs set segment = 'basic', category = null where dedup_hash = 'h1';
 set role anon;
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
+select pg_temp.assert((select count(*) from review_runs) = 0, 'anon nie widzi kontroli ofert');
 reset role;
 insert into fx_rates (rate_date, from_currency, to_currency, rate) values ('2026-01-02', 'EUR', 'PLN', 4.2) on conflict do nothing;
 set role anon;

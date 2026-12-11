@@ -1,0 +1,229 @@
+"""Weryfikacja oferty przed zatwierdzeniem (deterministycznie, bez LLM).
+
+1. salary_quote(): zdanie z ogłoszenia, z którego wzięliśmy stawkę (klient widzi je obok kwoty).
+2. check_job(): lista powodów, dla których oferta NIE może być zatwierdzona automatycznie.
+   Pusta lista = oferta przechodzi. Kody tłumaczy panel (web/locales: check.<kod>).
+
+Zasada projektu: zatwierdzamy tylko oferty ze stawką z ogłoszenia. Minimalna stawka branżowa
+jest wyłącznie dodatkiem na karcie, nigdy powodem zatwierdzenia.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from app.fx.convert import to_monthly
+from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
+
+QUOTE_MAX = 220
+_BULLET = re.compile(r"^[\s•·*▪◦●○■□➢➤✓✔–—-]+")
+_SENT_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻÅÄÖÆØÜ„\"(])")
+_WS = re.compile(r"[ \t\xa0 ]+")
+_EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f\u200d]")
+# kody kontroli (kolejność = kolejność w panelu)
+_PAY_WORD = re.compile(
+    r"wynagrodz|stawk|płac|zarob|salar|gehalt|lohn|loon|salaris|lön|lønn|løn|\bpay\b|wage|vergütung|rémunération", re.I
+)
+CHECKS = (
+    "no_salary",
+    "amount_mismatch",
+    "title_vs_text",
+    "implausible",
+    "pay_too_high",
+    "below_min_wage",
+    "no_title",
+    "spot_salary_missing",
+)
+
+
+def _norm(s: str) -> str:
+    return _WS.sub(" ", s)
+
+
+def amount_variants(x: Decimal | float | str) -> list[str]:
+    """Zapisy kwoty spotykane w ogłoszeniach: 15.58 -> 15,58 / 15.58; 3000 -> 3000 / 3 000 / 3.000 / 3,000."""
+    d = Decimal(str(x))
+    out: list[str] = []
+    if d == d.to_integral_value():
+        n = int(d)
+        s = str(n)
+        out.append(s)
+        if n >= 1000:
+            grouped = f"{n:,}"
+            out += [grouped, grouped.replace(",", "."), grouped.replace(",", " "), grouped.replace(",", "'")]
+        out += [f"{n},00", f"{n}.00", f"{n},-"]
+    else:
+        q = d.quantize(Decimal("0.01")) if d.as_tuple().exponent < -2 else d  # type: ignore[operator]
+        s = f"{q:f}"
+        whole, frac = s.split(".")
+        frac2 = frac.ljust(2, "0")
+        for w in {whole, f"{int(whole):,}".replace(",", "."), f"{int(whole):,}".replace(",", " ")}:
+            out += [f"{w},{frac}", f"{w}.{frac}", f"{w},{frac2}", f"{w}.{frac2}"]
+    return list(dict.fromkeys(out))
+
+
+def _find_amount(text: str, amount: Decimal | float | str) -> int | None:
+    """Pozycja kwoty w tekście (jako osobnej liczby, nie fragmentu większej)."""
+    for v in amount_variants(amount):
+        for m in re.finditer(rf"(?<![\d.,'’]){re.escape(v)}(?![\d]|[.,]\d)", text):
+            return m.start()
+    return None
+
+
+def _sentence_at(text: str, pos: int) -> str:
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    end = len(text) if end < 0 else end
+    line = text[start:end]
+    rel = pos - start
+    # zdanie w obrębie wiersza
+    cuts = [m.end() for m in _SENT_END.finditer(line)]
+    s0 = max([c for c in cuts if c <= rel], default=0)
+    s1 = min([c for c in cuts if c > rel], default=len(line))
+    sent = line[s0:s1].strip()
+    if s0 == 0:
+        sent = _join_prev(text, start, sent)
+    sent = _BULLET.sub("", _norm(_EMOJI.sub("", sent))).strip()
+    if len(sent) > QUOTE_MAX:
+        rel = sent.find(_norm(line[rel : rel + 8]).strip()) if line[rel : rel + 8].strip() else -1
+        rel = max(rel, 0)
+        a = max(0, rel - QUOTE_MAX // 2)
+        b = min(len(sent), a + QUOTE_MAX)
+        a = max(0, b - QUOTE_MAX)
+        head = sent[a:b]
+        if a > 0:
+            head = "…" + head[head.find(" ") + 1 :]
+        if b < len(sent):
+            head = head[: head.rfind(" ")] + "…"
+        sent = head
+    return sent
+
+
+def _join_prev(text: str, start: int, sent: str) -> str:
+    """Dokleja wiersz wyżej, gdy zdanie jest rozbite („Wynagrodzenie:”, „od 17,” + „58 EUR”, „k” + „onkurencyjne”)."""
+    for _ in range(3):
+        if start <= 0:
+            break
+        prev_start = text.rfind("\n", 0, start - 1) + 1
+        prev = text[prev_start : start - 1].strip()
+        if not prev:
+            break
+        if len(prev) <= 2 and prev.isalpha():
+            glue = ""
+        elif prev.endswith(",") and prev[-2:-1].isdigit() and sent[:1].isdigit():
+            glue = ""
+        elif prev[-1] in ",–-" and len(prev) <= 80:
+            glue = " "
+        elif prev.endswith(":") and len(prev) <= 60 and len(sent) < 40:
+            glue = " "
+        elif (sent[:1].isdigit() or sent[:1] in "€£") and len(prev) <= 60 and _PAY_WORD.search(prev):
+            glue = " "  # „konkurencyjne wynagrodzenie” + „70 000€ brutto rocznie”
+        else:
+            break
+        sent = f"{prev}{glue}{sent}"
+        start = prev_start
+    return sent
+
+
+def salary_quote(job: dict[str, Any]) -> dict[str, str] | None:
+    """{"t": zdanie z opisu ogłoszenia, "src": "text"} albo None (stawka z tytułu lub z pola danych)."""
+    if job.get("salary_min") is None:
+        return None
+    desc = fix_broken_numbers(job.get("description") or "")
+    raw = (job.get("salary_raw_text") or "").strip()
+    pos = None
+    if raw and len(raw) >= 2:
+        i = _norm(desc).find(_norm(raw))
+        if i >= 0:
+            pos = _map_norm_pos(desc, i)
+    if pos is None:
+        pos = _find_amount(desc, job["salary_min"])
+    if pos is None:
+        return None
+    quote = scrub_contacts(_sentence_at(desc, pos)) or ""
+    if len(quote) < 4:
+        return None
+    return {"t": quote, "src": "text"}
+
+
+def _map_norm_pos(text: str, norm_pos: int) -> int:
+    """Pozycja w tekście oryginalnym odpowiadająca pozycji w tekście ze zwiniętymi spacjami."""
+    j = 0
+    i = 0
+    while i < len(text) and j < norm_pos:
+        if _WS.match(text[i]):
+            k = i
+            while k < len(text) and _WS.match(text[k]):
+                k += 1
+            i = k
+        else:
+            i += 1
+        j += 1
+    return i
+
+
+@dataclass(frozen=True)
+class CheckContext:
+    """Dane z bazy potrzebne do kontroli (progi w zł, minima branżowe, kursy, godziny)."""
+
+    max_monthly_pln: dict[str, Decimal] = field(default_factory=dict)  # kraj lub '*'
+    min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
+    kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
+    hours: dict[str, Decimal] = field(default_factory=dict)
+
+
+def _ranges_overlap(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> bool:
+    return a[0] <= b[1] and b[0] <= a[1]
+
+
+def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
+    """Powody blokujące automatyczne zatwierdzenie (puste = OK)."""
+    fails: list[str] = []
+    title = (job.get("title") or "").strip()
+    if len(title) < 4:
+        fails.append("no_title")
+    smin, cur, per = job.get("salary_min"), job.get("salary_currency"), job.get("salary_period")
+    if smin is None or not cur or not per:
+        fails.append("no_salary")
+        return fails
+    smin = Decimal(str(smin))
+    smax = Decimal(str(job["salary_max"])) if job.get("salary_max") is not None else smin
+    desc = fix_broken_numbers(job.get("description") or "")
+    raw = (job.get("salary_raw_text") or "").strip()
+
+    # kwota musi stać w ogłoszeniu (opis, tytuł albo pole „wynagrodzenie”); bez tekstu = dane z API pracodawcy
+    if raw or desc:
+        haystack = f"{title}\n{desc}\n{raw}"
+        if _find_amount(haystack, smin) is None:
+            fails.append("amount_mismatch")
+
+    # stawka w tytule sprzeczna ze stawką w opisie (agencje lubią zawyżać tytuł)
+    in_title = _find_amount(title, smin) is not None
+    if in_title and desc:
+        d = parse_salary(desc, ctx.kr_currency.get(job.get("country") or ""))
+        if d and d.currency == cur and d.period == per:
+            if not _ranges_overlap((smin, smax), (d.min, d.max or d.min)):
+                fails.append("title_vs_text")
+
+    if smax < smin or not plausible_salary(smin, cur, per):
+        fails.append("implausible")
+
+    mp = job.get("monthly_pln")
+    cap = ctx.max_monthly_pln.get(job.get("country") or "") or ctx.max_monthly_pln.get("*")
+    if mp is not None and cap is not None and Decimal(str(mp)) > cap:
+        fails.append("pay_too_high")
+
+    mw = ctx.min_wages.get((job.get("country") or "", job.get("category") or ""))
+    if mw and mw[1] == cur:
+        hpw = ctx.hours.get(job.get("country") or "", Decimal(40))
+        try:
+            mine = to_monthly(smin, per, hpw)
+            floor = to_monthly(mw[0], mw[2], hpw)
+        except (KeyError, ValueError, ArithmeticError):
+            mine = floor = None
+        if mine is not None and floor is not None and mine < floor * Decimal("0.9"):
+            fails.append("below_min_wage")
+    return fails

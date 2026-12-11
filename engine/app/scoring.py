@@ -16,6 +16,7 @@ from typing import Any
 from app.classify import classify_full, place
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
+from app.verify import salary_quote
 
 NO_SALARY_SCORE = Decimal("0.1")
 
@@ -117,6 +118,15 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
     return level, cat, reqs
 
 
+def job_facts(j: dict[str, Any]) -> dict[str, Any]:
+    """Fakty do karty oferty + zdanie z ogłoszenia, z którego wzięliśmy stawkę."""
+    facts = merge_source_fields(extract_facts(j.get("description")), j)
+    quote = salary_quote(j)
+    if quote:
+        facts["salary_quote"] = quote
+    return facts
+
+
 def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int:
     """Przelicza oceny dla aktywnych ofert (pending/approved) wg progów marki i najnowszych kursów."""
     import psycopg
@@ -175,7 +185,7 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
                     segment,
                     sub,
                     monthly_pln(j, rate, hpw),
-                    Jsonb(merge_source_fields(extract_facts(j.get("description")), j)),
+                    Jsonb(job_facts(j)),
                     deadline_from_text(j.get("description")),
                     j["id"],
                 ),

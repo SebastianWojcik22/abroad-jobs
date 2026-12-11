@@ -3,6 +3,7 @@ import { JobDescription } from '@/components/JobDescription';
 import { notFound } from 'next/navigation';
 import { AccommodationLine } from '@/components/AccommodationLine';
 import { Card } from '@/components/Card';
+import { CheckResult } from '@/components/CheckResult';
 import { ReviewButtons } from '@/components/ReviewButtons';
 import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
@@ -82,10 +83,17 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           ))}
         </dl>
         <Requirements list={j.requirements} className="mt-3" />
+        {(j.facts as JobFacts | null)?.salary_quote?.t && (
+          <p className="mt-3 border-l-2 border-accent pl-3 text-sm">
+            <span className="block text-xs text-muted">{t('facts.quote')}</span>„{(j.facts as JobFacts).salary_quote!.t}
+            ”
+          </p>
+        )}
+        <CheckResult check={j.check_result} manual={j.review_manual} status={j.review_status} />
       </Card>
 
       <div className="mb-3">
-        <ReviewButtons id={j.id} status={j.review_status} canEdit={canEdit} />
+        <ReviewButtons id={j.id} status={j.review_status} canEdit={canEdit} approveBlocked={j.salary_min == null} />
       </div>
 
       <a

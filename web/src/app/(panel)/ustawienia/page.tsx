@@ -13,7 +13,7 @@ export default async function SettingsPage() {
     supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank, color').order('name_pl'),
     supabase
       .from('brands')
-      .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, accommodation_bonus, meals_bonus)')
+      .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, monthly_pln_max, accommodation_bonus, meals_bonus)')
       .eq('slug', 'pl')
       .maybeSingle(),
   ]);
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
                   <p className="font-medium">
                     {c.label} {c.currency && <span className="text-sm text-muted">({c.currency})</span>}
                   </p>
-                  <div className="grid grid-cols-3 gap-2 text-xs text-muted">
+                  <div className="grid grid-cols-2 items-end gap-2 text-xs text-muted">
                     {c.key !== '*' ? (
                       <label className="flex flex-col gap-1">
                         {t('settings.hours')}
@@ -72,6 +72,10 @@ export default async function SettingsPage() {
                     <label className="flex flex-col gap-1">
                       {t('settings.target')}
                       <input name="target" inputMode="numeric" defaultValue={r ? String(r.monthly_pln_target) : ''} disabled={!canEdit} className={inp} />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {t('settings.max')}
+                      <input name="max" inputMode="numeric" defaultValue={r?.monthly_pln_max != null ? String(r.monthly_pln_max) : ''} disabled={!canEdit} className={inp} />
                     </label>
                   </div>
                   {c.key !== '*' && (

@@ -1,6 +1,6 @@
 name: Zadania dzienne
 
-# Codziennie: kursy NBP + pobieranie ofert ze wszystkich włączonych źródeł.
+# Codziennie: kursy NBP + pobieranie ofert ze wszystkich włączonych źródeł + kontrola ofert przed zatwierdzeniem.
 # Ręcznie: Actions -> Zadania dzienne -> Run workflow (działa też z telefonu w aplikacji GitHub).
 on:
   schedule:
@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, osm, audit]
+        options: [all, fx, ingest, enrich, score, review, review-dry, osm, audit]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
@@ -42,6 +42,12 @@ jobs:
       - name: Pobieranie ofert ze wszystkich włączonych źródeł
         if: inputs.step == 'all' || inputs.step == 'ingest' || github.event_name == 'schedule'
         run: python -m app ingest --trigger ${{ github.event_name == 'schedule' && 'cron' || 'manual' }}
+      - name: Kontrola ofert (zatwierdza tylko te ze stawką z ogłoszenia, cofa wadliwe)
+        if: inputs.step == 'all' || inputs.step == 'review' || github.event_name == 'schedule'
+        run: python -m app review
+      - name: Kontrola ofert – tylko próba, bez zapisu (raport w logu)
+        if: inputs.step == 'review-dry'
+        run: python -m app review --dry-run
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200
