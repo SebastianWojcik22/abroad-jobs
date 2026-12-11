@@ -40,6 +40,7 @@ TOTAL_MAX = 2600
 TEXT_CHARS = 6000
 BATCH = 4
 MAX_ROUNDS = 2
+MAX_ATTEMPTS = 3  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 3 razy
 # te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
 # (tytuł też: opis przygotowuje nową nazwę stanowiska, która przechodzi kontrolę tytułu)
 CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed", "title_not_job", "title_foreign", "title_style"}
@@ -385,18 +386,20 @@ def _candidates(cur, lang: str) -> list[dict[str, Any]]:
     )
     rows = cur.fetchall()
     dups = duplicate_ids(rows)
-    new, old = [], []
+    new, old, retry = [], [], []
     for j in rows:
-        if content_status(j, lang) != "missing" or str(j["id"]) in dups:
+        st = content_status(j, lang)
+        if st == "ok" or str(j["id"]) in dups:
             continue
-        if j["review_status"] == "approved":
-            old.append(j)
-            continue
-        prev = (j.get("check_result") or {}).get("fails") or []
-        other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS]
-        if not j["review_manual"] and not other and "spot_salary_missing" not in prev:
-            new.append(j)
-    return new + old
+        if st == "failed" and (content_for(j, lang) or {}).get("check", {}).get("attempts", 1) >= MAX_ATTEMPTS:
+            continue  # trzy próby nie wyszły – zostaje do ręcznej oceny w panelu
+        if j["review_status"] == "pending":
+            prev = (j.get("check_result") or {}).get("fails") or []
+            other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS]
+            if j["review_manual"] or other or "spot_salary_missing" in prev:
+                continue
+        (retry if st == "failed" else new if j["review_status"] == "pending" else old).append(j)
+    return new + old + retry
 
 
 def sync_titles(cur) -> int:
@@ -420,6 +423,93 @@ def sync_titles(cur) -> int:
         cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(tr), j["id"]))
         n += 1
     return n
+
+
+@dataclass
+class RecheckResult:
+    checked: int = 0
+    still_ok: int = 0
+    failed: int = 0  # kontroler znalazł błąd w opisie, który już był na stronie -> oferta wraca do przejrzenia
+    skipped: int = 0
+    usage: dict[str, int] = field(default_factory=dict)
+    items: list[dict[str, Any]] = field(default_factory=list)
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "checked": self.checked,
+            "still_ok": self.still_ok,
+            "failed": self.failed,
+            "skipped": self.skipped,
+            "usage": self.usage,
+        }
+
+
+def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: str = "pl") -> RecheckResult:
+    """Ponowna kontrola opisów, które już przeszły: kod + niezależny kontroler jeszcze raz, od najdawniej sprawdzonych.
+
+    Przy ~100 ofertach na przebieg każdy opis na stronie jest sprawdzany ponownie co kilkanaście dni.
+    Błąd -> check.ok = false (oferta wraca do przejrzenia przy kontroli ofert, opis powstaje od nowa z uwagami).
+    """
+    import anthropic
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    res = RecheckResult()
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        cur.execute(
+            "select id, title, description, salary_min, salary_max, salary_currency, salary_period, salary_type,"
+            " salary_raw_text, content_tr from public.jobs where review_status = 'approved' and content_tr is not null"
+        )
+        rows = [j for j in cur.fetchall() if content_status(j, lang) == "ok"]
+
+        def last(j: dict[str, Any]) -> str:
+            chk = content_for(j, lang)["check"]  # type: ignore[index]
+            return chk.get("rechecked_at") or chk.get("at") or ""
+
+        rows.sort(key=last)
+        rows = rows[:limit]
+        res.checked = len(rows)
+        if client is None or not apply:
+            conn.rollback()
+            return res
+        found: dict[str, list[str]] = {}
+        to_ai = []
+        for j in rows:
+            loc = content_for(j, lang) or {}
+            code = draft_issues(j, loc, lang)
+            if code:
+                found[str(j["id"])] = code
+            else:
+                to_ai.append((j, {k: loc.get(k) for k in ("title", "summary", "sections")}))
+        for batch in _batches(to_ai, BATCH):
+            try:
+                found.update(check_batch(client, batch, lang, res.usage))
+            except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+                log.error("Ponowna kontrola opisów: błąd API: %s", e)
+                break
+        at = datetime.now(UTC).isoformat(timespec="seconds")
+        for j in rows:
+            jid = str(j["id"])
+            if jid not in found:
+                res.skipped += 1
+                continue
+            tr = dict(j["content_tr"])
+            loc = dict(tr[lang])
+            chk = dict(loc.get("check") or {})
+            chk["rechecked_at"] = at
+            chk["rechecks"] = int(chk.get("rechecks", 0)) + 1
+            if found[jid]:
+                chk.update(ok=False, issues=found[jid], failed_on="recheck")
+                res.failed += 1
+                if len(res.items) < 40:
+                    res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": found[jid]})
+            else:
+                res.still_ok += 1
+            loc["check"] = chk
+            tr[lang] = loc
+            cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+        conn.commit()
+    return res
 
 
 def _batches(xs: list[Any], n: int) -> list[list[Any]]:
@@ -446,6 +536,12 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
         drafts: dict[str, dict[str, Any]] = {}
         issues: dict[str, list[str]] = {}
         rounds: dict[str, int] = {}
+        attempts: dict[str, int] = {}
+        for j in todo:  # ponowna próba: zaczynamy od uwag z poprzedniej
+            prev = (content_for(j, lang) or {}).get("check") or {}
+            attempts[str(j["id"])] = int(prev.get("attempts", 1 if prev else 0)) + 1
+            if prev.get("issues"):
+                issues[str(j["id"])] = list(prev["issues"])
         left = list(todo)
         api_down = False
         for rnd in range(1, MAX_ROUNDS + 1):
@@ -492,7 +588,14 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
                 res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
                 continue
             ok = not issues.get(jid)
-            check = {"ok": ok, "issues": issues.get(jid, []), "rounds": rounds[jid], "by": MODEL, "at": at}
+            check = {
+                "ok": ok,
+                "issues": issues.get(jid, []),
+                "rounds": rounds[jid],
+                "attempts": attempts[jid],
+                "by": MODEL,
+                "at": at,
+            }
             loc = {**drafts[jid], "check": check}
             h = src_hash(j)
             old = j.get("content_tr") or {}

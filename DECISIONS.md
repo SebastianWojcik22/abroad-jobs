@@ -91,6 +91,10 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
   - duplikaty (`duplicate`: zostaje jedna, preferowana zatwierdzona).
 - Opis po polsku: kod odrzuca obce słowa (obcy termin dozwolony tylko w nawiasie po polskim). Tytuł z opisu, który przeszedł kontrolę, staje się tytułem na stronie (`title_tr`), także dla polskich ogłoszeń agencji.
 - Testy absurdalnych przypadków: `engine/tests/test_absurd.py`.
+- Opis, który już przeszedł, jest weryfikowany ponownie:
+  - kontrola w kodzie codziennie przy kontroli ofert;
+  - kontroler AI na 100 opisach dziennie (`localize --recheck 100`), od najdawniej sprawdzonych.
+  Opis, który nie przeszedł, dostaje nową próbę z uwagami, łącznie 3 próby.
 
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 

@@ -44,6 +44,11 @@ Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunk
    - czy nie pominięto ważnych faktów;
    - czy nasza stawka zgadza się z ogłoszeniem (kwota, waluta, okres, brutto/netto).
 4. Jeśli są błędy, uwagi wracają do szkicu. Są **najwyżej 2 podejścia**. Gdy dalej są błędy, opis jest oznaczony jako „nie przeszedł” i oferta nie trafia na stronę.
+5. Opis, który nie przeszedł, dostaje w kolejnych dniach nową próbę z uwagami. Łącznie są **3 próby**, potem zostaje do Twojej oceny w panelu.
+6. **Ponowna weryfikacja opisów, które już są na stronie:**
+   - kontrola w kodzie (pkt 2) jest powtarzana **codziennie dla każdej oferty**;
+   - niezależny kontroler AI sprawdza ponownie **100 opisów dziennie**, od najdawniej sprawdzonych, więc każdy opis wraca do kontroli co kilkanaście dni;
+   - błąd oznacza, że oferta schodzi ze strony, a opis powstaje od nowa z uwagami.
 
 Tytuł widoczny na stronie to tytuł z opisu, który przeszedł kontrolę.
 
@@ -84,8 +89,8 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 
 ## Ile razy oferta jest sprawdzana
 1. Odczyt stawki przy pobraniu (kod).
-2. Kontrola opisu w kodzie, za każdym razem (do 2 podejść).
-3. Niezależny kontroler AI, za każdym razem (do 2 podejść).
+2. Kontrola opisu w kodzie przy każdym podejściu, a potem codziennie dla każdej oferty na stronie.
+3. Niezależny kontroler AI przy każdym podejściu, a potem ponownie co kilkanaście dni (100 opisów dziennie).
 4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
 5. Losowy nocny przegląd na stronie źródła.
 

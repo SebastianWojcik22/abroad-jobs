@@ -50,7 +50,7 @@ jobs:
         run: python -m app translate --dry-run --list --limit 5000
       - name: Opis oferty po polsku + kontrola opisu (bez klucza Claude tylko liczy)
         if: inputs.step == 'all' || inputs.step == 'localize' || github.event_name == 'schedule'
-        run: python -m app localize --limit 300
+        run: python -m app localize --limit 300 --recheck 100
       - name: Opisy ofert – test na 20 ofertach (wyniki w logu)
         if: inputs.step == 'localize-test'
         run: python -m app localize --limit 20

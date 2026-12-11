@@ -19,7 +19,7 @@ from typing import Any
 
 from app.fx.convert import to_monthly
 from app.lang import needs_translation, pl_title, title_issues
-from app.localize import content_status
+from app.localize import content_for, content_status, draft_issues
 from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
 QUOTE_MAX = 220
@@ -247,6 +247,8 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         if st == "missing":
             fails.append("no_pl_content")
         elif st == "failed":
+            fails.append("pl_content_failed")
+        elif draft_issues(job, content_for(job) or {}):  # kontrola w kodzie powtarzana codziennie
             fails.append("pl_content_failed")
     smin, cur, per = job.get("salary_min"), job.get("salary_currency"), job.get("salary_period")
     if smin is None or not cur or not per:
