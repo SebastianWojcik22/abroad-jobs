@@ -5,24 +5,49 @@ import { ReviewCard } from '@/components/ReviewButtons';
 import { Requirements } from '@/components/Requirements';
 import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
-import { DEFAULT_HOURS, getCountries, getFx, getMinWages, minWageFor, REVIEW_TABS, type ReviewStatus } from '@/lib/jobs';
+import {
+  DEFAULT_HOURS,
+  getCountries,
+  getFx,
+  getMinWages,
+  minWageFor,
+  REVIEW_TABS,
+  type ReviewStatus,
+} from '@/lib/jobs';
 import type { SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
-import { ALL_CATS, LEVELS, parseAnyCat, parseLevel, SEGMENTS, type Segment } from '@/lib/filters';
+import { CATS, IT_SUBS, LEVELS, parseLevel, parseList, PRO_CATS, SEGMENTS, toggle, type Segment } from '@/lib/filters';
 
-type Search = { status?: string; country?: string; sort?: string; q?: string; salary?: string; level?: string; cat?: string; seg?: string };
+type Search = {
+  status?: string;
+  country?: string;
+  sort?: string;
+  q?: string;
+  salary?: string;
+  level?: string;
+  cat?: string;
+  seg?: string;
+  sub?: string;
+};
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const status: ReviewStatus = REVIEW_TABS.includes(sp.status as ReviewStatus) ? (sp.status as ReviewStatus) : 'pending';
+  const status: ReviewStatus = REVIEW_TABS.includes(sp.status as ReviewStatus)
+    ? (sp.status as ReviewStatus)
+    : 'pending';
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
   const sort = sp.sort === 'newest' ? 'newest' : 'pay'; // domyślnie najlepiej płatne
   const onlySalary = sp.salary !== 'all'; // domyślnie tylko oferty z podaną stawką
   const level = parseLevel(sp.level);
-  const cat = parseAnyCat(sp.cat);
-  const seg: Segment | null = SEGMENTS.includes(sp.seg as Segment) ? (sp.seg as Segment) : null;
+  const seg: Segment = sp.seg === 'pro' ? 'pro' : 'basic';
+  const catList: readonly string[] = seg === 'pro' ? PRO_CATS : CATS;
+  const cats = parseList(catList, sp.cat);
+  const subs = seg === 'pro' && cats.includes('it') ? parseList(IT_SUBS, sp.sub) : [];
 
-  const term = (sp.q ?? '').trim().replace(/[%_,()]/g, '').slice(0, 60);
+  const term = (sp.q ?? '')
+    .trim()
+    .replace(/[%_,()]/g, '')
+    .slice(0, 60);
   const { supabase, role } = await getSessionWithRole();
   const canEdit = role === 'owner' || role === 'editor';
   let q = supabase
@@ -32,13 +57,17 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       { count: 'exact' },
     )
     .eq('review_status', status)
-    .order(sort === 'pay' ? 'pay_score' : 'published_at', { ascending: false, nullsFirst: false })
+    .order(sort === 'pay' ? 'pay_score' : 'published_at', {
+      ascending: false,
+      nullsFirst: false,
+    })
     .order('published_at', { ascending: false, nullsFirst: false })
     .limit(100);
   if (onlySalary) q = q.not('salary_min', 'is', null);
-  if (level) q = q.eq('experience_level', level);
-  if (cat) q = q.eq('category', cat);
-  if (seg) q = q.eq('segment', seg);
+  q = q.eq('segment', seg);
+  if (level && seg === 'basic') q = q.eq('experience_level', level);
+  if (cats.length) q = q.in('category', cats);
+  if (subs.length) q = q.in('subcategory', subs);
   if (country) q = q.eq('country', country);
   if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
 
@@ -59,12 +88,15 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     const sa = p.salary ?? (onlySalary ? 'only' : 'all');
     if (sa === 'all') s.set('salary', 'all');
     if (term) s.set('q', term);
-    const lv = p.level === undefined ? level : p.level;
-    if (lv) s.set('level', lv);
-    const ct = p.cat === undefined ? cat : p.cat;
+    const sg = p.seg ?? seg;
+    if (sg !== 'basic') s.set('seg', sg);
+    const changedSeg = sg !== seg; // zmiana rodzaju pracy czyści branże, poziom i specjalizacje
+    const ct = changedSeg ? '' : (p.cat ?? cats.join(','));
     if (ct) s.set('cat', ct);
-    const sg = p.seg === undefined ? seg : p.seg;
-    if (sg) s.set('seg', sg);
+    const sb = changedSeg ? '' : (p.sub ?? subs.join(','));
+    if (sb && ct.split(',').includes('it')) s.set('sub', sb);
+    const lv = p.level === undefined ? level : p.level;
+    if (lv && sg === 'basic' && !changedSeg) s.set('level', lv);
     const qs = s.toString();
     return `/oferty${qs ? `?${qs}` : ''}`;
   };
@@ -95,39 +127,107 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
-      <nav className="mb-3 grid grid-cols-3 gap-2 text-sm">
-        {[null, ...SEGMENTS].map((sg) => (
+      <nav className="mb-3 grid grid-cols-2 gap-2">
+        {SEGMENTS.map((sg) => (
           <Link
-            key={sg ?? 'all'}
-            href={href({ seg: sg ?? '' })}
-            className={`flex h-10 items-center justify-center rounded-xl ${
+            key={sg}
+            href={href({ seg: sg })}
+            className={`flex h-14 items-center justify-center rounded-xl text-base ${
               seg === sg ? 'bg-accent font-semibold text-white dark:text-black' : 'border border-border bg-card'
             }`}
           >
-            {sg ? t(`premium.seg.${sg}`) : t('jobs.seg.all')}
+            {t(`jobs.seg.${sg}`)}
           </Link>
         ))}
       </nav>
 
-      <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        <Link
-          href={href({ country: '' })}
-          className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${!country ? 'bg-fg text-bg' : 'border border-border'}`}
-        >
-          {t('jobs.filter.allCountries')}
-        </Link>
-        {Object.values(countries).map((c) => (
-          <Link
-            key={c.country}
-            href={href({ country: c.country })}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
-              country === c.country ? 'bg-fg text-bg' : 'border border-border'
-            }`}
-          >
-            {c.flag} {c.name_pl}
+      <Card>
+        <p className="mb-2 text-sm font-semibold">{t(seg === 'pro' ? 'jobs.f.proCats' : 'jobs.f.cats')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {catList.map((c) => {
+            const on = cats.includes(c);
+            return (
+              <Link
+                key={c}
+                href={href({
+                  cat: toggle(cats, c).join(','),
+                  sub: c === 'it' && on ? '' : undefined,
+                })}
+                className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm ${
+                  on ? 'bg-accent/15 font-semibold' : 'border border-border'
+                }`}
+              >
+                <span aria-hidden className="text-base">
+                  {on ? '☑' : '☐'}
+                </span>
+                {t(`cat.${c}`)}
+              </Link>
+            );
+          })}
+        </div>
+        {seg === 'pro' && cats.includes('it') && (
+          <>
+            <p className="mt-4 mb-2 text-sm font-semibold">{t('jobs.f.itSubs')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {IT_SUBS.map((sb) => {
+                const on = subs.includes(sb);
+                return (
+                  <Link
+                    key={sb}
+                    href={href({ sub: toggle(subs, sb).join(',') })}
+                    className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm ${
+                      on ? 'bg-accent/15 font-semibold' : 'border border-border'
+                    }`}
+                  >
+                    <span aria-hidden className="text-base">
+                      {on ? '☑' : '☐'}
+                    </span>
+                    {t(`sub.${sb}`)}
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {cats.length > 0 && (
+          <Link href={href({ cat: '', sub: '' })} className="mt-3 block text-center text-sm text-muted underline">
+            {t('jobs.f.clear')}
           </Link>
-        ))}
-      </nav>
+        )}
+      </Card>
+
+      <details className="my-3 rounded-xl border border-border bg-card">
+        <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm">
+          {t('jobs.f.country')}:{' '}
+          <strong className="ml-1">
+            {country
+              ? `${countries[country]?.flag ?? ''} ${countries[country]?.name_pl ?? country}`
+              : t('jobs.filter.allCountries')}
+          </strong>
+          <span className="ml-auto" aria-hidden>
+            ▾
+          </span>
+        </summary>
+        <div className="grid grid-cols-2 gap-2 p-3 pt-0">
+          <Link
+            href={href({ country: '' })}
+            className={`flex min-h-11 items-center rounded-xl px-3 text-sm ${!country ? 'bg-fg text-bg' : 'border border-border'}`}
+          >
+            {t('jobs.filter.allCountries')}
+          </Link>
+          {Object.values(countries).map((c) => (
+            <Link
+              key={c.country}
+              href={href({ country: c.country })}
+              className={`flex min-h-11 items-center rounded-xl px-3 text-sm ${
+                country === c.country ? 'bg-fg text-bg' : 'border border-border'
+              }`}
+            >
+              {c.flag} {c.name_pl}
+            </Link>
+          ))}
+        </div>
+      </details>
 
       <nav className="mb-3 grid grid-cols-2 gap-2 text-sm">
         {(['only', 'all'] as const).map((sa) => (
@@ -135,7 +235,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             key={sa}
             href={href({ salary: sa })}
             className={`flex h-10 items-center justify-center rounded-xl ${
-              (sa === 'only') === onlySalary ? 'bg-accent font-semibold text-white dark:text-black' : 'border border-border bg-card'
+              (sa === 'only') === onlySalary
+                ? 'bg-accent font-semibold text-white dark:text-black'
+                : 'border border-border bg-card'
             }`}
           >
             {t(`jobs.salaryFilter.${sa}`)}
@@ -143,28 +245,21 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
-      <nav className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[null, ...LEVELS].map((lv) => (
-          <Link
-            key={lv ?? 'all'}
-            href={href({ level: lv ?? '' })}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${level === lv ? 'bg-fg text-bg' : 'border border-border'}`}
-          >
-            {t(`level.${lv ?? 'all'}`)}
-          </Link>
-        ))}
-      </nav>
-      <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[null, ...ALL_CATS].map((c) => (
-          <Link
-            key={c ?? 'all'}
-            href={href({ cat: c ?? '' })}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${cat === c ? 'bg-fg text-bg' : 'border border-border'}`}
-          >
-            {t(`cat.${c ?? 'all'}`)}
-          </Link>
-        ))}
-      </nav>
+      {seg === 'basic' && (
+        <nav className="mb-3 grid grid-cols-2 gap-2 text-sm">
+          {[null, ...LEVELS].map((lv) => (
+            <Link
+              key={lv ?? 'all'}
+              href={href({ level: lv ?? '' })}
+              className={`flex min-h-11 items-center justify-center rounded-xl px-2 text-center ${
+                level === lv ? 'bg-fg text-bg' : 'border border-border'
+              }`}
+            >
+              {t(`level.${lv ?? 'all'}`)}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className="mb-2 flex items-center justify-between text-sm">
         <span className="text-muted">{t('jobs.count', { count: count ?? 0 })}</span>
@@ -225,10 +320,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     {j.pay_score != null && (
                       <p className="mt-2 flex gap-2 text-xs">
                         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">
-                          {t('jobs.pay', { score: Math.round(Number(j.pay_score) * 10) })}
+                          {t('jobs.pay', {
+                            score: Math.round(Number(j.pay_score) * 10),
+                          })}
                         </span>
                         <span className="rounded-full border border-border px-2 py-0.5 text-muted">
-                          {t('jobs.quality', { score: Math.round(Number(j.quality_score ?? 0) * 10) })}
+                          {t('jobs.quality', {
+                            score: Math.round(Number(j.quality_score ?? 0) * 10),
+                          })}
                         </span>
                       </p>
                     )}
