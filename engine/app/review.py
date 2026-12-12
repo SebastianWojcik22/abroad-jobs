@@ -80,8 +80,6 @@ def duplicate_ids(jobs: list[dict[str, Any]]) -> set[str]:
     """
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for j in jobs:
-        if j.get("salary_min") is None:
-            continue
         key = (
             (j.get("title") or "").strip().lower(),
             (j.get("employer_name") or "").strip().lower(),

@@ -351,6 +351,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                         <CountryTag flag={c.flag} name={c.name_pl} color={c.color} />
                       </span>
                       <span className="s-offer__title">{displayTitle(j.title)}</span>
+                      {pay.kind === 'min' && <span className="s-offer__note">{t('jobs.minWage.badge')}</span>}
                       <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
                         {pay.kind === 'none' ? t('jobs.noSalary') : pay.text.replace(/ brutto\/netto nieznane$/, '')}
                       </span>

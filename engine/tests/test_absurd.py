@@ -58,7 +58,7 @@ def test_normal_offer_passes():
         ({"salary_min": Decimal(500), "description": "Stawka 500 € za godzinę"}, "implausible"),
         ({"salary_min": Decimal(2600), "description": "2600 € na godzinę"}, "implausible"),
         ({"description": "Bardzo dobre zarobki!"}, "amount_mismatch"),  # kwoty nie ma w ogłoszeniu
-        ({"salary_min": None, "description": "Stawka do uzgodnienia"}, "no_salary"),
+        ({"salary_min": None, "category": "construction", "description": "Stawka do uzgodnienia"}, "no_salary"),
         ({"salary_min": Decimal("9.50"), "description": "Stawka 9,50 € brutto/h"}, "below_min_wage"),
         ({"monthly_pln": Decimal(95000)}, "pay_too_high"),
         # widełki 10–50 €/h: błąd odczytu albo „od–do” z kilku stanowisk
@@ -238,3 +238,47 @@ def test_polish_we_and_reformatted_date_pass():
     src = job(description=SRC["description"] + " Start 2026-12-21.", title=SRC["title"], salary_min=Decimal("16.50"))
     d = draft(sections=[{"k": "details", "items": ["Start 21.12.2026", "Praca we wtorki i środy"]}])
     assert draft_issues(src, d) == []
+
+
+# --- brak stawki: tylko z oficjalnym minimum dla kraju i branży ---
+
+
+def test_no_salary_with_sector_minimum_passes():
+    j = job(
+        salary_min=None, salary_currency=None, salary_period=None, monthly_pln=None, description="Stawka do uzgodnienia"
+    )
+    assert check_job(j, CTX) == []
+
+
+def test_no_salary_without_sector_minimum_blocked():
+    for kw in ({"category": "construction"}, {"category": None}, {"country": "SE"}):
+        j = job(salary_min=None, salary_currency=None, salary_period=None, monthly_pln=None, **kw)
+        assert "no_salary" in check_job(j, CTX)
+
+
+def test_checker_gets_category_only_without_salary():
+    from app.localize import check_batch
+
+    class Fake:
+        def __init__(self):
+            self.payload = None
+
+    seen = {}
+
+    def fake_call(client, system, payload, schema, **kw):
+        seen["system"], seen["payload"] = system, payload
+        return [{"id": p["id"], "ok": True, "issues": []} for p in payload]
+
+    import app.localize as loc
+
+    orig = loc.call_items
+    loc.call_items = fake_call
+    try:
+        a = job(id="a", salary_min=None, salary_currency=None, salary_period=None)
+        b = job(id="b")
+        check_batch(Fake(), [(a, {}), (b, {})], "pl", usage=None)
+    finally:
+        loc.call_items = orig
+    by_id = {p["id"]: p for p in seen["payload"]}
+    assert by_id["a"]["category"] == "magazyn" and "category" not in by_id["b"]
+    assert "category:" in seen["system"] and "brak stawki w naszym systemie" in seen["system"]

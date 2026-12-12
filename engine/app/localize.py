@@ -101,6 +101,10 @@ CHECK_SYSTEM = (
     "5. tekst nie jest w języku: {name}, albo zawiera opis firmy, ogólniki, imiona i nazwiska, telefony, "
     "e-maile lub linki, albo zostawia nieprzetłumaczone obce słowa (poza nazwami firm i miejscowości, "
     "uprawnieniami i obcym terminem w nawiasie po polskim).\n"
+    "6. salary = „brak stawki w naszym systemie”, a źródło podaje kwotę wynagrodzenia – zgłoś to z prefiksem "
+    "„salary:”;\n"
+    "7. podano category (branża, według której pokazujemy minimum płacy zamiast stawki), a stanowisko ze źródła "
+    "do niej nie należy – zgłoś to z prefiksem „category:”.\n"
     "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu.\n"
     "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
     "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
@@ -339,6 +343,20 @@ def draft_batch(client, jobs: list[dict[str, Any]], feedback: dict[str, list[str
     return {it["id"]: clean_draft(it) for it in items if it.get("id") in ids}
 
 
+# branże z app.classify – nazwy dla kontrolera (minimum płacy dla ofert bez stawki zależy od branży)
+CATEGORY_NAMES = {
+    "warehouse": "magazyn",
+    "production": "produkcja",
+    "harvest": "zbiory i farmy",
+    "fish": "przetwórstwo ryb",
+    "hospitality": "hotele i gastronomia",
+    "cleaning": "sprzątanie",
+    "construction": "budowa",
+    "transport": "transport",
+    "care": "opieka",
+    "other": "dowolna branża (ustawowe minimum w kraju)",
+}
+
 SECOND_CHECK = (
     "\nTo druga, niezależna kontrola tej samej wersji. Nie ufaj poprzedniej. Sprawdź szczególnie: każdą kwotę, "
     "walutę, okres i brutto/netto; czy tytuł jest nazwą stanowiska; czy nie ma obcych słów i niczego dopisanego."
@@ -359,6 +377,11 @@ def check_batch(
             "salary": salary_text(j),
             "draft": d,
         }
+        | (
+            {"category": CATEGORY_NAMES.get(j.get("category") or "", j.get("category"))}
+            if j.get("salary_min") is None and j.get("category")
+            else {}
+        )
         for j, d in pairs
     ]
     system = CHECK_SYSTEM.format(**LANGS[lang]) + (SECOND_CHECK if second else "")
@@ -481,8 +504,9 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
     res = RecheckResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
-            "select id, title, description, salary_min, salary_max, salary_currency, salary_period, salary_type,"
-            " salary_raw_text, content_tr from public.jobs where review_status = 'approved' and content_tr is not null"
+            "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
+            " salary_period, salary_type, salary_raw_text, content_tr from public.jobs"
+            " where review_status = 'approved' and content_tr is not null"
         )
         rows = [j for j in cur.fetchall() if content_status(j, lang) == "ok"]
 

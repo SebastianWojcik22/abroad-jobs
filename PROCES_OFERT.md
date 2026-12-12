@@ -57,7 +57,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 
 | # | Warunek | Kod w panelu |
 |---|---|---|
-| 1 | Stawka jest w ogłoszeniu | `no_salary` |
+| 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) | `no_salary` |
 | 2 | Kwota stoi w tekście ogłoszenia | `amount_mismatch` |
 | 3 | Stawka w tytule zgadza się z opisem | `title_vs_text` |
 | 4 | Kwota pasuje do okresu (np. nie 2600 €/h, nie 1 €/mies.); widełki od ≤ do | `implausible` |
@@ -80,6 +80,13 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 
 - Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**. Nie ma wyjątków: bez sprawdzonego opisu nie ma oferty na stronie (decyzja właściciela, 12.2026).
 - Ofert ustawionych ręcznie w panelu automat nie zmienia.
+
+## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)
+- Gdy ogłoszenie nie podaje stawki, a dla kraju i branży oferty jest oficjalne minimum (ustawa albo ogólnie obowiązująca umowa zbiorowa), oferta może trafić na stronę.
+- Na karcie zawsze widać: **„Stawka nie podana w ogłoszeniu”**, kwotę „min. …” i dopisek, że to minimum w tej branży w tym kraju, do ustalenia z pracodawcą, a nie stawka z ogłoszenia.
+- Takie oferty są na liście za ofertami z prawdziwą stawką.
+- Branżę przypisuje kod według reguł (bez AI). Obie kontrole AI dostają tę branżę i zgłaszają błąd, gdy stanowisko do niej nie pasuje albo gdy ogłoszenie jednak podaje kwotę, której nasz system nie odczytał. Wtedy oferta nie trafia na stronę.
+- Brak minimum dla kraju i branży = oferta czeka, jak dotąd. Minima edytujesz w panelu (Ustawienia).
 
 ## 6. Nocny przegląd (`app spotcheck`)
 Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:

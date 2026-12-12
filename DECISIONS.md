@@ -100,6 +100,12 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
   - `SOFT_FAILS` jest puste, więc oferta bez sprawdzonego opisu albo z tytułem do poprawy schodzi ze strony.
   - Zapytania idą równolegle (4 naraz).
 
+### D16. Oferty bez stawki: oficjalne minimum branżowe, wyraźnie oznaczone (12.2026)
+- W wielu krajach (Szwajcaria, Skandynawia) ogłoszenia nie podają stawki: płaca wynika z ustawy albo umowy zbiorowej, a kwotę ustala się z pracodawcą. Zasada „bez stawki nie publikujemy” odcinała tysiące ofert.
+- Decyzja właściciela: taka oferta trafia na stronę, gdy dla jej kraju i branży jest oficjalne minimum w `sector_min_wages` (z linkiem do źródła). Karta mówi wprost: „Stawka nie podana w ogłoszeniu”, „min. …”, minimum w branży w tym kraju, do ustalenia z pracodawcą.
+- Bez tokenów na dopasowanie: branżę nadaje kod (`app.classify`), minimum to złączenie z tabelą. Kontrole AI opisu dostają branżę i zgłaszają `category:`, gdy nie pasuje, oraz `salary:`, gdy ogłoszenie jednak podaje kwotę.
+- **Wrócić, jeśli:** klienci mylą minimum ze stawką albo branże są często błędnie przypisane.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)
