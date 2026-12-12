@@ -232,3 +232,9 @@ def test_contacts_are_caught(text):
     from app.localize import _CONTACT
 
     assert _CONTACT.search(text)
+
+
+def test_polish_we_and_reformatted_date_pass():
+    src = job(description=SRC["description"] + " Start 2026-12-21.", title=SRC["title"], salary_min=Decimal("16.50"))
+    d = draft(sections=[{"k": "details", "items": ["Start 21.12.2026", "Praca we wtorki i środy"]}])
+    assert draft_issues(src, d) == []

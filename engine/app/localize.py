@@ -295,7 +295,12 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
                 )
     source = f"{job.get('title') or ''}\n{job.get('description') or ''}\n{job.get('salary_raw_text') or ''}"
     known = _known_numbers(source)
-    missing = sorted({tok for tok, forms in _numbers(joined) if forms and not forms & known})
+
+    def parts_known(tok: str) -> bool:  # 21.12.2026 przy „2026-12-21” w źródle: każda część jest w ogłoszeniu
+        parts = [p for p in re.split(r"[.,\s\u00a0\u202f']", tok) if p]
+        return len(parts) > 1 and all(_num_forms(p) & known for p in parts)
+
+    missing = sorted({tok for tok, forms in _numbers(joined) if forms and not forms & known and not parts_known(tok)})
     if missing:
         issues.append(
             "liczby: " + ", ".join(missing[:6]) + " – nie ma ich w ogłoszeniu; przepisz dokładnie jak w źródle "
