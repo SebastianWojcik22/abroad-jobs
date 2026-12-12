@@ -41,7 +41,7 @@ TOTAL_MAX = 2600
 TEXT_CHARS = 6000
 BATCH = 4
 MAX_ROUNDS = 2
-MAX_ATTEMPTS = 3  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 3 razy
+MAX_ATTEMPTS = 4  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 4 razy
 # te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
 # (tytuł też: opis przygotowuje nową nazwę stanowiska, która przechodzi kontrolę tytułu)
 CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed", "title_not_job", "title_foreign", "title_style"}
@@ -263,8 +263,8 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     issues += [TITLE_MSG[c] for c in title_issues(title)]
     if not 20 <= len(summary) <= SUMMARY_MAX:
         issues.append(f"summary: „W skrócie” musi mieć 20–{SUMMARY_MAX} znaków")
-    elif _MONEY.search(summary):
-        issues.append("summary: bez kwot – stawka jest na karcie osobno")
+    elif m := _MONEY.search(summary):
+        issues.append(f"summary: bez kwot („{m.group(0).strip()}”) – stawka jest na karcie osobno")
     if not secs:
         issues.append("sections: brak sekcji z treścią ogłoszenia")
     for sec in secs:
@@ -276,8 +276,8 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     if sum(len(t) for t in texts) > TOTAL_MAX:
         issues.append("sections: opis za długi – zostaw samo sedno")
     joined = "\n".join(texts)
-    if _CONTACT.search(joined):
-        issues.append("kontakty: usuń e-maile, telefony i linki")
+    if m := _CONTACT.search(joined):
+        issues.append(f"kontakty: usuń e-maile, telefony i linki („{m.group(0).strip()}”)")
     if _EMOJI.search(joined):
         issues.append("styl: bez emoji")
     if lang == "pl":
