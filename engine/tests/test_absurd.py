@@ -216,3 +216,17 @@ def test_absurd_drafts_are_stopped(kw, needle):
 def test_foreign_term_in_brackets_after_polish_is_allowed():
     assert foreign_words("Obsługa wózka wysokiego składowania (reach truck)", skip_parens=True) == []
     assert foreign_words("Obsługa reach truck", skip_parens=True) == ["reach truck"]
+
+
+@pytest.mark.parametrize("text", ["2 500 - 3 000 € netto", "1 800 - 2 200 €", "12 000 - 14 000 kr", "40 - 45 godzin"])
+def test_pay_ranges_are_not_phone_numbers(text):
+    from app.localize import _CONTACT
+
+    assert _CONTACT.search(text) is None
+
+
+@pytest.mark.parametrize("text", ["Tel. +31 6 1234 5678", "zadzwoń 06 1234 5678", "0612345678", "jan@firma.de"])
+def test_contacts_are_caught(text):
+    from app.localize import _CONTACT
+
+    assert _CONTACT.search(text)

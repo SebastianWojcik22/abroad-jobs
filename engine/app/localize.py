@@ -166,7 +166,12 @@ _CUR = r"€|£|\$|zł|eur|pln|kr|nok|sek|dkk|chf|gbp|usd"
 _MONEY = re.compile(
     rf"\d[\d\s.,]*\s?(?:{_CUR})(?![a-ząćęłńóśźż])|(?:€|£|\$|eur|pln|nok|sek|dkk|chf)\s?\d", re.IGNORECASE
 )
-_CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://|www\.|\+?\d[\d\s-]{7,}\d", re.IGNORECASE)
+# telefon: +48 600 100 200, 06 1234 5678, 0612345678 – ale nie widełki „2 500 - 3 000 €” ani daty
+_CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+\.[\w.]+|https?://|www\.|\+\d{1,3}[\s-]?\(?\d[\d\s()-]{6,}\d"
+    r"|(?<![\d,.])\d{2,4}(?:[ -]\d{2,4}){2,4}(?![\d,.])(?!\s?(?:€|zł|eur|pln|kr|nok|sek|dkk|chf))|\b\d{9,}\b",
+    re.IGNORECASE,
+)
 _NUM = re.compile(r"\d+(?:[.,\u0020\u00a0\u202f']\d+)*")
 _EMOJI = re.compile("[\U0001f000-\U0001faff☀-➿]")
 PER = {"hour": "godz.", "day": "dzień", "week": "tydz.", "month": "mies.", "year": "rok"}
