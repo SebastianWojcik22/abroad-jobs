@@ -218,7 +218,9 @@ def test_foreign_term_in_brackets_after_polish_is_allowed():
     assert foreign_words("Obsługa reach truck", skip_parens=True) == ["reach truck"]
 
 
-@pytest.mark.parametrize("text", ["2 500 - 3 000 € netto", "1 800 - 2 200 €", "12 000 - 14 000 kr", "40 - 45 godzin"])
+@pytest.mark.parametrize(
+    "text", ["2 500 - 3 000 € netto", "1 800 - 2 200 €", "12 000 - 14 000 kr", "40 - 45 godzin", "Start 2026-12-21"]
+)
 def test_pay_ranges_are_not_phone_numbers(text):
     from app.localize import _CONTACT
 

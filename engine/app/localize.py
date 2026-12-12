@@ -41,7 +41,7 @@ TOTAL_MAX = 2600
 TEXT_CHARS = 6000
 BATCH = 4
 MAX_ROUNDS = 2
-MAX_ATTEMPTS = 4  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 4 razy
+MAX_ATTEMPTS = 5  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 5 razy
 # te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
 # (tytuł też: opis przygotowuje nową nazwę stanowiska, która przechodzi kontrolę tytułu)
 CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed", "title_not_job", "title_foreign", "title_style"}
@@ -169,7 +169,8 @@ _MONEY = re.compile(
 # telefon: +48 600 100 200, 06 1234 5678, 0612345678 – ale nie widełki „2 500 - 3 000 €” ani daty
 _CONTACT = re.compile(
     r"[\w.+-]+@[\w-]+\.[\w.]+|https?://|www\.|\+\d{1,3}[\s-]?\(?\d[\d\s()-]{6,}\d"
-    r"|(?<![\d,.])\d{2,4}(?:[ -]\d{2,4}){2,4}(?![\d,.])(?!\s?(?:€|zł|eur|pln|kr|nok|sek|dkk|chf))|\b\d{9,}\b",
+    r"|(?<![\d,.])(?!\d{4}-\d{2}-\d{2}(?!\d))\d{2,4}(?:[ -]\d{2,4}){2,4}(?![\d,.])"
+    r"(?!\s?(?:€|zł|eur|pln|kr|nok|sek|dkk|chf))|\b\d{9,}\b",
     re.IGNORECASE,
 )
 _NUM = re.compile(r"\d+(?:[.,\u0020\u00a0\u202f']\d+)*")
