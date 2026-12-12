@@ -6,7 +6,7 @@ Właściciel pracuje **wyłącznie z telefonu**. Każda zmiana: branch → PR �
 - `engine/` – Python 3.12, silnik (CLI: `python -m app <cmd>`). Testy: `cd engine && pytest -q`, lint: `ruff check . && ruff format --check .`
 - `web/` – Next.js (App Router) panel admina, mobile-first PWA. `cd web && npm run lint && npm run typecheck && npm test && npm run build`
 - `supabase/migrations/` – migracje SQL (nazwa `YYYYMMDDHHMMSS_opis.sql`). Test: patrz job `migrations` w `.github/workflows/ci.yml`.
-- Dokumenty: `PLAN.md`, `DECISIONS.md`, `PROCES_OFERT.md` (droga oferty i warunki publikacji – aktualizuj przy zmianie kontroli), `sources/README.md`, `LEGAL_NOTES.md`, `SETUP_PRZED_WYJAZDEM.md`, `USLUGI.md` (mapa kont, domen, kluczy – bez wartości kluczy).
+- Dokumenty: `OUTREACH.md` (szablony maili do firm), `PLAN.md`, `DECISIONS.md`, `PROCES_OFERT.md` (droga oferty i warunki publikacji – aktualizuj przy zmianie kontroli), `sources/README.md`, `LEGAL_NOTES.md`, `SETUP_PRZED_WYJAZDEM.md`, `USLUGI.md` (mapa kont, domen, kluczy – bez wartości kluczy).
 
 ## Twarde zasady
 - Nigdy nie scalaj PR z czerwonym CI. Nigdy sekretów w repo.
