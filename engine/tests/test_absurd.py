@@ -292,3 +292,4 @@ def test_system_issues_are_not_retried():
     assert system_issue(no_pay, "salary: w źródle 26 000 kr, w systemie brak stawki")
     assert not system_issue(job(), "salary: w źródle netto, w drafcie brutto")  # błąd opisu – poprawialny
     assert not system_issue(no_pay, "offer: dopisano zakwaterowanie")
+    assert system_issue(job(), "salary: system podaje tylko dolną granicę 949500 NOK, a źródło podaje widełki")

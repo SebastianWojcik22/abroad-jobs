@@ -41,7 +41,7 @@ TOTAL_MAX = 2600
 TEXT_CHARS = 6000
 BATCH = 4
 MAX_ROUNDS = 2
-MAX_ATTEMPTS = 5  # opis, który nie przeszedł, próbujemy ponownie (z uwagami) w kolejnych przebiegach – łącznie 5 razy
+MAX_ATTEMPTS = 2  # opis, który nie przeszedł, próbujemy jeszcze raz (z uwagami) w kolejnym przebiegu – łącznie 2 razy
 # te kontrole oferty (app.verify) dotyczą samego opisu – nie blokują przygotowania opisu
 # (tytuł też: opis przygotowuje nową nazwę stanowiska, która przechodzi kontrolę tytułu)
 CONTENT_FAILS = {"no_pl_title", "no_pl_content", "pl_content_failed", "title_not_job", "title_foreign", "title_style"}
@@ -316,13 +316,13 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
 
 
 def system_issue(job: dict[str, Any], issue: str) -> bool:
-    """Uwaga kontrolera, której nie poprawi nowy opis: zła branża albo kwota pominięta przez nasz odczyt stawki."""
+    """Uwaga kontrolera, której nie poprawi nowy opis: zła branża, grupa zawodu albo nasz odczyt stawki.
+    Taki opis nie jest pisany ponownie (to błąd danych, nie tekstu) – oferta czeka w panelu."""
     low = issue.strip().lower()
-    return (
-        low.startswith("category:")
-        or low.startswith("occupation:")
-        or (low.startswith("salary:") and job.get("salary_min") is None)
-    )
+    if low.startswith(("category:", "occupation:")):
+        return True
+    # „system podaje tylko dolną granicę…”, „w systemie brak stawki” – błąd odczytu stawki, nie opisu
+    return low.startswith("salary:") and (job.get("salary_min") is None or "system" in low)
 
 
 def salary_text(job: dict[str, Any]) -> str:
@@ -438,7 +438,7 @@ class LocalizeResult:
         }
 
 
-def _candidates(cur, lang: str) -> list[dict[str, Any]]:
+def _candidates(cur, lang: str, country: str | None = None) -> list[dict[str, Any]]:
     """Najpierw nowe oferty, które poza opisem są gotowe do publikacji, potem zatwierdzone bez opisu."""
     from app.review import JOB_COLS, duplicate_ids, load_context
     from app.verify import check_job
@@ -446,7 +446,8 @@ def _candidates(cur, lang: str) -> list[dict[str, Any]]:
     ctx = load_context(cur)
     cur.execute(
         f"select {JOB_COLS} from public.jobs where review_status in ('pending', 'approved')"
-        " order by published_at desc nulls last"
+        " and (%s::text is null or country = %s) order by published_at desc nulls last",
+        (country, country),
     )
     rows = cur.fetchall()
     dups = duplicate_ids(rows)
@@ -612,7 +613,9 @@ def _batches(xs: list[Any], n: int) -> list[list[Any]]:
     return [xs[i : i + n] for i in range(0, len(xs), n)]
 
 
-def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl") -> LocalizeResult:
+def localize_jobs(
+    conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl", country: str | None = None
+) -> LocalizeResult:
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -620,7 +623,7 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         if apply and lang == "pl":
             res.titles_synced = sync_titles(cur)
-        todo = _candidates(cur, lang)
+        todo = _candidates(cur, lang, country)
         res.waiting = len(todo)
         todo = todo[:limit]
         if client is None or not apply:
