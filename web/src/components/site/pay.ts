@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { salaryView } from '@/lib/salary';
 import { minWageView } from '@/components/SalaryLine';
 import type { Teaser } from './TeaserCard';
@@ -24,7 +25,7 @@ export function teaserPay(j: Teaser, rates: Record<string, number>, hours: numbe
       rates,
       hours,
     );
-    if (mw) return { text: `min. ${mw.text.replace(/^ok\. /, '')}`, kind: 'min', monthly: mw.monthlyMin };
+    if (mw) return { text: t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') }), kind: 'min', monthly: mw.monthlyMin };
   }
-  return { text: 'stawka do ustalenia', kind: 'none', monthly: null };
+  return { text: t('jobs.noSalary'), kind: 'none', monthly: null };
 }

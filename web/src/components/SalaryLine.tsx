@@ -34,6 +34,7 @@ export function MinWageLine({ minWage, rates, hours }: { minWage: MinWage; rates
   if (!v) return <p className="text-sm text-muted italic">{t('jobs.noSalary')}</p>;
   return (
     <div>
+      <p className="text-xs font-semibold text-muted uppercase">{t('jobs.minWage.badge')}</p>
       <p className="font-semibold">{t('jobs.minWage.value', { value: v.text.replace(/^ok\. /, '') })}</p>
       <p className="text-xs text-muted">
         {t('jobs.minWage.note')} · {v.original}

@@ -83,7 +83,8 @@ def test_check_ok():
 
 
 def test_check_no_salary():
-    assert check_job(job(salary_min=None, salary_currency=None, salary_period=None), CTX) == ["no_salary"]
+    j = job(salary_min=None, salary_currency=None, salary_period=None, category="construction")
+    assert check_job(j, CTX) == ["no_salary"]
 
 
 def test_check_amount_mismatch_parse_error():

@@ -252,7 +252,10 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
             fails.append("pl_content_failed")
     smin, cur, per = job.get("salary_min"), job.get("salary_currency"), job.get("salary_period")
     if smin is None or not cur or not per:
-        fails.append("no_salary")
+        # bez stawki: tylko gdy jest oficjalne minimum dla kraju i branży (strona pokazuje je z dopiskiem,
+        # że stawki nie podano); inaczej oferta nie trafia na stronę
+        if (job.get("country") or "", job.get("category") or "") not in ctx.min_wages:
+            fails.append("no_salary")
         return fails
     smin = Decimal(str(smin))
     smax = Decimal(str(job["salary_max"])) if job.get("salary_max") is not None else smin

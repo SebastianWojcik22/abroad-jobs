@@ -662,6 +662,9 @@ export default async function PremiumPage({
                       {city && <span className="s-offer__city">{city}</span>}
                     </p>
                     <h2 className="s-offer__title">{ct.title}</h2>
+                    {pay.kind === "min" && (
+                      <p className="s-offer__note">{t("jobs.minWage.badge")}</p>
+                    )}
                     <p className={`s-offer__pay s-offer__pay--${pay.kind}`}>
                       {pay.kind === "none"
                         ? t("jobs.noSalary")

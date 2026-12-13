@@ -69,6 +69,7 @@ export function TeaserCard({
           <p className="mt-2.5 text-2xl font-extrabold tracking-tight text-accent tabular-nums">{sv.text}</p>
         ) : mw ? (
           <div className="mt-2.5">
+            <p className="text-xs font-semibold text-muted uppercase">{t('jobs.minWage.badge')}</p>
             <p className="text-2xl font-extrabold tracking-tight text-accent tabular-nums">
               {t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') })}
             </p>

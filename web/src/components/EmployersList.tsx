@@ -17,13 +17,13 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
   const base = kind === 'jobs' ? '/crm/pracodawcy' : '/crm/firmy';
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : null;
   const q = (sp.q ?? '').trim().slice(0, 60).replace(/[%_,()]/g, '');
-  const contact = sp.contact === 'email' || sp.contact === 'any' ? sp.contact : null;
+  const contact = sp.contact === 'email' || sp.contact === 'any' || sp.contact === 'careers' ? sp.contact : null;
   const page = Math.max(0, Math.min(500, Number.parseInt(sp.page ?? '0', 10) || 0));
   const supabase = await createClient();
   const { data: osm } = await supabase.from('sources').select('id').eq('slug', 'osm_employers').maybeSingle();
   let query = supabase
     .from('employers')
-    .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, jobs(count)', { count: 'exact' })
+    .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, careers_url, notes, jobs(count)', { count: 'exact' })
     .eq('jobs.review_status', 'pending')
     .order('last_seen_at', { ascending: false })
     .order('name')
@@ -32,6 +32,7 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
   if (country) query = query.eq('country', country);
   if (q) query = query.or(`name.ilike.%${q}%,city.ilike.%${q}%,industry.ilike.%${q}%`);
   if (contact === 'email') query = query.not('contact_email', 'is', null);
+  if (contact === 'careers') query = query.not('careers_url', 'is', null);
   if (contact === 'any') query = query.or('contact_email.not.is.null,contact_phone.not.is.null');
   const [{ data: employers, count }, countries] = await Promise.all([query, getCountries(supabase)]);
   const href = (p: Search) => {
@@ -76,8 +77,8 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
           </Link>
         ))}
       </nav>
-      <nav className="mb-3 flex gap-2 text-sm">
-        {(['', 'any', 'email'] as const).map((ct) => (
+      <nav className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 text-sm">
+        {(['', 'any', 'email', 'careers'] as const).map((ct) => (
           <Link
             key={ct || 'all'}
             href={href({ contact: ct })}
@@ -117,6 +118,7 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
                           {t('employers.phone', { phone: e.contact_phone })}
                         </a>
                       )}
+                      {e.notes && <p className="mt-1 text-xs whitespace-pre-line text-muted">{e.notes}</p>}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       {kind === 'jobs' && (
@@ -130,6 +132,11 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
                       {e.website_url && (
                         <a href={e.website_url} target="_blank" rel="noopener noreferrer" className="text-sm text-accent">
                           {t('employers.website')}
+                        </a>
+                      )}
+                      {e.careers_url && (
+                        <a href={e.careers_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent">
+                          {t('crm.offers')}
                         </a>
                       )}
                     </div>
