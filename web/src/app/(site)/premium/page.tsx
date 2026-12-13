@@ -20,7 +20,6 @@ import {
   parseSegment,
   parseSort,
   sortOffers,
-  PAY_STEPS,
   parsePay,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
@@ -47,6 +46,7 @@ import { minWageView } from "@/components/SalaryLine";
 import { createClient } from "@/lib/supabase/server";
 import { plural, t } from "@/lib/i18n";
 import { openBillingPortal } from "../kup/actions";
+import { PayFilter } from "@/components/site/PayFilter";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -319,9 +319,8 @@ export default async function PremiumPage({
     bezwym: bezwym ? "1" : undefined,
     placa: placa ? String(placa) : undefined,
   };
-  const payCount = (v: number) =>
-    all.filter((j) => match(j, "placa") && (j.monthly ?? j.floor ?? 0) >= v).length;
-  const payLabel = (v: number) => t("premium.f.payFrom", { v: String(v / 1000) });
+  const payLabel = (v: number) =>
+    t("premium.f.payFrom", { v: v.toLocaleString("pl-PL") });
   const href = (patch: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...cur, ...patch }))
@@ -476,26 +475,13 @@ export default async function PremiumPage({
                 value={placa ? payLabel(placa) : t("premium.f.anyPay")}
                 active={Boolean(placa)}
               >
-                <a
-                  role="listitem"
-                  href={href({ placa: undefined })}
-                  aria-current={!placa ? "true" : undefined}
-                  className={`s-tab${!placa ? " is-on" : ""}`}
-                >
-                  {t("premium.f.anyPay")}
-                </a>
-                {PAY_STEPS.map((v) => (
-                  <a
-                    key={v}
-                    role="listitem"
-                    href={href({ placa: String(v) })}
-                    aria-current={placa === v ? "true" : undefined}
-                    className={`s-tab${placa === v ? " is-on" : ""}${!payCount(v) ? " is-zero" : ""}`}
-                  >
-                    {payLabel(v)}
-                    <span>{payCount(v)}</span>
-                  </a>
-                ))}
+                <PayFilter
+                  value={placa ?? 0}
+                  pays={all
+                    .filter((j) => match(j, "placa"))
+                    .map((j) => j.monthly ?? j.floor ?? 0)}
+                  keep={{ ...cur, placa: undefined }}
+                />
               </Drop>
               {pro && cat === "it" && (
                 <Drop
