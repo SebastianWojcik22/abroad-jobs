@@ -173,6 +173,16 @@ def cmd_enrich(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_careers(args: argparse.Namespace, settings: Settings) -> int:
+    from app.careers import scan_careers
+    from app.db import connect
+
+    with connect(settings) as conn:
+        stats = scan_careers(conn, settings, limit=args.limit, country=args.country, workers=args.workers)
+    print(json.dumps(stats, ensure_ascii=False))
+    return 0
+
+
 def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
     from app.agencies.kraz import fetch_abroad_agencies, save_agencies
     from app.sources.base import SourceNotConfigured
@@ -244,6 +254,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("enrich", help="Firmowe kontakty pracodawców ze stron www (tylko adresy ogólne)")
     p.add_argument("--limit", type=int, default=150)
     p.set_defaults(func=cmd_enrich)
+
+    p = sub.add_parser("careers", help="Skan stron firm z katalogu: zakładka z ofertami pracy (bez AI)")
+    p.add_argument("--limit", type=int, default=3000, help="ile domen")
+    p.add_argument("--country", default=None, help="np. CH")
+    p.add_argument("--workers", type=int, default=8)
+    p.set_defaults(func=cmd_careers)
 
     p = sub.add_parser("osm", help="Katalog pracodawców (hotele, schroniska, restauracje) z OpenStreetMap")
     p.add_argument("--country", nargs="+", default=["CH"], help="kody krajów, np. CH AT NO")

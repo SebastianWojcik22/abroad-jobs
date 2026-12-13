@@ -23,7 +23,7 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
   const { data: osm } = await supabase.from('sources').select('id').eq('slug', 'osm_employers').maybeSingle();
   let query = supabase
     .from('employers')
-    .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, careers_url, notes, jobs(count)', { count: 'exact' })
+    .select('id, name, country, city, website_url, org_number, industry, contact_email, contact_phone, careers_url, careers_roles, notes, jobs(count)', { count: 'exact' })
     .eq('jobs.review_status', 'pending')
     .order('last_seen_at', { ascending: false })
     .order('name')
@@ -138,6 +138,9 @@ export async function EmployersList({ sp, kind }: { sp: Search; kind: EmployerKi
                         <a href={e.careers_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent">
                           {t('crm.offers')}
                         </a>
+                      )}
+                      {!!e.careers_roles && (
+                        <span className="text-xs text-muted">{t('employers.roles', { count: e.careers_roles })}</span>
                       )}
                     </div>
                   </div>

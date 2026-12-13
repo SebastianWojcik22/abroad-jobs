@@ -10,10 +10,10 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, localize, localize-all, localize-test, localize-dry, osm, audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, localize, localize-all, localize-test, localize-dry, osm, careers, audit]
         default: all
       country:
-        description: 'Kraje dla kroku osm (kody, spacja), np. CH AT'
+        description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers jeden kod'
         type: string
         default: 'CH'
 
@@ -71,6 +71,9 @@ jobs:
       - name: Kontakty firmowe pracodawców (strony www)
         if: inputs.step == 'all' || inputs.step == 'enrich' || github.event_name == 'schedule'
         run: python -m app enrich --limit 200
+      - name: Skan stron firm z katalogu (zakładka z ofertami pracy)
+        if: inputs.step == 'careers'
+        run: python -m app careers --country ${{ inputs.country }} --limit 20000 --workers 10
       - name: Katalog pracodawców z OpenStreetMap
         if: inputs.step == 'osm'
         run: |

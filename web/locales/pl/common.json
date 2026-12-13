@@ -187,6 +187,7 @@
   "employers.contact.any": "Z kontaktem",
   "employers.contact.email": "✉️ Z e-mailem",
   "employers.contact.careers": "Ze stroną z ofertami pracy",
+  "employers.roles": "widać stanowisk: {count}",
   "employers.prev": "← Poprzednie",
   "employers.next": "Następne →",
   "employers.page": "{page} / {pages}",
