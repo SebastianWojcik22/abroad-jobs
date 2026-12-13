@@ -107,7 +107,7 @@ _NUM = (
     r"(?<![\d.,])(?:\d{1,3}(?:[ .,'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])"  # 3'800 = zapis szwajcarski
 )
 _SAL = re.compile(
-    rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk)?\s*(?P<a>{_NUM})\s*"
+    rf"(?P<c1>€|eur|euro|zł|pln|nok|sek|dkk|chf|isk|kr\.?(?=\s*\d))?\s*(?P<a>{_NUM})\s*"
     rf"(?:[-–—]\s*(?:€|eur|chf|sek|nok|dkk)?\s*(?P<b>{_NUM}))?\s*"
     rf"(?P<c2>€|euro|eur|zł|pln|nok|sek|dkk|chf|isk|kronor|kr|:-)?",
     re.I,
@@ -163,7 +163,15 @@ _BENEFIT = re.compile(
     r"(entschädigung|zulage|bonus|prämie|zuschuss|gutschein|rabatt|vergünstigung|beitrag|beteilig|allowance"
     r"|indemnité|prime|toeslag|vergoeding|tillegg|tillägg|ersättning|rabat"
     r"|budget|voucher|cheque|maaltijd|meal|lunch|stipend|relocation|referral|gift|geschenk|wellbeing|wellness"
-    r"|fitness|equipment|ausstattung|reimburs|erstattung|sign-on|signing)\W*(?:\w+\W+){0,4}$",
+    r"|fitness|equipment|ausstattung|reimburs|erstattung|sign-on|signing|godtgj|dodat|diet|diät)\W*(?:\w+\W+){0,4}$",
+    re.I,
+)
+# Kwota, po której (najwyżej 3 słowa, bez „/” i „+”) stoi takie słowo, to dieta lub dodatek, nie stawka:
+# „25,00 € diety netto za dzień”, „20 000 kr i rekrutteringstillegg”, „25 000 kr på årslønn i tillegg”.
+_BENEFIT_AFTER = re.compile(
+    r"^[^\S\n]*(?:[^\W\d]+[^\S\n]+){0,3}?"
+    r"(diet|diät|verpflegung|spesen|per\s+diem|\w*tillegg|\w*tillägg|\w*tillæg|bonus|premi|prämie|zulage|toeslag"
+    r"|allowance|dodat|zwrot)",
     re.I,
 )
 # „€15 billion”, „€100K + potential” – to nie stawka.
@@ -209,6 +217,16 @@ def fix_broken_numbers(text: str) -> str:
     return _BROKEN_NUM.sub(r"\1\2\3", text)
 
 
+_CUR_TAIL = re.compile(r"^\s*(?:€|euro?s?\b|chf|nok|sek|dkk|kronor|kroner|kr\.?|zł|pln|,-|:-|\.–)?", re.I)
+
+
+def benefit_context(text: str, start: int, end: int) -> bool:
+    """Czy liczba text[start:end] stoi przy diecie/dodatku („25,00 € diety”, „Zulage von CHF 600”)."""
+    after = text[end:]
+    after = after[_CUR_TAIL.match(after).end() :]
+    return bool(_BENEFIT.search(text[max(0, start - 60) : start]) or _BENEFIT_AFTER.match(after))
+
+
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
     """Pierwsza kwota z walutą I okresem. Bez okresu -> None (nie zgadujemy).
 
@@ -218,7 +236,7 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
         return None
     text = fix_broken_numbers(text)
     for m in _SAL.finditer(text):
-        cur_raw = (m.group("c1") or m.group("c2") or "").lower()
+        cur_raw = (m.group("c1") or m.group("c2") or "").lower().rstrip(".")
         currency = kr_currency if cur_raw in ("kr", "kronor", ":-") else _CUR.get(cur_raw)
         if not currency:
             continue
@@ -247,9 +265,13 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
             a, b = _num(m.group("a")), (_num(m.group("b")) if m.group("b") else None)
         except ArithmeticError:
             continue
+        raw = m.group(0).strip()
+        if b is not None and a > 0 and b / a > 4 and not _plausible(a, currency, period):
+            a, b = b, None  # „Opcja 1 – 17,71 €”: numer punktu, nie widełki
+            raw = text[m.start("b") : m.end()].strip()
         if a <= 0 or not _plausible(a, currency, period):
             continue
-        if _BENEFIT.search(text[max(0, m.start() - 60) : m.start()]):
+        if _BENEFIT.search(text[max(0, m.start() - 60) : m.start()]) or _BENEFIT_AFTER.match(text[m.end() :]):
             continue
         num_end = m.end("b") if m.group("b") else m.end("a")
         if _MAGNITUDE.match(text[num_end : num_end + 14]):
@@ -258,7 +280,7 @@ def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSala
             continue
         if b is not None and b < a:
             a, b = b, a
-        return ParsedSalary(a, b, currency, period, typ, m.group(0).strip())
+        return ParsedSalary(a, b, currency, period, typ, raw)
     return None
 
 

@@ -20,7 +20,7 @@ from typing import Any
 from app.fx.convert import to_monthly
 from app.lang import needs_translation, pl_title, title_issues
 from app.localize import content_for, content_status, draft_issues
-from app.sources.text import fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
+from app.sources.text import benefit_context, fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
 QUOTE_MAX = 220
 _BULLET = re.compile(r"^[\s•·*▪◦●○■□➢➤✓✔–—-]+")
@@ -35,6 +35,7 @@ CHECKS = (
     "no_salary",
     "amount_mismatch",
     "title_vs_text",
+    "salary_is_benefit",
     "implausible",
     "pay_too_high",
     "below_min_wage",
@@ -90,6 +91,16 @@ def _find_amount(text: str, amount: Decimal | float | str) -> int | None:
         for m in re.finditer(rf"(?<![\d.,'’]){re.escape(v)}(?![\d]|[.,]\d)", text):
             return m.start()
     return None
+
+
+def _benefit_only(text: str, amount: Decimal) -> bool:
+    """Kwota stawki stoi w ogłoszeniu wyłącznie przy diecie albo dodatku (np. „25,00 € diety za dzień”)."""
+    hits = [
+        (m.start(), m.end())
+        for v in amount_variants(amount)
+        for m in re.finditer(rf"(?<![\d.,'’]){re.escape(v)}(?![\d]|[.,]\d)", text)
+    ]
+    return bool(hits) and all(benefit_context(text, a, b) for a, b in hits)
 
 
 def _sentence_at(text: str, pos: int) -> str:
@@ -290,6 +301,10 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         haystack = f"{title}\n{desc}\n{raw}"
         if _find_amount(haystack, smin) is None:
             fails.append("amount_mismatch")
+
+    # kwota stawki to w ogłoszeniu dieta albo dodatek, a nie wynagrodzenie (błąd odczytu przy pobraniu)
+    if desc and _benefit_only(f"{title}\n{desc}", smin):
+        fails.append("salary_is_benefit")
 
     # stawka w tytule sprzeczna ze stawką w opisie (agencje lubią zawyżać tytuł)
     # (kwota z tytułu obecna też w opisie = spójne, np. stawka rosnąca 14,96 → 15,69 €)
