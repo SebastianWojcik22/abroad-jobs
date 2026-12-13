@@ -44,7 +44,7 @@ Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunk
    - czy nie pominięto ważnych faktów;
    - czy nasza stawka zgadza się z ogłoszeniem (kwota, waluta, okres, brutto/netto).
 4. Jeśli są błędy, uwagi wracają do szkicu. Są **najwyżej 2 podejścia**. Gdy dalej są błędy, opis jest oznaczony jako „nie przeszedł” i oferta nie trafia na stronę.
-5. Opis, który nie przeszedł, dostaje w kolejnych dniach nową próbę z uwagami. Łącznie jest **5 prób**, potem zostaje do Twojej oceny w panelu.
+5. Opis, który nie przeszedł, dostaje w kolejnych dniach nową próbę z uwagami. Wyjątek: zła branża albo stawka w ogłoszeniu, której nasz system nie odczytał. Nowy opis tego nie naprawi, więc oferta od razu czeka na Twoją ocenę (wraca do kontroli, gdy zmieni się ogłoszenie). Łącznie jest **5 prób**, potem zostaje do Twojej oceny w panelu.
 6. **Ponowna weryfikacja opisów, które już są na stronie:**
    - kontrola w kodzie (pkt 2) jest powtarzana **codziennie dla każdej oferty**;
    - niezależny kontroler AI sprawdza ponownie **100 opisów dziennie**, od najdawniej sprawdzonych, więc każdy opis wraca do kontroli co kilkanaście dni;

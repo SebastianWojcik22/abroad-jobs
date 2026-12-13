@@ -282,3 +282,13 @@ def test_checker_gets_category_only_without_salary():
     by_id = {p["id"]: p for p in seen["payload"]}
     assert by_id["a"]["category"] == "magazyn" and "category" not in by_id["b"]
     assert "category:" in seen["system"] and "brak stawki w naszym systemie" in seen["system"]
+
+
+def test_system_issues_are_not_retried():
+    from app.localize import system_issue
+
+    no_pay = job(salary_min=None)
+    assert system_issue(no_pay, "category: bank to nie budowa")
+    assert system_issue(no_pay, "salary: w źródle 26 000 kr, w systemie brak stawki")
+    assert not system_issue(job(), "salary: w źródle netto, w drafcie brutto")  # błąd opisu – poprawialny
+    assert not system_issue(no_pay, "offer: dopisano zakwaterowanie")
