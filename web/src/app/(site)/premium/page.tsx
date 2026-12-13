@@ -20,6 +20,8 @@ import {
   parseSegment,
   parseSort,
   sortOffers,
+  PAY_STEPS,
+  parsePay,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
 import {
@@ -64,6 +66,7 @@ type SP = {
   branza?: string;
   zakw?: string;
   bezwym?: string;
+  placa?: string;
   ile?: string;
   welcome?: string;
 };
@@ -235,11 +238,19 @@ export default async function PremiumPage({
       fx.rates,
       countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,
     )?.monthlyMin ?? null;
+  // oferta bez stawki: minimum branżowe pokazane na karcie (do filtra „płaca od”)
+  const floorPay = (j: NonNullable<typeof light>[number]) => {
+    const mw = minWageFor(minWages, j);
+    return mw
+      ? (minWageView(mw, fx.rates, countries[j.country]?.hours_per_week ?? DEFAULT_HOURS)?.monthlyMin ?? null)
+      : null;
+  };
+  const placa = parsePay(sp.placa);
   // kolejność: wg kwoty w zł widocznej na karcie albo wg daty (filters.sortOffers)
   const all = sortOffers(
     (light ?? [])
       .filter((j) => j.segment === seg)
-      .map((j) => ({ ...j, monthly: monthly(j) })),
+      .map((j) => ({ ...j, monthly: monthly(j), floor: floorPay(j) })),
     sort,
   );
   const kraj = sp.kraj && countries[sp.kraj] ? sp.kraj : null;
@@ -249,13 +260,14 @@ export default async function PremiumPage({
     !(r ?? []).some((x) => HARD.test(x));
   const match = (
     j: (typeof all)[number],
-    skip?: "kraj" | "poziom" | "branza",
+    skip?: "kraj" | "poziom" | "branza" | "placa",
   ) =>
     (skip === "kraj" || !kraj || j.country === kraj) &&
     (skip === "poziom" || !level || j.experience_level === level) &&
     (skip === "branza" || !cat || j.category === cat) &&
     (!spec || j.subcategory === spec) &&
     (!withSalary || j.salary_min != null) &&
+    (skip === "placa" || !placa || (j.monthly ?? j.floor ?? 0) >= placa) &&
     (!zakw || j.accommodation === "included") &&
     (!bezwym || isHardFree(j.requirements));
   const hits = all.filter((j) => match(j));
@@ -305,7 +317,11 @@ export default async function PremiumPage({
     branza: cat ?? undefined,
     zakw: zakw ? "1" : undefined,
     bezwym: bezwym ? "1" : undefined,
+    placa: placa ? String(placa) : undefined,
   };
+  const payCount = (v: number) =>
+    all.filter((j) => match(j, "placa") && (j.monthly ?? j.floor ?? 0) >= v).length;
+  const payLabel = (v: number) => t("premium.f.payFrom", { v: String(v / 1000) });
   const href = (patch: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...cur, ...patch }))
@@ -452,6 +468,32 @@ export default async function PremiumPage({
                   >
                     {catLabel(c)}
                     <span>{count("branza", c)}</span>
+                  </a>
+                ))}
+              </Drop>
+              <Drop
+                label={t("premium.f.pay")}
+                value={placa ? payLabel(placa) : t("premium.f.anyPay")}
+                active={Boolean(placa)}
+              >
+                <a
+                  role="listitem"
+                  href={href({ placa: undefined })}
+                  aria-current={!placa ? "true" : undefined}
+                  className={`s-tab${!placa ? " is-on" : ""}`}
+                >
+                  {t("premium.f.anyPay")}
+                </a>
+                {PAY_STEPS.map((v) => (
+                  <a
+                    key={v}
+                    role="listitem"
+                    href={href({ placa: String(v) })}
+                    aria-current={placa === v ? "true" : undefined}
+                    className={`s-tab${placa === v ? " is-on" : ""}${!payCount(v) ? " is-zero" : ""}`}
+                  >
+                    {payLabel(v)}
+                    <span>{payCount(v)}</span>
                   </a>
                 ))}
               </Drop>

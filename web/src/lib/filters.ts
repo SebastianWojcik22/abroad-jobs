@@ -51,12 +51,20 @@ export const subKey = (category: string | null, sub: string | null): string | nu
  * Kolejność ofert w strefie klienta. „pay”: wg kwoty miesięcznej w zł, którą klient widzi na karcie
  * (oferty bez stawki na końcu, w kolejności z bazy). „new”: najnowsze najpierw.
  */
-export function sortOffers<T extends { monthly: number | null; published_at: string | null }>(
-  list: readonly T[],
-  sort: Sort,
-): T[] {
+export function sortOffers<
+  T extends { monthly: number | null; floor?: number | null; published_at: string | null },
+>(list: readonly T[], sort: Sort): T[] {
   const out = [...list];
+  // „najlepiej płatne”: kwota z ogłoszenia, a bez niej minimum branżowe z karty
+  const pay = (j: T) => j.monthly ?? j.floor ?? -1;
   if (sort === 'new') out.sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''));
-  else out.sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1));
+  else out.sort((a, b) => pay(b) - pay(a));
   return out;
 }
+
+/** Filtr „płaca od” na stronie ofert: zł/mies. (kwota z ogłoszenia albo minimum branżowe pokazane na karcie). */
+export const PAY_STEPS = [8000, 10000, 12000, 15000, 20000] as const;
+export const parsePay = (v?: string): number | null => {
+  const n = Number(v);
+  return (PAY_STEPS as readonly number[]).includes(n) ? n : null;
+};
