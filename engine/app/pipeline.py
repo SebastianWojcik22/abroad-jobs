@@ -88,7 +88,8 @@ def save_raw(cur: psycopg.Cursor, source_id: str, raw: RawJob) -> tuple[str, boo
 
 
 def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, job: NormalizedJob) -> tuple[bool, str]:
-    """Zwraca True, gdy oferta nowa. Status przeglądu (review_status) nie jest nadpisywany."""
+    """Zwraca True, gdy oferta nowa. Status przeglądu zostaje, chyba że zatwierdzonej ofercie zmieniła się treść
+    (tytuł, opis, stawka) – wtedy wraca do przejrzenia (nowy opis i kontrola), poza statusem ustawionym ręcznie."""
     data = job.model_dump()
     data["description"] = clean_description(scrub_contacts(data.get("description")))
     level, cat, reqs = classify_full(job.title, job.description, raw.payload)
@@ -111,7 +112,14 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
               last_verified_at = now(),
               content_tr = case when jobs.title is distinct from excluded.title
                 or jobs.description is distinct from excluded.description
-                or jobs.salary_raw_text is distinct from excluded.salary_raw_text then null else jobs.content_tr end
+                or jobs.salary_raw_text is distinct from excluded.salary_raw_text then null else jobs.content_tr end,
+              -- zmieniona treść zatwierdzonej oferty: zdejmujemy ją ze strony od razu (nowy opis + kontrola),
+              -- zamiast pokazywać do następnej kontroli bez polskiego opisu
+              review_status = case when jobs.review_status = 'approved' and not jobs.review_manual
+                and (jobs.title is distinct from excluded.title
+                  or jobs.description is distinct from excluded.description
+                  or jobs.salary_raw_text is distinct from excluded.salary_raw_text)
+                then 'pending' else jobs.review_status end
             returning id, (xmax = 0) as inserted""",
         [job.dedup_hash, source_id, raw_id, *values],
     )

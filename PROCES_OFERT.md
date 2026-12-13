@@ -14,6 +14,8 @@ Pobieramy kursy NBP (tabela A). Bez kursu nie da się pokazać stawki w złotów
 - Gdy u źródła zmieni się tytuł, opis albo stawka, stary polski opis jest kasowany. Oferta przechodzi kontrolę od nowa.
 - Nowa oferta ma status „do przejrzenia”.
 
+- Jeśli przy ponownym pobraniu zmieni się tytuł, opis albo tekst stawki opublikowanej oferty (zatwierdzonej automatycznie), oferta wraca do „czeka” i znika ze strony do czasu ponownej kontroli.
+
 ## 3. Polski tytuł (`app translate`, Claude Haiku)
 Obce tytuły są tłumaczone na nazwę stanowiska po polsku. Hasło albo pytanie zamieniamy na stanowisko.
 
