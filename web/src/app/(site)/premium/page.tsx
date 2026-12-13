@@ -212,7 +212,7 @@ export default async function PremiumPage({
   const { data: light } = await supabase
     .from("jobs")
     .select(
-      "id, country, region, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
+      "id, country, region, occupation, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
     )
     .eq("review_status", "approved")
     .order("pay_score", { ascending: false, nullsFirst: false })
@@ -279,7 +279,7 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, title, employer_name, country, city, region, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, content_tr",
+          "id, title, employer_name, country, city, region, occupation, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, content_tr",
         )
         .in("id", pageIds)
     : { data: [] };
