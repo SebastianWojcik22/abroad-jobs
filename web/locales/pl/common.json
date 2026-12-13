@@ -417,6 +417,7 @@
   "check.no_salary": "brak stawki w ogłoszeniu",
   "check.amount_mismatch": "kwota nie zgadza się z tekstem ogłoszenia",
   "check.title_vs_text": "stawka w tytule inna niż w opisie",
+  "check.salary_is_benefit": "kwota z ogłoszenia to dieta albo dodatek, nie stawka",
   "check.implausible": "kwota nie pasuje do okresu (godzina / miesiąc)",
   "check.pay_too_high": "stawka powyżej progu „podejrzanie wysoko” (Ustawienia)",
   "check.below_min_wage": "stawka poniżej minimum w branży",

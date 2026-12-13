@@ -293,3 +293,43 @@ def test_system_issues_are_not_retried():
     assert not system_issue(job(), "salary: w źródle netto, w drafcie brutto")  # błąd opisu – poprawialny
     assert not system_issue(no_pay, "offer: dopisano zakwaterowanie")
     assert system_issue(job(), "salary: system podaje tylko dolną granicę 949500 NOK, a źródło podaje widełki")
+
+
+# --- dieta i dodatki to nie stawka (prawdziwe przypadki z bazy, 13.12.2026) ---
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        # „Opcja 1 –” to numer punktu, a 25 € to dieta za dzień – stawka to 17,71 €/h brutto
+        ("Opcja 1 – 17,71 € brutto/h + 25,00 € diety netto za każdy przepracowany dzień", ("17.71", "hour", "gross")),
+        ("Nytilsatte sykepleiere får 20 000 kr i rekrutteringstillegg.", None),
+        ("• 25 000 kr på årslønn i tillegg ved førstegangs ansettelse", None),
+        ("• godtgjersle etter gjeldande ATB på for tida 46 675 kr og tillegg for turnusteneste", None),
+        # stawka przed „+ dodatkowo” zostaje
+        ("Wynagrodzenie wynosi 16,10 € brutto/h + dodatkowo 9,00 € netto za godzinę", ("16.10", "hour", "gross")),
+        ("Stawka 15,33 € brutto/h + dieta godzinowa 2,50 € NETTO", ("15.33", "hour", "gross")),
+        # „kr.” przed kwotą (NO); funkcjonalny dodatek roczny pominięty
+        (
+            "funksjonstillegg som utgjør kr. 50 000 per år\n• politikonstabel: kr. 550 000 – 600 000 brutto",
+            ("550000", "year", "gross"),
+        ),
+    ],
+)
+def test_parser_skips_diet_and_bonuses(text, want):
+    from app.sources.text import parse_salary
+
+    got = parse_salary(text, "NOK")
+    if want is None:
+        assert got is None
+    else:
+        assert (str(got.min), got.period, got.type) == want
+
+
+def test_salary_that_is_a_diet_is_stopped():
+    desc = "Opcja 1 – 17,71 € brutto/h + 25,00 € diety netto za każdy przepracowany dzień."
+    bad = job(country="DE", description=desc, salary_min=Decimal("25.00"), salary_raw_text="25,00 €")
+    assert "salary_is_benefit" in check_job(bad, CTX)
+    good = job(country="DE", description=desc, salary_min=Decimal("17.71"), salary_raw_text="17,71 €")
+    assert "salary_is_benefit" not in check_job(good, CTX)
+    # ta sama kwota raz jako stawka, raz przy dodatku – stawka wygrywa
+    both = job(description="Stawka 15,50 € brutto/h. Dodatek 15,50 € za noc.")
+    assert "salary_is_benefit" not in check_job(both, CTX)

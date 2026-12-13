@@ -62,6 +62,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju (lub kantonu) i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) **albo** szacunek z oficjalnej statystyki płac dla zgodnie ustalonej grupy zawodu (tabela `wage_estimates`, BFS) | `no_salary` |
 | 2 | Kwota stoi w tekście ogłoszenia | `amount_mismatch` |
 | 3 | Stawka w tytule zgadza się z opisem | `title_vs_text` |
+| 3a | Kwota stawki nie jest w ogłoszeniu tylko dietą albo dodatkiem (np. „25 € diety za dzień”, „20 000 kr dodatku rekrutacyjnego”) | `salary_is_benefit` |
 | 4 | Kwota pasuje do okresu (np. nie 2600 €/h, nie 1 €/mies.); widełki od ≤ do | `implausible` |
 | 5 | Widełki najwyżej 2,5× | `range_wide` |
 | 6 | Nie powyżej progu „podejrzanie wysoko” dla kraju (Ustawienia) | `pay_too_high` |
