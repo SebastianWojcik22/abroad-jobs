@@ -87,6 +87,8 @@ class FakeClaude:
     def create(self, **kw):
         payload = json.loads(kw["messages"][0]["content"])
         self.calls.append((kw["system"][:40], payload))
+        # opis bez rozumowania modelu (tańszy), kontrola z rozumowaniem
+        assert ("thinking" in kw) == ("kontrolerem" not in kw["system"])
         if "kontrolerem" in kw["system"]:
             items = [
                 {"id": p["id"], "ok": p["id"] not in self.bad, "issues": [] if p["id"] not in self.bad

@@ -44,22 +44,31 @@ def call_items(
     max_tokens: int,
     what: str,
     usage: dict[str, int] | None = None,
+    thinking: bool = True,
 ) -> list[dict[str, Any]]:
     """Jedno zapytanie; zwraca listę `items` (pustą przy odmowie, ucięciu albo nieczytelnej odpowiedzi).
 
     `usage` (opcjonalnie) sumuje tokeny wejścia i wyjścia – licznik kosztu w raporcie przebiegu.
+    `thinking=False`: bez rozumowania modelu (tłumaczenie według szablonu go nie potrzebuje, a ono jest
+    większością tokenów wyjścia); kontrole zostają z rozumowaniem.
     """
+    extra: dict[str, Any] = {} if thinking else {"thinking": {"type": "disabled"}}
     resp = client.messages.create(
         model=MODEL,
         max_tokens=max_tokens,
         output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
         system=system,
         messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
+        **extra,
     )
     u = getattr(resp, "usage", None)
+    tin, tout = (getattr(u, "input_tokens", 0) or 0), (getattr(u, "output_tokens", 0) or 0)
+    log.info("%s: %d ofert, tokeny wejście %d, wyjście %d", what, len(payload), tin, tout)
     if usage is not None and u is not None:
-        usage["input_tokens"] = usage.get("input_tokens", 0) + (getattr(u, "input_tokens", 0) or 0)
-        usage["output_tokens"] = usage.get("output_tokens", 0) + (getattr(u, "output_tokens", 0) or 0)
+        usage["input_tokens"] = usage.get("input_tokens", 0) + tin
+        usage["output_tokens"] = usage.get("output_tokens", 0) + tout
+        key = f"{what}: wyjście"
+        usage[key] = usage.get(key, 0) + tout
     if resp.stop_reason in ("refusal", "max_tokens"):
         log.warning("%s przerwane (%s), request %s", what, resp.stop_reason, resp._request_id)
         return []
