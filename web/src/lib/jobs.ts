@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, type Locale, t } from "@/lib/i18n";
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 export const REVIEW_TABS: ReviewStatus[] = ["pending", "approved", "rejected"];
@@ -51,7 +51,16 @@ export interface MinWage {
   amount: number;
   currency: string;
   period: "hour" | "month";
+  /** szacunek z oficjalnej statystyki płac (wage_estimates): amount = 25. centyl, max = mediana */
+  max?: number;
+  estimate?: boolean;
 }
+
+/** Tekst kwoty i dopisek: oficjalne minimum albo szacunek z urzędu statystycznego. */
+export const minWageLabel = (w: Pick<MinWage, "estimate">, value: string) => ({
+  value: t(w.estimate ? "jobs.estimate.value" : "jobs.minWage.value", { value }),
+  note: t(w.estimate ? "jobs.estimate.note" : "jobs.minWage.note"),
+});
 
 /** Oficjalne minimalne stawki branżowe (sector_min_wages), klucz "KRAJ:kategoria". */
 export async function getMinWages(
@@ -61,23 +70,47 @@ export async function getMinWages(
     .from("sector_min_wages")
     .select("country, category, region, amount, currency, period")
     .eq("is_active", true);
-  return Object.fromEntries(
-    (data ?? []).map((w) => [
+  const { data: est } = await supabase
+    .from("wage_estimates")
+    .select("country, region, occupation, p25, median, currency, period")
+    .eq("is_active", true);
+  return Object.fromEntries([
+    ...(data ?? []).map((w) => [
       // ogólnokrajowe: „CH:warehouse”, regionalne (kanton): „CH:warehouse:GE”
       w.region ? `${w.country}:${w.category}:${w.region}` : `${w.country}:${w.category}`,
       { amount: Number(w.amount), currency: w.currency, period: w.period },
     ]),
-  );
+    // szacunek BFS: „CH:~93:ZH” (kanton), „CH:~93:” (cała Szwajcaria)
+    ...(est ?? []).map((e) => [
+      `${e.country}:~${e.occupation}:${e.region}`,
+      { amount: Number(e.p25), max: Number(e.median), currency: e.currency, period: e.period, estimate: true },
+    ]),
+  ]);
 }
+
+/** Szacunek dla oferty z ustaloną grupą zawodu: kanton oferty, potem cały kraj. */
+export const estimateFor = (
+  map: Record<string, MinWage>,
+  j: { country: string; region?: string | null; occupation?: string | null },
+): MinWage | undefined =>
+  j.occupation
+    ? (map[`${j.country}:~${j.occupation}:${j.region ?? ""}`] ?? map[`${j.country}:~${j.occupation}:`])
+    : undefined;
 
 /** Minimum branżowe tylko dla ofert bez własnej stawki. */
 export const minWageFor = (
   map: Record<string, MinWage>,
-  j: { country: string; category?: string | null; region?: string | null; salary_min?: unknown },
+  j: {
+    country: string;
+    category?: string | null;
+    region?: string | null;
+    occupation?: string | null;
+    salary_min?: unknown;
+  },
 ): MinWage | undefined =>
-  j.salary_min == null ? sectorMinWage(map, j) : undefined;
+  j.salary_min == null ? (sectorMinWage(map, j) ?? estimateFor(map, j)) : undefined;
 
-/** Minimum branżowe jako dodatek przy ofercie ze stawką (porównanie, nigdy zamiast stawki). */
+/** Minimum branżowe jako dodatek przy ofercie ze stawką (bez szacunków) (porównanie, nigdy zamiast stawki). */
 export const sectorMinWage = (
   map: Record<string, MinWage>,
   j: { country: string; category?: string | null; region?: string | null },

@@ -47,6 +47,8 @@
   "jobs.restore": "Przywróć do przejrzenia",
   "jobs.noSalary": "stawka do ustalenia",
   "jobs.minWage.value": "min. {value}",
+  "jobs.estimate.value": "zwykle {value}",
+  "jobs.estimate.note": "Do ustalenia z pracodawcą. Szacunek: typowe zarobki w tym zawodzie w tym regionie (od 25. centyla do mediany) wg urzędu statystycznego Szwajcarii (BFS, 2024), nie stawka z ogłoszenia.",
   "jobs.minWage.badge": "Stawka nie podana w ogłoszeniu",
   "jobs.minWage.note": "Do ustalenia z pracodawcą. Kwota to oficjalne minimum dla tej branży w tym kraju lub regionie (ustawa lub umowa zbiorowa), nie stawka z ogłoszenia.",
   "jobs.manual.add": "+ Dodaj ofertę ręcznie",

@@ -63,12 +63,25 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
             region_mins[(r["country"], r["category"], r["region"])] = val
         else:
             mins[(r["country"], r["category"])] = val
+    cur.execute(
+        "select country, region, occupation, p25, median, currency, period from public.wage_estimates where is_active"
+    )
+    ests = {
+        (r["country"], r["region"], r["occupation"]): (
+            Decimal(r["p25"]),
+            Decimal(r["median"]),
+            r["currency"],
+            r["period"],
+        )
+        for r in cur.fetchall()
+    }
     cur.execute("select country, currency, hours_per_week from public.country_settings")
     rows = cur.fetchall()
     return CheckContext(
         max_monthly_pln=caps,
         min_wages=mins,
         region_min_wages=region_mins,
+        wage_estimates=ests,
         kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
         hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
         currency={r["country"]: r["currency"] for r in rows},
@@ -78,7 +91,8 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
 
 
 JOB_COLS = (
-    "id, title, description, country, city, region, category, employer_name, salary_min, salary_max, salary_currency,"
+    "id, title, description, country, city, region, occupation, occupation_check, category, employer_name,"
+    " salary_min, salary_max, salary_currency,"
     " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
     " title_tr, content_tr, job_url, apply_url, application_deadline, expires_at, published_at"
 )

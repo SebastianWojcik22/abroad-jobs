@@ -121,6 +121,18 @@ def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_occupation(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.occupation import classify_jobs
+
+    client = _claude(settings, args.dry_run, "oferty bez stawki do przypisania grupy zawodu")
+    with connect(settings) as conn:
+        res = classify_jobs(conn, client, limit=args.limit, apply=not args.dry_run)
+    print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(), "disagreed_examples": res.items},
+                     ensure_ascii=False, indent=1))  # fmt: skip
+    return 0
+
+
 def cmd_spotcheck(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.sources.http import PoliteClient
@@ -245,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--recheck", type=int, default=0, help="ile opisów ze strony sprawdzić ponownie")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
     p.set_defaults(func=cmd_localize)
+
+    p = sub.add_parser("occupation", help="Grupa zawodu ofert bez stawki (szacunek płac BFS), podwójna klasyfikacja")
+    p.add_argument("--limit", type=int, default=500)
+    p.add_argument("--dry-run", action="store_true", help="tylko policz oferty do klasyfikacji")
+    p.set_defaults(func=cmd_occupation)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)

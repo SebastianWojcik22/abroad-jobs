@@ -105,6 +105,8 @@ CHECK_SYSTEM = (
     "„salary:”;\n"
     "7. podano category (branża, według której pokazujemy minimum płacy zamiast stawki), a stanowisko ze źródła "
     "do niej nie należy – zgłoś to z prefiksem „category:”.\n"
+    "8. podano occupation (grupa zawodów, według której pokazujemy szacunek płac z urzędu statystycznego zamiast "
+    "stawki), a stanowisko ze źródła do niej nie należy – zgłoś to z prefiksem „occupation:”.\n"
     "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu.\n"
     "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
     "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
@@ -316,7 +318,11 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
 def system_issue(job: dict[str, Any], issue: str) -> bool:
     """Uwaga kontrolera, której nie poprawi nowy opis: zła branża albo kwota pominięta przez nasz odczyt stawki."""
     low = issue.strip().lower()
-    return low.startswith("category:") or (low.startswith("salary:") and job.get("salary_min") is None)
+    return (
+        low.startswith("category:")
+        or low.startswith("occupation:")
+        or (low.startswith("salary:") and job.get("salary_min") is None)
+    )
 
 
 def salary_text(job: dict[str, Any]) -> str:
@@ -386,6 +392,11 @@ def check_batch(
         | (
             {"category": CATEGORY_NAMES.get(j.get("category") or "", j.get("category"))}
             if j.get("salary_min") is None and j.get("category")
+            else {}
+        )
+        | (
+            {"occupation": (j.get("occupation_check") or {}).get("label") or j["occupation"]}
+            if j.get("salary_min") is None and j.get("occupation")
             else {}
         )
         for j, d in pairs

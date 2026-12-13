@@ -106,6 +106,14 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Bez tokenów na dopasowanie: branżę nadaje kod (`app.classify`), minimum to złączenie z tabelą. Kontrole AI opisu dostają branżę i zgłaszają `category:`, gdy nie pasuje, oraz `salary:`, gdy ogłoszenie jednak podaje kwotę.
 - **Wrócić, jeśli:** klienci mylą minimum ze stawką albo branże są często błędnie przypisane.
 
+### D17. Szacunek stawki z oficjalnej statystyki płac i minima kantonalne (12.2026)
+- Właściciel chce jak najwięcej ofert ze Szwajcarii z przewidywaną stawką tam, gdzie ogłoszenie jej nie podaje.
+- **Minima kantonalne** (GE, BS, NE, JU, TI) w `sector_min_wages.region`. Kanton ustala kod z miasta (wykaz gmin BFS). Minimum kantonu ma pierwszeństwo przed krajowym, a branże z ogólnokrajową umową zbiorową zostają przy umowie.
+- **Szacunek**: tabela `wage_estimates` (BFS LSE 2024, grupy zawodów CH-ISCO-19, duży region BFS rozpisany na kantony). Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y” (25. centyl – mediana) i dopisek, że to szacunek urzędu statystycznego, do ustalenia z pracodawcą.
+- Kolejność przy ofercie bez stawki: oficjalne minimum (ustawa, umowa) → szacunek → brak (oferta czeka).
+- **Grupa zawodu**: Claude wybiera ją z zamkniętej listy, nigdy kwoty. Dwie niezależne klasyfikacje muszą się zgodzić (`app.occupation`), a kontrola opisu może grupę odrzucić (`occupation:`). Do sortowania i filtra płacy liczy się dolna granica (25. centyl).
+- **Wrócić, jeśli:** klienci traktują szacunek jak obietnicę płacy albo kontrola często odrzuca grupy zawodów.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

@@ -1,3 +1,4 @@
+import { minWageLabel } from '@/lib/jobs';
 import { salaryView, type SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 import type { MinWage } from '@/lib/jobs';
@@ -35,13 +36,13 @@ export function MinWageLine({ minWage, rates, hours }: { minWage: MinWage; rates
   return (
     <div>
       <p className="text-xs font-semibold text-muted uppercase">{t('jobs.minWage.badge')}</p>
-      <p className="font-semibold">{t('jobs.minWage.value', { value: v.text.replace(/^ok\. /, '') })}</p>
+      <p className="font-semibold">{minWageLabel(minWage, v.text.replace(/^ok\. /, '')).value}</p>
       <p className="text-xs text-muted">
-        {t('jobs.minWage.note')} · {v.original}
+        {minWageLabel(minWage, '').note} · {v.original}
       </p>
     </div>
   );
 }
 
 export const minWageView = (w: MinWage, rates: Record<string, number>, hours: number) =>
-  salaryView({ min: w.amount, max: null, currency: w.currency, period: w.period, type: 'gross' }, rates, hours);
+  salaryView({ min: w.amount, max: w.max ?? null, currency: w.currency, period: w.period, type: 'gross' }, rates, hours);

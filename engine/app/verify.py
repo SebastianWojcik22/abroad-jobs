@@ -192,6 +192,8 @@ class CheckContext:
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
     # minima regionalne (CH: kantony) – mają pierwszeństwo przed ogólnokrajowymi; klucz (kraj, kat., region)
     region_min_wages: dict[tuple[str, str, str], tuple[Decimal, str, str]] = field(default_factory=dict)
+    # szacunek z oficjalnej statystyki płac (CH: BFS LSE): (kraj, region, grupa zawodu) -> (p25, mediana, waluta, okres)
+    wage_estimates: dict[tuple[str, str, str], tuple[Decimal, Decimal, str, str]] = field(default_factory=dict)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
     currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta kraju (dozwolone: ta albo EUR)
@@ -207,6 +209,15 @@ def min_wage_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, str, 
         if hit:
             return hit
     return ctx.min_wages.get(key)
+
+
+def estimate_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, Decimal, str, str] | None:
+    """Szacunek dla oferty z ustaloną grupą zawodu (app.occupation): region oferty, potem cały kraj."""
+    occ = job.get("occupation")
+    if not occ:
+        return None
+    country = job.get("country") or ""
+    return ctx.wage_estimates.get((country, job.get("region") or "", occ)) or ctx.wage_estimates.get((country, "", occ))
 
 
 _NET = re.compile(r"\bnett?o\b|\bnet\b|na rękę|after tax|nach steuern|na hand", re.IGNORECASE)
@@ -266,7 +277,7 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     if smin is None or not cur or not per:
         # bez stawki: tylko gdy jest oficjalne minimum dla kraju i branży (strona pokazuje je z dopiskiem,
         # że stawki nie podano); inaczej oferta nie trafia na stronę
-        if min_wage_for(job, ctx) is None:
+        if min_wage_for(job, ctx) is None and estimate_for(job, ctx) is None:
             fails.append("no_salary")
         return fails
     smin = Decimal(str(smin))

@@ -1,9 +1,10 @@
+import { minWageLabel } from '@/lib/jobs';
 import { t } from '@/lib/i18n';
 import { salaryView } from '@/lib/salary';
 import { minWageView } from '@/components/SalaryLine';
 import type { Teaser } from './TeaserCard';
 
-export type Pay = { text: string; kind: 'offer' | 'min' | 'none'; monthly: number | null };
+export type Pay = { text: string; kind: 'offer' | 'min' | 'none'; monthly: number | null; note?: string };
 
 /** Stawka z ogłoszenia w zł; bez niej oficjalne minimum branżowe (oznaczone), inaczej brak. */
 export function teaserPay(j: Teaser, rates: Record<string, number>, hours: number): Pay {
@@ -21,11 +22,19 @@ export function teaserPay(j: Teaser, rates: Record<string, number>, hours: numbe
   if (sv) return { text: sv.text, kind: 'offer', monthly: sv.monthlyMin };
   if (j.min_wage_amount != null && j.min_wage_currency) {
     const mw = minWageView(
-      { amount: Number(j.min_wage_amount), currency: j.min_wage_currency, period: j.min_wage_period ?? 'hour' },
+      {
+        amount: Number(j.min_wage_amount),
+        max: j.min_wage_max != null ? Number(j.min_wage_max) : undefined,
+        currency: j.min_wage_currency,
+        period: j.min_wage_period ?? 'hour',
+      },
       rates,
       hours,
     );
-    if (mw) return { text: t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') }), kind: 'min', monthly: mw.monthlyMin };
+    if (mw) {
+      const l = minWageLabel({ estimate: !!j.min_wage_estimate }, mw.text.replace(/^ok\. /, ''));
+      return { text: l.value, kind: 'min', monthly: mw.monthlyMin, note: l.note };
+    }
   }
   return { text: t('jobs.noSalary'), kind: 'none', monthly: null };
 }
