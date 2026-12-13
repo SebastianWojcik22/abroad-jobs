@@ -350,7 +350,9 @@ def draft_batch(client, jobs: list[dict[str, Any]], feedback: dict[str, list[str
             item["feedback"] = feedback[str(j["id"])]
         payload.append(item)
     system = DRAFT_SYSTEM.format(**LANGS[lang])
-    items = call_items(client, system, payload, DRAFT_SCHEMA, max_tokens=12000, what="Opisy ofert", usage=usage)
+    items = call_items(
+        client, system, payload, DRAFT_SCHEMA, max_tokens=8000, what="Opisy ofert", usage=usage, thinking=False
+    )
     ids = {p["id"] for p in payload}
     return {it["id"]: clean_draft(it) for it in items if it.get("id") in ids}
 
