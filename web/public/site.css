@@ -381,3 +381,11 @@ main > section { height: auto; min-height: 0; }
 .s-offer__desc li::marker { color: var(--s-pay); }
 .s-offer__desc li { margin: 3px 0; font: 400 15px/1.5 var(--font-text); color: var(--p-ink); overflow-wrap: anywhere; text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) { .s-offer__desc > summary::after { transition: none; } }
+/* filtr „płaca od”: pole + suwak co 500 zł */
+.s-pay { flex: 1 1 100%; display: grid; gap: 14px; }
+.s-pay__row { display: flex; align-items: center; gap: 10px; font: 600 15px/1.2 var(--font-text); color: var(--p-muted); }
+.s-pay__row input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--s-line); font: 700 18px/1 var(--font-text); color: var(--p-ink); font-variant-numeric: tabular-nums; background: #fff; }
+.s-pay__row input:focus-visible { outline: 2px solid var(--s-dark); outline-offset: 1px; }
+.s-pay__range { width: 100%; height: 32px; accent-color: var(--s-dark); }
+.s-pay__go { height: 48px; border: 0; border-radius: 999px; background: var(--s-dark); color: #fff; font: 700 16px/1 var(--font-text); cursor: pointer; }
+.s-pay__go:active { transform: translateY(1px); }

@@ -28,3 +28,18 @@ describe('sortOffers z minimum branżowym', () => {
     expect(r.map((o) => o.id)).toEqual(['no', 'ch', 'se', 'x']);
   });
 });
+
+import { parsePay, snapPay } from './filters';
+
+describe('filtr płacy', () => {
+  it('dowolna kwota co 500 zł', () => {
+    expect(parsePay('5500')).toBe(5500);
+    expect(parsePay('5740')).toBe(5500);
+    expect(parsePay('0')).toBeNull();
+    expect(parsePay('')).toBeNull();
+    expect(parsePay('abc')).toBeNull();
+    expect(parsePay(undefined)).toBeNull();
+    expect(snapPay(999999)).toBe(40000);
+    expect(snapPay(-5)).toBe(0);
+  });
+});

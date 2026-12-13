@@ -63,8 +63,13 @@ export function sortOffers<
 }
 
 /** Filtr „płaca od” na stronie ofert: zł/mies. (kwota z ogłoszenia albo minimum branżowe pokazane na karcie). */
-export const PAY_STEPS = [8000, 10000, 12000, 15000, 20000] as const;
+export const PAY_STEP = 500;
+export const PAY_MAX = 40000;
+/** Dowolna kwota → najbliższe 500 zł w dół, w zakresie 0–PAY_MAX. */
+export const snapPay = (n: number): number =>
+  Number.isFinite(n) ? Math.min(PAY_MAX, Math.max(0, Math.floor(n / PAY_STEP) * PAY_STEP)) : 0;
+/** ?placa=5500 → 5500; 0, puste i śmieci → brak filtra. */
 export const parsePay = (v?: string): number | null => {
-  const n = Number(v);
-  return (PAY_STEPS as readonly number[]).includes(n) ? n : null;
+  const n = snapPay(Number(v));
+  return n > 0 ? n : null;
 };
