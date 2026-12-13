@@ -1,0 +1,64 @@
+import json
+from decimal import Decimal
+from types import SimpleNamespace
+
+from app.occupation import NONE, classify, decide
+from app.verify import CheckContext, check_job, estimate_for
+
+GROUPS = {"91": "Reinigungspersonal und Hilfskräfte", "93": "Hilfsarbeiter im Bau", "25": "Spezialisten in der IKT"}
+
+
+class FakeClaude:
+    """Pierwsza klasyfikacja: a->93, b->91; druga (z dopiskiem „niezależna”): a->93, b->25, c: kod spoza listy."""
+
+    def __init__(self):
+        self.messages = self
+        self.systems = []
+
+    def create(self, **kw):
+        self.systems.append(kw["system"])
+        second = "niezależna" in kw["system"]
+        ids = [p["id"] for p in json.loads(kw["messages"][0]["content"])]
+        codes = {"a": "93", "b": "25" if second else "91", "c": "99" if second else NONE}
+        items = [{"id": i, "code": codes[i]} for i in ids]
+        block = SimpleNamespace(type="text", text=json.dumps({"items": items}))
+        return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="r", usage=None)
+
+
+def test_decide_needs_agreement():
+    assert decide("93", "93") == "93"
+    assert decide("93", "91") is None
+    assert decide(NONE, NONE) is None
+    assert decide(None, "93") is None
+
+
+def test_classify_two_independent_passes():
+    client = FakeClaude()
+    jobs = [{"id": x, "title": "t", "description": "d"} for x in "abc"]
+    first = classify(client, jobs, GROUPS, {}, second=False)
+    second = classify(client, jobs, GROUPS, {}, second=True)
+    assert first == {"a": "93", "b": "91", "c": NONE}
+    assert second == {"a": "93", "b": "25"}  # kod spoza listy odrzucony
+    assert "niezależna" not in client.systems[0] and "niezależna" in client.systems[1]
+    assert decide(first["a"], second["a"]) == "93"
+    assert decide(first["b"], second["b"]) is None
+
+
+CTX = CheckContext(
+    wage_estimates={
+        ("CH", "", "93"): (Decimal("4821"), Decimal("5541"), "CHF", "month"),
+        ("CH", "ZH", "93"): (Decimal("4929"), Decimal("5700"), "CHF", "month"),
+    }
+)
+
+
+def test_estimate_region_then_country():
+    assert estimate_for({"country": "CH", "region": "ZH", "occupation": "93"}, CTX)[0] == Decimal("4929")
+    assert estimate_for({"country": "CH", "region": "TI", "occupation": "93"}, CTX)[0] == Decimal("4821")
+    assert estimate_for({"country": "CH", "region": "ZH", "occupation": None}, CTX) is None
+
+
+def test_no_salary_passes_with_estimate_only_with_occupation():
+    job = {"title": "Bauarbeiter", "country": "CH", "category": "other", "region": "ZH", "city": "Zürich"}
+    assert "no_salary" in check_job(job, CTX)
+    assert "no_salary" not in check_job({**job, "occupation": "93"}, CTX)

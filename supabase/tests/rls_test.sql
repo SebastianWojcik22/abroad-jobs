@@ -12,6 +12,7 @@ set role authenticated;
 set request.jwt.claims = '{"email":"stranger@example.com"}';
 select pg_temp.assert((select count(*) from sources) = 0, 'obcy nie widzi źródeł');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'obcy nie widzi stawek minimalnych');
+select pg_temp.assert((select count(*) from wage_estimates) = 0, 'obcy nie widzi szacunków płac');
 select pg_temp.assert((select count(*) from review_runs) = 0, 'obcy nie widzi kontroli ofert');
 
 set request.jwt.claims = '{"email":"VIEW@example.com"}';
@@ -49,6 +50,9 @@ select pg_temp.assert((select count(*) from review_runs) = 0, 'subskrybent nie w
 select pg_temp.assert((select count(*) from sector_min_wages) > 0, 'subskrybent widzi stawki minimalne');
 update sector_min_wages set amount = 1 where country = 'NO' and category = 'fish';
 select pg_temp.assert((select min(amount) from sector_min_wages) > 1, 'subskrybent nie edytuje stawek minimalnych');
+select pg_temp.assert((select count(*) from wage_estimates) > 0, 'subskrybent widzi szacunki płac');
+update wage_estimates set median = 1, p25 = 1 where region = '' and occupation = '93';
+select pg_temp.assert((select min(p25) from wage_estimates) > 1, 'subskrybent nie edytuje szacunków płac');
 set request.jwt.claims = '{"email":"old@example.com"}';
 select pg_temp.assert((select count(*) from jobs) = 0, 'wygasła subskrypcja nie widzi ofert');
 select pg_temp.assert(not public.is_subscriber(), 'wygasła subskrypcja to nie subskrybent');
@@ -73,6 +77,7 @@ update jobs set segment = 'basic', category = null where dedup_hash = 'h1';
 set role anon;
 select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli ofert');
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
+select pg_temp.assert((select count(*) from wage_estimates) = 0, 'anon nie widzi tabeli szacunków płac');
 select pg_temp.assert((select count(*) from review_runs) = 0, 'anon nie widzi kontroli ofert');
 reset role;
 insert into fx_rates (rate_date, from_currency, to_currency, rate) values ('2026-01-02', 'EUR', 'PLN', 4.2) on conflict do nothing;

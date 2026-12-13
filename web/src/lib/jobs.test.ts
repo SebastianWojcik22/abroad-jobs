@@ -57,3 +57,17 @@ describe('minimum regionalne (kanton)', () => {
     expect(mwFor(map, { country: 'CH', category: 'warehouse', region: 'GE', salary_min: 20 })).toBeUndefined();
   });
 });
+
+describe('szacunek BFS po minimum', () => {
+  const map: Record<string, MinWage> = {
+    'CH:construction': { amount: 4747, currency: 'CHF', period: 'month' },
+    'CH:~93:ZH': { amount: 4929, max: 5700, currency: 'CHF', period: 'month', estimate: true },
+    'CH:~93:': { amount: 4821, max: 5541, currency: 'CHF', period: 'month', estimate: true },
+  };
+  it('minimum ma pierwszeństwo, potem szacunek z kantonu, potem krajowy', () => {
+    expect(mwFor(map, { country: 'CH', category: 'construction', occupation: '93', salary_min: null })?.amount).toBe(4747);
+    expect(mwFor(map, { country: 'CH', category: 'other', region: 'ZH', occupation: '93', salary_min: null })?.amount).toBe(4929);
+    expect(mwFor(map, { country: 'CH', category: 'other', region: 'TI', occupation: '93', salary_min: null })?.estimate).toBe(true);
+    expect(mwFor(map, { country: 'CH', category: 'other', region: 'ZH', occupation: null, salary_min: null })).toBeUndefined();
+  });
+});

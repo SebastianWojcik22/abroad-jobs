@@ -1,3 +1,4 @@
+import { minWageLabel } from '@/lib/jobs';
 import { salaryView, type SalaryInput } from '@/lib/salary';
 import { t } from '@/lib/i18n';
 import { minWageView } from '@/components/SalaryLine';
@@ -18,6 +19,9 @@ export interface Teaser {
   min_wage_amount?: number | null;
   min_wage_currency?: string | null;
   min_wage_period?: 'hour' | 'month' | null;
+  /** szacunek BFS: górna granica (mediana) i znacznik */
+  min_wage_max?: number | null;
+  min_wage_estimate?: boolean | null;
 }
 
 const chip = 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium';
@@ -47,7 +51,12 @@ export function TeaserCard({
   const mw =
     !sv && job.min_wage_amount != null && job.min_wage_currency
       ? minWageView(
-          { amount: Number(job.min_wage_amount), currency: job.min_wage_currency, period: job.min_wage_period ?? 'hour' },
+          {
+            amount: Number(job.min_wage_amount),
+            max: job.min_wage_max != null ? Number(job.min_wage_max) : undefined,
+            currency: job.min_wage_currency,
+            period: job.min_wage_period ?? 'hour',
+          },
           rates,
           hours,
         )
@@ -71,9 +80,9 @@ export function TeaserCard({
           <div className="mt-2.5">
             <p className="text-xs font-semibold text-muted uppercase">{t('jobs.minWage.badge')}</p>
             <p className="text-2xl font-extrabold tracking-tight text-accent tabular-nums">
-              {t('jobs.minWage.value', { value: mw.text.replace(/^ok\. /, '') })}
+              {minWageLabel({ estimate: !!job.min_wage_estimate }, mw.text.replace(/^ok\. /, '')).value}
             </p>
-            <p className="mt-0.5 text-xs text-muted">{t('jobs.minWage.note')}</p>
+            <p className="mt-0.5 text-xs text-muted">{minWageLabel({ estimate: !!job.min_wage_estimate }, '').note}</p>
           </div>
         ) : (
           <p className="mt-2.5 text-sm text-muted italic">{t('jobs.noSalary')}</p>

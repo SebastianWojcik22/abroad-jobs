@@ -11,7 +11,7 @@ Właściciel pracuje **wyłącznie z telefonu**. Każda zmiana: branch → PR �
 ## Twarde zasady
 - Nigdy nie scalaj PR z czerwonym CI. Nigdy sekretów w repo.
 - Nowa usługa / konto / klucz / zmienna środowiskowa = wpis w `USLUGI.md` w tym samym PR.
-- LLM nie dopisuje stawek/zakwaterowania/wymagań, których nie ma w źródle (null + „brak informacji”).
+- LLM nie dopisuje stawek/zakwaterowania/wymagań, których nie ma w źródle (null + „brak informacji”). Wyjątek z decyzji właściciela (DECISIONS D17): przy ofercie bez stawki LLM może wybrać **grupę zawodu z zamkniętej listy**, a kwota pochodzi wyłącznie z oficjalnej statystyki (`wage_estimates`) i jest oznaczona jako szacunek.
 - Liczby w treściach marketingowych tylko z istniejącej oferty (`content_items.job_id`).
 - Nie scrapujemy LinkedIn/Indeed/Facebook/Instagram ani portali, których regulamin tego zabrania.
 - Kraje, progi, szablony – w bazie (edytowalne z panelu), nie w kodzie. Teksty UI w `web/locales/<locale>/`.

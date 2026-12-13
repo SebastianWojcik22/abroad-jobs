@@ -355,7 +355,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       <span className={`s-offer__pay s-offer__pay--${pay.kind}`}>
                         {pay.kind === 'none' ? t('jobs.noSalary') : pay.text.replace(/ brutto\/netto nieznane$/, '')}
                       </span>
-                      {pay.kind === 'min' && <span className="s-offer__note">{t('jobs.minWage.note')}</span>}
+                      {pay.kind === 'min' && <span className="s-offer__note">{pay.note}</span>}
                       <span className="s-offer__tags">
                         {j.experience_level === 'none' && <span>{t('level.none')}</span>}
                         {j.accommodation === 'included' && <span>{t('site.accIncluded')}</span>}
