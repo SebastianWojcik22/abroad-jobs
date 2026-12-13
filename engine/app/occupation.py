@@ -114,7 +114,7 @@ def decide(a: str | None, b: str | None) -> str | None:
     return a if a and a == b and a != NONE else None
 
 
-def _candidates(cur, groups_by_country: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str | None = None) -> list[dict[str, Any]]:
     from app.localize import CONTENT_FAILS
     from app.regions import region_for
     from app.review import JOB_COLS, load_context
@@ -125,7 +125,7 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]]) -> list[dict[
         f"select {JOB_COLS} from public.jobs where review_status in ('pending', 'approved')"
         " and salary_min is null and occupation is null and country = any(%s)"
         " order by published_at desc nulls last",
-        (list(groups_by_country),),
+        ([country] if country else list(groups_by_country),),
     )
     out = []
     for j in cur.fetchall():
@@ -139,7 +139,9 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]]) -> list[dict[
     return out
 
 
-def classify_jobs(conn, client=None, limit: int = 500, apply: bool = True) -> OccupationResult:
+def classify_jobs(
+    conn, client=None, limit: int = 500, apply: bool = True, country: str | None = None
+) -> OccupationResult:
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -149,7 +151,7 @@ def classify_jobs(conn, client=None, limit: int = 500, apply: bool = True) -> Oc
         groups_by_country = load_groups(cur)
         if not groups_by_country:
             return res
-        jobs = _candidates(cur, groups_by_country)[:limit]
+        jobs = _candidates(cur, groups_by_country, country)[:limit]
         res.candidates = len(jobs)
         conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
         if client is None or not apply:

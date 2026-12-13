@@ -113,7 +113,9 @@ def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
 
     client = _claude(settings, args.dry_run, "oferty bez opisu w języku strony")
     with connect(settings) as conn:
-        res = localize_jobs(conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang)
+        res = localize_jobs(
+            conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang, country=args.country
+        )
         rc = recheck_jobs(conn, client, limit=args.recheck, apply=not args.dry_run, lang=args.lang)
     print(json.dumps({"dry_run": args.dry_run or client is None, "lang": args.lang, **res.stats(),
                       "examples": res.items, "recheck": {**rc.stats(), "examples": rc.items}},
@@ -127,7 +129,7 @@ def cmd_occupation(args: argparse.Namespace, settings: Settings) -> int:
 
     client = _claude(settings, args.dry_run, "oferty bez stawki do przypisania grupy zawodu")
     with connect(settings) as conn:
-        res = classify_jobs(conn, client, limit=args.limit, apply=not args.dry_run)
+        res = classify_jobs(conn, client, limit=args.limit, apply=not args.dry_run, country=args.country)
     print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(), "disagreed_examples": res.items},
                      ensure_ascii=False, indent=1))  # fmt: skip
     return 0
@@ -255,11 +257,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=300)
     p.add_argument("--lang", default="pl", choices=sorted(CONTENT_LANGS), help="język strony")
     p.add_argument("--recheck", type=int, default=0, help="ile opisów ze strony sprawdzić ponownie")
+    p.add_argument("--country", help="tylko oferty z tego kraju (kod, np. CH)")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
     p.set_defaults(func=cmd_localize)
 
     p = sub.add_parser("occupation", help="Grupa zawodu ofert bez stawki (szacunek płac BFS), podwójna klasyfikacja")
     p.add_argument("--limit", type=int, default=500)
+    p.add_argument("--country", help="tylko oferty z tego kraju (kod, np. CH)")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty do klasyfikacji")
     p.set_defaults(func=cmd_occupation)
 

@@ -10,10 +10,10 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-test, localize-dry, osm, careers, audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, audit]
         default: all
       country:
-        description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers jeden kod'
+        description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers i localize-country jeden kod'
         type: string
         default: 'CH'
 
@@ -58,6 +58,13 @@ jobs:
         if: inputs.step == 'localize-all'
         run: |
           python -m app localize --limit 5000
+          python -m app review
+      - name: Jeden kraj – grupa zawodu, opisy i kontrola (oszczędnie, tylko oferty z tego kraju)
+        if: inputs.step == 'localize-country'
+        env: { COUNTRY: '${{ inputs.country }}' }
+        run: |
+          python -m app occupation --country "$COUNTRY" --limit 1000
+          python -m app localize --country "$COUNTRY" --limit 1000
           python -m app review
       - name: Opisy ofert – test na 20 ofertach (wyniki w logu)
         if: inputs.step == 'localize-test'

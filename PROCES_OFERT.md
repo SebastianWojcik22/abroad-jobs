@@ -100,7 +100,7 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 ## Ile razy oferta jest sprawdzana
 1. Odczyt stawki przy pobraniu (kod).
 2. Kontrola opisu w kodzie przy każdym podejściu, a potem codziennie dla każdej oferty na stronie.
-3. Dwie niezależne kontrole AI przy każdym podejściu, a potem ponownie co kilkanaście dni (100 opisów dziennie).
+3. Dwie niezależne kontrole AI przy każdym podejściu (najwyżej 2 podejścia; uwaga o branży, grupie zawodu albo o naszym odczycie stawki nie wywołuje ponownego pisania – to błąd danych, oferta czeka w panelu), a potem ponownie co kilkanaście dni (100 opisów dziennie).
 4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
 5. Losowy nocny przegląd na stronie źródła.
 
