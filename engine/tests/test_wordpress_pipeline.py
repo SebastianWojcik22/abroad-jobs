@@ -104,6 +104,30 @@ def test_pipeline_idempotent_and_isolates_failures(pg_conn):
 
 
 @respx.mock
+def test_changed_content_takes_approved_offer_off_site(pg_conn):
+    mock_site()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, s, c: source())
+    with pg_conn.cursor() as cur:
+        cur.execute("select id from public.jobs order by title")
+        a, b, c = (r[0] for r in cur.fetchall())
+        cur.execute(
+            "update public.jobs set review_status = 'approved', content_tr = '{\"pl\": {}}'::jsonb,"
+            " review_manual = (id = %s) where id = any(%s)",
+            (b, [a, b, c]),
+        )
+        # a i b: treść w bazie różni się od źródła (zmiana po stronie źródła); c bez zmian
+        cur.execute("update public.jobs set description = 'stara treść' where id = any(%s)", ([a, b],))
+    pg_conn.commit()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, s, c: source())
+    with pg_conn.cursor() as cur:
+        cur.execute("select id, review_status, content_tr is null from public.jobs")
+        got = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+    assert got[a] == ("pending", True)  # zmieniona treść: zdjęta ze strony, opis do napisania od nowa
+    assert got[b] == ("approved", True)  # status ustawiony ręcznie zostaje
+    assert got[c] == ("approved", False)  # bez zmian
+
+
+@respx.mock
 def test_scoring_on_db(pg_conn):
     from app.scoring import score_jobs
 
