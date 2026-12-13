@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from app.regions import region_for
 from app.verify import SOFT_FAILS, CheckContext, check_job
 
 KR = {"SEK", "NOK", "DKK"}
@@ -51,13 +52,23 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
         (brand_slug,),
     )
     caps = {r["country"]: Decimal(r["monthly_pln_max"]) for r in cur.fetchall()}
-    cur.execute("select country, category, amount, currency, period from public.sector_min_wages where is_active")
-    mins = {(r["country"], r["category"]): (Decimal(r["amount"]), r["currency"], r["period"]) for r in cur.fetchall()}
+    cur.execute(
+        "select country, category, region, amount, currency, period from public.sector_min_wages where is_active"
+    )
+    mins: dict[tuple[str, str], tuple[Decimal, str, str]] = {}
+    region_mins: dict[tuple[str, str, str], tuple[Decimal, str, str]] = {}
+    for r in cur.fetchall():
+        val = (Decimal(r["amount"]), r["currency"], r["period"])
+        if r["region"]:
+            region_mins[(r["country"], r["category"], r["region"])] = val
+        else:
+            mins[(r["country"], r["category"])] = val
     cur.execute("select country, currency, hours_per_week from public.country_settings")
     rows = cur.fetchall()
     return CheckContext(
         max_monthly_pln=caps,
         min_wages=mins,
+        region_min_wages=region_mins,
         kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
         hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
         currency={r["country"]: r["currency"] for r in rows},
@@ -67,7 +78,7 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
 
 
 JOB_COLS = (
-    "id, title, description, country, city, category, employer_name, salary_min, salary_max, salary_currency,"
+    "id, title, description, country, city, region, category, employer_name, salary_min, salary_max, salary_currency,"
     " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
     " title_tr, content_tr, job_url, apply_url, application_deadline, expires_at, published_at"
 )
@@ -125,8 +136,13 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
         jobs = cur.fetchall()
         dups = duplicate_ids(jobs)
         updates: list[tuple[Any, ...]] = []
+        regions: list[tuple[str, Any]] = []  # kanton z miasta (minimum kantonalne)
         for j in jobs:
             res.checked += 1
+            reg = region_for(j)
+            if reg and reg != j.get("region"):
+                j["region"] = reg
+                regions.append((reg, j["id"]))
             fails = check_job(j, ctx)
             if str(j["id"]) in dups:
                 fails.append("duplicate")
@@ -152,6 +168,8 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
         res.items.sort(key=lambda it: set(it["result"]) - SOFT_FAILS == {"no_salary"})
         del res.items[ITEMS_MAX:]
         if apply:
+            if regions:
+                cur.executemany("update public.jobs set region = %s where id = %s", regions)
             cur.executemany(
                 "update public.jobs set review_status = %s,"
                 " reviewed_at = case when %s then now() else reviewed_at end, check_result = %s where id = %s",

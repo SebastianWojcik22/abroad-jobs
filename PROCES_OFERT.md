@@ -87,6 +87,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Takie oferty są na liście za ofertami z prawdziwą stawką.
 - Branżę przypisuje kod według reguł (bez AI). Obie kontrole AI dostają tę branżę i zgłaszają błąd, gdy stanowisko do niej nie pasuje albo gdy ogłoszenie jednak podaje kwotę, której nasz system nie odczytał. Wtedy oferta nie trafia na stronę.
 - Brak minimum dla kraju i branży = oferta czeka, jak dotąd. Minima edytujesz w panelu (Ustawienia).
+- **Minima regionalne (Szwajcaria, kantony GE, BS, NE, JU, TI)**: kontrola ustala kanton z miasta w ogłoszeniu (oficjalny wykaz gmin BFS, `engine/app/regions.py`) i zapisuje go w `jobs.region`. Minimum kantonu ma pierwszeństwo przed ogólnokrajowym. Nie dotyczy branż z ogólnokrajową umową zbiorową (budowa, sprzątanie, hotele), bo tam obowiązuje umowa. Miasto niejednoznaczne (np. „Gossau” w dwóch kantonach) albo brak miasta = bez kantonu, czyli tylko minimum ogólnokrajowe.
 
 ## 6. Nocny przegląd (`app spotcheck`)
 Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:

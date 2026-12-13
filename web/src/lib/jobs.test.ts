@@ -42,3 +42,18 @@ describe('plTitle / localContent', () => {
     expect(localContent({ content_tr: null })).toBeNull();
   });
 });
+
+import { minWageFor as mwFor, type MinWage } from './jobs';
+
+describe('minimum regionalne (kanton)', () => {
+  const map: Record<string, MinWage> = {
+    'CH:construction': { amount: 4747, currency: 'CHF', period: 'month' },
+    'CH:warehouse:GE': { amount: 24.59, currency: 'CHF', period: 'hour' },
+  };
+  it('najpierw kanton oferty, potem cały kraj', () => {
+    expect(mwFor(map, { country: 'CH', category: 'warehouse', region: 'GE', salary_min: null })?.amount).toBe(24.59);
+    expect(mwFor(map, { country: 'CH', category: 'warehouse', region: 'ZH', salary_min: null })).toBeUndefined();
+    expect(mwFor(map, { country: 'CH', category: 'construction', region: 'GE', salary_min: null })?.amount).toBe(4747);
+    expect(mwFor(map, { country: 'CH', category: 'warehouse', region: 'GE', salary_min: 20 })).toBeUndefined();
+  });
+});

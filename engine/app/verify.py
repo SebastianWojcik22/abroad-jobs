@@ -190,11 +190,23 @@ class CheckContext:
 
     max_monthly_pln: dict[str, Decimal] = field(default_factory=dict)  # kraj lub '*'
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
+    # minima regionalne (CH: kantony) – mają pierwszeństwo przed ogólnokrajowymi; klucz (kraj, kat., region)
+    region_min_wages: dict[tuple[str, str, str], tuple[Decimal, str, str]] = field(default_factory=dict)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
     currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta kraju (dozwolone: ta albo EUR)
     today: date | None = None  # do kontroli terminu; None = bez kontroli
     require_content: bool = False  # kontrola ofert: opis w języku strony musi przejść kontrolę (app.localize)
+
+
+def min_wage_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, str, str] | None:
+    """Oficjalne minimum dla oferty: najpierw region oferty (kanton), potem cały kraj."""
+    key = (job.get("country") or "", job.get("category") or "")
+    if job.get("region"):
+        hit = ctx.region_min_wages.get((*key, job["region"]))
+        if hit:
+            return hit
+    return ctx.min_wages.get(key)
 
 
 _NET = re.compile(r"\bnett?o\b|\bnet\b|na rękę|after tax|nach steuern|na hand", re.IGNORECASE)
@@ -254,7 +266,7 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     if smin is None or not cur or not per:
         # bez stawki: tylko gdy jest oficjalne minimum dla kraju i branży (strona pokazuje je z dopiskiem,
         # że stawki nie podano); inaczej oferta nie trafia na stronę
-        if (job.get("country") or "", job.get("category") or "") not in ctx.min_wages:
+        if min_wage_for(job, ctx) is None:
             fails.append("no_salary")
         return fails
     smin = Decimal(str(smin))
@@ -295,7 +307,7 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("pay_too_high")
 
     # minimum jest brutto – kwot netto (często po potrąceniu zakwaterowania) z nim nie porównujemy
-    mw = ctx.min_wages.get((job.get("country") or "", job.get("category") or ""))
+    mw = min_wage_for(job, ctx)
     if mw and mw[1] == cur and not _is_net(job, title, raw):
         hpw = ctx.hours.get(job.get("country") or "", Decimal(40))
         try:
