@@ -78,10 +78,10 @@ def needs_translation(job: dict[str, Any]) -> bool:
 
 # --- kontrola tytułu, który zobaczy klient (app.verify, app.localize) ---
 TITLE_MAX = 80
-# słowa funkcyjne obcych języków, których nie ma w polskim tekście (bez dwuznacznych: je, van, to, in, wir, mit)
+# słowa funkcyjne obcych języków, których nie ma w polskim tekście (bez dwuznacznych: je, van, to, in, wir, mit, we)
 _FOREIGN_FN = frozenset(
     "og på er som med til av att och är för det ett een het voor zijn wij jij bent bij naar niet ook und der "
-    "die das für ist eine ein nicht auch oder bei the and of with you we are our your will for ikke vi du har "
+    "die das für ist eine ein nicht auch oder bei the and of with you are our your will for ikke vi du har "
     "skal ska vil eller".split()
 )
 # obce nazwy stanowisk i terminy, które powinny być przetłumaczone
