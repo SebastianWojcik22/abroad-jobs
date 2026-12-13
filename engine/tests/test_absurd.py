@@ -203,7 +203,6 @@ def test_good_draft_passes():
         ({"sections": [{"k": "duties", "items": ["Praca jako warehouse worker przy picking"]}]}, "obce słowa"),
         ({"sections": [{"k": "details", "items": ["CV na jan.kowalski@firma.de"]}]}, "kontakty"),
         ({"sections": [{"k": "details", "items": ["Super praca 🚀"]}]}, "emoji"),
-        ({"sections": [{"k": "duties", "items": [f"Zadanie {i}" for i in range(9)]}]}, "najwyżej"),
         ({"sections": []}, "brak sekcji"),
         ({"summary": "Krótko."}, "summary"),
     ],
@@ -333,3 +332,38 @@ def test_salary_that_is_a_diet_is_stopped():
     # ta sama kwota raz jako stawka, raz przy dodatku – stawka wygrywa
     both = job(description="Stawka 15,50 € brutto/h. Dodatek 15,50 € za noc.")
     assert "salary_is_benefit" not in check_job(both, CTX)
+
+
+def test_draft_limits_fixed_in_code_not_by_another_ai_round():
+    long = "Praca w magazynie przy kompletowaniu zamówień. " * 3 + "Umowa na pełny etat od zaraz i stałe godziny pracy."
+    items = [f"zadanie {i}" for i in range(12)]
+    d = clean_draft({"title": "Magazynier", "summary": long, "sections": [{"k": "duties", "items": items}]})
+    assert len(d["summary"]) <= 220 and d["summary"].endswith(".")
+    assert len(d["sections"][0]["items"]) == 8
+
+
+def test_checker_gets_category_only_when_minimum_comes_from_it():
+    import json
+    from types import SimpleNamespace
+
+    from app.localize import check_batch, system_issue
+
+    seen = []
+
+    class Fake:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            seen.extend(json.loads(kw["messages"][0]["content"]))
+            block = SimpleNamespace(type="text", text='{"items": []}')
+            return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="r", usage=None)
+
+    est = job(id="e", country="CH", salary_min=None, category="trades", occupation="52")
+    mw = job(id="m", salary_min=None, category="warehouse")
+    check_batch(Fake(), [(est, {}), (mw, {})], "pl", usage=None)
+    assert "category" not in seen[0] and seen[1]["category"] == "magazyn"
+    assert seen[0]["country"] == "CH"
+    # przy grupie zawodu uwaga o branży to nie błąd danych (branża nie decyduje o stawce)
+    assert not system_issue(est, "category: sprzedawca to nie rzemiosło")
+    assert system_issue(mw, "category: bank to nie magazyn")

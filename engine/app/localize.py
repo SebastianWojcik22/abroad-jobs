@@ -81,7 +81,9 @@ DRAFT_SYSTEM = (
     "- Bez ocen i słów reklamowych, bez wykrzykników i emoji.\n"
     "- Wszystko w języku strony, także nazwy stanowisk i terminy branżowe (order picker -> kompletowanie "
     "zamówień, reach truck -> wózek wysokiego składowania). Obcy termin wolno dodać tylko w nawiasie po "
-    "polskim. Bez zmian zostają tylko nazwy firm i miejscowości oraz uprawnienia (VCA, C+E).\n"
+    "polskim. Bez zmian zostają tylko nazwy firm, miejscowości, produktów i technologii, uprawnienia (VCA, C+E) "
+    "oraz skróty wielkimi literami ze źródła.\n"
+    "- Limity są twarde: summary najwyżej 180 znaków, najwyżej 8 punktów w sekcji, punkt najwyżej 150 znaków.\n"
     "- Jeśli oferta ma pole feedback, poprzednia wersja miała te błędy – popraw je wszystkie.\n"
     "Zwróć wynik dla każdego id z wejścia."
 )
@@ -107,7 +109,9 @@ CHECK_SYSTEM = (
     "do niej nie należy – zgłoś to z prefiksem „category:”.\n"
     "8. podano occupation (grupa zawodów, według której pokazujemy szacunek płac z urzędu statystycznego zamiast "
     "stawki), a stanowisko ze źródła do niej nie należy – zgłoś to z prefiksem „occupation:”.\n"
-    "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu.\n"
+    "Nie zgłaszaj różnic stylu ani skrótów, które nie zmieniają sensu. Nie zgłaszaj: nazwy kraju pracy "
+    "(country, z naszych danych), skrótów pisanych wielkimi literami ze źródła (np. SWE, RSU, VCA, AWS) "
+    "ani nazw firm, produktów i technologii – to nie są obce słowa do tłumaczenia.\n"
     "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
     "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
     "ok = true tylko wtedy, gdy nie ma żadnego problemu. Zwróć wynik dla każdego id z wejścia."
@@ -256,9 +260,19 @@ def clean_draft(raw: dict[str, Any]) -> dict[str, Any]:
             secs[k] = [c(x).lstrip("•-–* ").strip() for x in sec.get("items") or [] if c(x)]
     return {
         "title": c(raw.get("title")),
-        "summary": c(raw.get("summary")),
-        "sections": [{"k": k, "items": secs[k]} for k in SECTIONS if secs.get(k)],
+        "summary": _fit_summary(c(raw.get("summary"))),
+        # nadmiarowe punkty (model bywa gadatliwy) obcinamy w kodzie zamiast płacić za kolejną rundę;
+        # brak punktu nie wprowadza w błąd, a pominięcie stawki i tak wyłapie kontrola
+        "sections": [{"k": k, "items": secs[k][:MAX_ITEMS]} for k in SECTIONS if secs.get(k)],
     }
+
+
+def _fit_summary(text: str) -> str:
+    """„W skrócie” dłuższe niż limit: do końca ostatniego pełnego zdania w limicie (bez ucinania w pół zdania)."""
+    if len(text) <= SUMMARY_MAX:
+        return text
+    cut = max((m.end() for m in re.finditer(r"[.!?](?=\s|$)", text[: SUMMARY_MAX + 1])), default=0)
+    return text[:cut].strip() if cut >= 20 else text
 
 
 def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -> list[str]:
@@ -319,7 +333,7 @@ def system_issue(job: dict[str, Any], issue: str) -> bool:
     """Uwaga kontrolera, której nie poprawi nowy opis: zła branża, grupa zawodu albo nasz odczyt stawki.
     Taki opis nie jest pisany ponownie (to błąd danych, nie tekstu) – oferta czeka w panelu."""
     low = issue.strip().lower()
-    if low.startswith(("category:", "occupation:")):
+    if low.startswith("occupation:") or (low.startswith("category:") and not job.get("occupation")):
         return True
     # „system podaje tylko dolną granicę…”, „w systemie brak stawki” – błąd odczytu stawki, nie opisu
     return low.startswith("salary:") and (job.get("salary_min") is None or "system" in low)
@@ -389,11 +403,12 @@ def check_batch(
                 "salary_field": j.get("salary_raw_text"),
             },
             "salary": salary_text(j),
+            "country": j.get("country"),
             "draft": d,
         }
         | (
             {"category": CATEGORY_NAMES.get(j.get("category") or "", j.get("category"))}
-            if j.get("salary_min") is None and j.get("category")
+            if j.get("salary_min") is None and j.get("category") and not j.get("occupation")
             else {}
         )
         | (
