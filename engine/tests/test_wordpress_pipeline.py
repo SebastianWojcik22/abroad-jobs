@@ -165,3 +165,37 @@ def test_offer_removed_at_source_expires(pg_conn):
     from app.pipeline import expire_past_deadline
 
     assert expire_past_deadline(pg_conn) == 2
+
+
+@respx.mock
+def test_no_open_transaction_while_waiting_for_claude(pg_conn):
+    """Otwarta transakcja w czasie zapytania do Claude blokowała migracje bazy (statement timeout)."""
+    from types import SimpleNamespace
+
+    from psycopg.pq import TransactionStatus
+
+    from app.translate import translate_titles
+
+    mock_site()
+    run_ingest(pg_conn, ["ab_job_service_nl"], build=lambda k, s, c: source())
+    pg_conn.execute(
+        "update public.jobs set review_status = 'pending', title = 'Warehouse worker for the night shift',"
+        " title_tr = null, description = 'We are looking for a warehouse worker and you will pick orders.'"
+    )
+    pg_conn.commit()
+    seen = []
+
+    class Fake:
+        messages = None
+
+        def create(self, **kw):
+            seen.append(pg_conn.info.transaction_status)
+            ids = [p["id"] for p in json.loads(kw["messages"][0]["content"])]
+            items = [{"id": i, "pl": "Pracownik magazynu"} for i in ids]
+            block = SimpleNamespace(type="text", text=json.dumps({"items": items}))
+            return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="r", usage=None)
+
+    fake = Fake()
+    fake.messages = fake
+    translate_titles(pg_conn, client=fake)
+    assert seen and all(s == TransactionStatus.IDLE for s in seen)

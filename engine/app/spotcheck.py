@@ -103,6 +103,7 @@ def spot_check(conn, client: PoliteClient, n: int = 30, apply: bool = True) -> S
             (n,),
         )
         jobs = cur.fetchall()
+        conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
         for j in jobs:
             state, text = fetch(client, j["job_url"])
             result = judge(j, text) if state == "ok" and text is not None else state
@@ -134,6 +135,7 @@ def spot_check(conn, client: PoliteClient, n: int = 30, apply: bool = True) -> S
                     " check_result = %s where id = %s",
                     (Jsonb(check), j["id"]),
                 )
+            conn.commit()
         if apply:
             cur.execute(
                 "insert into public.review_runs (kind, started_at, finished_at, stats, items)"

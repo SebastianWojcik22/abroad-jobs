@@ -151,6 +151,7 @@ def classify_jobs(conn, client=None, limit: int = 500, apply: bool = True) -> Oc
             return res
         jobs = _candidates(cur, groups_by_country)[:limit]
         res.candidates = len(jobs)
+        conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
         if client is None or not apply:
             return res
         updates = []

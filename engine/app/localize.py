@@ -529,6 +529,7 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
             " where review_status = 'approved' and content_tr is not null"
         )
         rows = [j for j in cur.fetchall() if content_status(j, lang) == "ok"]
+        conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
 
         def last(j: dict[str, Any]) -> str:
             chk = content_for(j, lang)["check"]  # type: ignore[index]
@@ -626,6 +627,7 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
             res.items = [{"id": str(j["id"]), "title": j["title"], "status": j["review_status"]} for j in todo[:20]]
             conn.rollback()
             return res
+        conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
 
         drafts: dict[str, dict[str, Any]] = {}
         issues: dict[str, list[str]] = {}
