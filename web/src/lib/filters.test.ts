@@ -13,3 +13,18 @@ describe('sortOffers', () => {
     expect(r.map((o) => o.id)).toEqual(['b', 'a', 'c']);
   });
 });
+
+describe('sortOffers z minimum branżowym', () => {
+  it('oferta bez stawki staje wg minimum z karty, przed niżej płatnymi', () => {
+    const r = sortOffers(
+      [
+        { id: 'se', monthly: 10500, floor: null, published_at: null },
+        { id: 'ch', monthly: null, floor: 19800, published_at: null },
+        { id: 'no', monthly: 21000, floor: null, published_at: null },
+        { id: 'x', monthly: null, floor: null, published_at: null },
+      ],
+      'pay',
+    );
+    expect(r.map((o) => o.id)).toEqual(['no', 'ch', 'se', 'x']);
+  });
+});
