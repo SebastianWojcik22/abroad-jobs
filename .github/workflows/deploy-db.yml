@@ -31,4 +31,10 @@ jobs:
         with: { name: 'db-backup-${{ github.sha }}', path: backup/, retention-days: 30 }
       - name: Zastosuj nowe migracje
         env: { SUPABASE_DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
-        run: supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes
+        # Do 5 prób co minutę: zmiana tabeli czeka, aż silnik skończy krótką transakcję.
+        run: |
+          for i in 1 2 3 4 5; do
+            supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes && exit 0
+            echo "::warning::Próba $i nieudana, ponawiam za 60 s"; sleep 60
+          done
+          exit 1

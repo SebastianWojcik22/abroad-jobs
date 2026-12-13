@@ -93,6 +93,7 @@ def translate_titles(conn, client=None, limit: int = 400, apply: bool = True) ->
         res.waiting = len(todo)
         todo = todo[:limit]
         res.items = [{"id": str(j["id"]), "title": j["title"]} for j in todo]
+        conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
         if client is None or not apply:
             return res
         import anthropic
