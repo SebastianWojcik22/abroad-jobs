@@ -21,21 +21,64 @@ Stan: 2026-12-08. W bazie są tylko 2 oferty z CH (Gastamo).
 | Gastamo (KRAZ) | ✅ działa | Pojedyncze oferty CH. |
 
 ## Wniosek do SECO (do wysłania przez właściciela)
-Gdzie: formularz „Kontakt” na www.arbeit.swiss (dział Job-Room). Adresu e-mail nie potwierdziłem, więc użyj formularza.
 
-**Betreff:** Anfrage Zugang zu Stelleninseraten Job-Room (Schnittstelle / Datenexport)
+### Zasady SECO, pod które dopasowano wniosek (sprawdzone 2026-12-13)
+1. **Prawa autorskie**: ogłoszenia z arbeit.swiss/job-room.ch wolno powielać tylko za **uprzednią pisemną zgodą**. Wstawianie ich na inne strony też wymaga zgody. Same linki są dozwolone bez zgody. Źródło: https://www.arbeit.swiss/en/legal-information (sekcja Copyright).
+2. **5 dni pierwszeństwa**: oferty objęte obowiązkiem zgłaszania (Stellenmeldepflicht) przez 5 dni roboczych widzą tylko zarejestrowani bezrobotni. Dopiero potem wolno je publikować gdzie indziej. Źródło: https://www.arbeit.swiss/en/employers/faq-on-the-job-registration-requirement
+3. **Agencje pośrednictwa** korzystają z Job-Room na podstawie osobnej umowy. My nie jesteśmy agencją.
+4. **Oficjalne API** to kanał do *wysyłania* ofert przez pracodawców, nie do ich pobierania. Według FAQ SECO z 2019 kontakt techniczny to jobroom-api@seco.admin.ch. Adres może być nieaktualny, dlatego główna droga to formularz kontaktowy na arbeit.swiss.
+5. **Strona ma ochronę przed botami** i nie scrapujemy jej. Bez zgody nie pobieramy nic.
+
+Co z tego wynika dla wniosku: prosimy o **pisemną zgodę**, wprost pytamy o **tłumaczenie na polski** (to zmiana treści), deklarujemy **przestrzeganie 5 dni**, **link i źródło przy każdej ofercie**, **brak danych osobowych** i **usuwanie wygasłych ofert**. Uczciwie piszemy też, że **dostęp do pełnej listy jest płatny** (abonament). Na wypadek odmowy dajemy **wariant minimum**: sam tytuł, miejsce i link do Job-Room, bez treści.
+
+### Jak wysłać
+- Gdzie: https://www.arbeit.swiss → „Contact” (formularz), temat: Job-Room. Opcjonalnie kopia na jobroom-api@seco.admin.ch.
+- Z jakiego adresu: najlepiej z adresu w domenie getbetterjob.eu. Jeśli go nie ma, z dowolnego adresu firmowego, nie prywatnego.
+- Podpis: „Team GetBetterJob”. Jeśli masz firmę lub działalność, dopisz jej nazwę i kraj. Urząd chętniej odpowie podmiotowi niż anonimowi.
+
+### Treść (niemiecki, do wklejenia)
+
+**Betreff:** Anfrage um schriftliche Zustimmung zur Weiterverwendung öffentlicher Stelleninserate aus dem Job-Room
 
 > Guten Tag
 >
-> Ich betreibe in Polen einen Informationsdienst, der polnischsprachigen Arbeitnehmenden aus der EU legale, geprüfte
-> Stellenangebote im Ausland zeigt (keine Arbeitsvermittlung, keine Gebühren von Stellensuchenden). Wir möchten öffentliche
-> Stelleninserate aus der Schweiz mit Quellenangabe und Link auf Job-Room anzeigen.
+> Wir betreiben die Website GetBetterJob (https://getbetterjob.eu). Sie zeigt polnischsprachigen Arbeitnehmenden aus der
+> EU geprüfte, legale Stellenangebote im Ausland, vor allem Stellen ohne Berufserfahrung (Bau, Gastgewerbe, Lager,
+> Reinigung, Produktion). Wir sind keine Arbeitsvermittlung und schliessen keine Arbeitsverträge ab; Bewerbungen gehen
+> direkt an den Arbeitgeber. Ein Teil der Angebote ist frei sichtbar, die vollständige Liste ist über ein kostenpflichtiges
+> Abonnement zugänglich.
 >
-> Gibt es eine offizielle Schnittstelle (API) oder einen Datenexport für öffentliche Inserate von Job-Room, und unter
-> welchen Bedingungen darf man ihn nutzen? Gerne halten wir uns an alle Vorgaben (Quellenangabe, Aktualisierung,
-> Löschung abgelaufener Inserate, keine Personendaten).
+> Gemäss Ihren rechtlichen Hinweisen dürfen Inserate von arbeit.swiss nur mit vorheriger schriftlicher Zustimmung
+> wiedergegeben werden. Deshalb bitten wir Sie um diese Zustimmung bzw. um Auskunft, unter welchen Bedingungen sie möglich
+> ist. Wir würden uns verbindlich an Folgendes halten:
+>
+> 1. Nur öffentlich sichtbare Inserate; Inserate mit Informationsvorsprung (Stellenmeldepflicht) erst nach Ablauf der
+>    5 Arbeitstage.
+> 2. Bei jedem Inserat: Quellenangabe «Job-Room / arbeit.swiss (SECO)» und Link auf das Originalinserat.
+> 3. Keine Personendaten (keine Namen, E-Mail-Adressen oder Telefonnummern von Kontaktpersonen); für die Bewerbung
+>    verweisen wir auf das Originalinserat.
+> 4. Übersetzung bzw. Zusammenfassung ins Polnische ohne inhaltliche Änderungen; Lohnangaben nur, wenn sie im Inserat
+>    stehen, deutlich als solche gekennzeichnet. Ist eine Übersetzung nicht erlaubt, zeigen wir nur Titel, Ort und Link.
+> 5. Tägliche Aktualisierung; abgelaufene oder gelöschte Inserate entfernen wir innerhalb von 24 Stunden.
+> 6. Keine automatisierte Abfrage der Website ohne Ihre Zustimmung; gerne nutzen wir eine von Ihnen vorgesehene
+>    Schnittstelle oder einen Datenexport in dem von Ihnen gewünschten Umfang und Rhythmus.
+>
+> Falls eine Weiterverwendung der Inhalte nicht möglich ist: Wäre es zulässig, nur Stellentitel, Ort und einen Link auf das
+> Inserat im Job-Room anzuzeigen?
+>
+> Gerne beantworten wir weitere Fragen oder unterzeichnen eine Vereinbarung.
 >
 > Freundliche Grüsse
-> [Imię i nazwisko], [nazwa serwisu], [strona www]
+> Team GetBetterJob
+> https://getbetterjob.eu · [E-Mail-Adresse]
 
-(PL: pytamy o oficjalny dostęp do ofert Job-Room. Nie jesteśmy pośrednikiem, pokazujemy tylko oferty z linkiem do źródła.)
+### Po polsku (żebyś wiedział, co wysyłasz)
+Prosimy o pisemną zgodę na pokazywanie publicznych ofert z Job-Room. Obiecujemy:
+1. tylko oferty publiczne, a te z pierwszeństwem dla bezrobotnych dopiero po 5 dniach roboczych;
+2. przy każdej ofercie źródło i link do oryginału;
+3. żadnych danych osobowych;
+4. tłumaczenie bez zmian treści, a stawka tylko wtedy, gdy jest w ogłoszeniu (jeśli tłumaczyć nie wolno, pokażemy sam tytuł, miejsce i link);
+5. codzienną aktualizację i usuwanie wygasłych ofert w 24 h;
+6. żadnego pobierania automatem bez zgody, tylko ich kanałem.
+
+Piszemy uczciwie, że pełna lista jest w płatnym abonamencie. Jeśli nie zgodzą się na treść, pytamy, czy wolno pokazać sam tytuł, miejsce i link.
