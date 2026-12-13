@@ -313,6 +313,12 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     return issues
 
 
+def system_issue(job: dict[str, Any], issue: str) -> bool:
+    """Uwaga kontrolera, której nie poprawi nowy opis: zła branża albo kwota pominięta przez nasz odczyt stawki."""
+    low = issue.strip().lower()
+    return low.startswith("category:") or (low.startswith("salary:") and job.get("salary_min") is None)
+
+
 def salary_text(job: dict[str, Any]) -> str:
     """Stawka z naszego systemu w czytelnej postaci – do porównania przez kontrolera."""
     smin, smax, cur = job.get("salary_min"), job.get("salary_max"), job.get("salary_currency")
@@ -438,7 +444,10 @@ def _candidates(cur, lang: str) -> list[dict[str, Any]]:
         st = content_status(j, lang)
         if st == "ok" or str(j["id"]) in dups:
             continue
-        if st == "failed" and (content_for(j, lang) or {}).get("check", {}).get("attempts", 1) >= MAX_ATTEMPTS:
+        chk = (content_for(j, lang) or {}).get("check", {})
+        if st == "failed" and (
+            chk.get("attempts", 1) >= MAX_ATTEMPTS or any(system_issue(j, x) for x in chk.get("issues") or [])
+        ):
             continue  # trzy próby nie wyszły – zostaje do ręcznej oceny w panelu
         if j["review_status"] == "pending":
             prev = (j.get("check_result") or {}).get("fails") or []
@@ -659,11 +668,14 @@ def localize_jobs(conn, client=None, limit: int = 300, apply: bool = True, lang:
                 res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
                 continue
             ok = not issues.get(jid)
+            # błąd po naszej stronie (zła branża, stawka w ogłoszeniu, której system nie odczytał) –
+            # nowy opis tego nie naprawi, więc bez kolejnych prób (wraca, gdy zmieni się ogłoszenie)
+            system = not ok and any(system_issue(j, x) for x in issues.get(jid, []))
             check = {
                 "ok": ok,
                 "issues": issues.get(jid, []),
                 "rounds": rounds[jid],
-                "attempts": attempts[jid],
+                "attempts": MAX_ATTEMPTS if system else attempts[jid],
                 "checks": 2 if ok else None,
                 "by": MODEL,
                 "at": at,
