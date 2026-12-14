@@ -181,6 +181,8 @@ GENERIC_PL = re.compile(
 )
 
 
+MACHINING_PL = re.compile(r"\bcnc\b|frez|tokar|cad/cam|obróbk", re.I)
+
 HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
 
 
@@ -410,6 +412,10 @@ def place(
         pro_cat = None  # „Praca tapeciarz specjalista…”: zawód z nazwy, nie biuro (audyt 14.12)
     if not pro_cat and title_pl and not simple:
         _, pro_cat, sub = classify_segment(title_pl)  # polski tytuł łapie obce nazwy stanowisk („Leiter” -> kierownik)
+        if pro_cat == "office" and named:
+            pro_cat = None
+    if pro_cat == "it" and title_pl and MACHINING_PL.search(title_pl):
+        pro_cat, sub, level = None, None, "specialist"  # „Programista CNC”, „Tokarz CNC” to obróbka, nie IT (14.12)
     if pro_cat:
         return "pro", "specialist", pro_cat, sub
     if title_pl and HELPER_PL.search(title_pl) and not occupation_pro(occupation):
