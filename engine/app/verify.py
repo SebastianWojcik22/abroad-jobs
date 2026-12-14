@@ -48,6 +48,8 @@ CHECKS = (
     "range_wide",
     "no_link",
     "expired",
+    "stale",
+    "commission_pay",
     "duplicate",
     "spot_salary_missing",
     "no_pl_title",
@@ -267,6 +269,23 @@ def _expired(job: dict[str, Any], today: date) -> bool:
     return any(d is not None and d < today for d in days)
 
 
+# sprzedaż za prowizję / od drzwi do drzwi: kwota w ogłoszeniu to „możliwe zarobki”, nie pensja (audyt 14.12.2026:
+# ABMARKETING, NO, „42 000 kr”)
+COMMISSION = re.compile(
+    r"provisjons?basert|basert\s+på\s+provisjon|kun\s+provisjon|provisionsbaser|endast\s+provision|provisionsbasis"
+    r"|provisjons(modell|lønn)|provisions(modell|lön|lohn)|commissiemodel|dør(team|salg)|dörrförsälj|haustürverkauf"
+    r"|nur\s+(auf|gegen)\s+provision|auf\s+provisionsbasis|commission[\s-]+(only|based|basis)|on\s+commission"
+    r"|op\s+provisiebasis|provisiebasis|prowizyjn|dør[\s-]+til[\s-]+dør|dörr[\s-]+till[\s-]+dörr|door[\s-]+to[\s-]+door"
+    r"|von\s+tür\s+zu\s+tür|haustürgeschäft|porte[\s-]+à[\s-]+porte|deur[\s-]+aan[\s-]+deur",
+    re.I,
+)
+STALE_DAYS = 365  # ogłoszenie opublikowane ponad rok temu – „wieczne” ogłoszenie agencji, nie aktualny wakat
+
+
+def commission_pay(job: dict[str, Any]) -> bool:
+    return bool(COMMISSION.search(f"{job.get('title') or ''}\n{job.get('description') or ''}"))
+
+
 def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     """Powody blokujące automatyczne zatwierdzenie (puste = OK)."""
     fails: list[str] = []
@@ -282,6 +301,11 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
             fails.append("no_link")
     if ctx.today is not None and _expired(job, ctx.today):
         fails.append("expired")
+    pub = _day(job.get("published_at"))
+    if ctx.today is not None and pub is not None and (ctx.today - pub).days > STALE_DAYS:
+        fails.append("stale")
+    if commission_pay(job):
+        fails.append("commission_pay")
     if ctx.require_content:
         st = content_status(job)
         if st == "missing":

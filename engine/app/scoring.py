@@ -111,7 +111,11 @@ def quality_score(job: dict[str, Any]) -> Decimal:
 def reclassify(j: dict) -> tuple[str, str, list[str]]:
     """Klasyfikacja aktywnej oferty z bazy. Źródła z własnym kodem zawodu (Le Forem/DIMECO) zachowują swoją
     kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist)."""
-    level, cat, reqs = classify_full(j["title"], j.get("description"), {"categoryList": j.get("styrk") or []})
+    tr = j.get("title_tr") or {}
+    title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+    level, cat, reqs = classify_full(
+        j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
+    )
     if j.get("dimeco") and j.get("experience_level"):
         keep = "specialist" if level == "specialist" and reqs else j["experience_level"]
         return keep, j.get("category") or cat, reqs

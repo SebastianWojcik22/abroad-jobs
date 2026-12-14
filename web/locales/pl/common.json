@@ -435,6 +435,8 @@
   "check.range_wide": "Widełki stawki szersze niż 2,5× – prawdopodobnie błąd odczytu",
   "check.no_link": "Brak linku do ogłoszenia",
   "check.expired": "Termin zgłoszeń minął",
+  "check.stale": "Ogłoszenie sprzed ponad roku – raczej nieaktualne",
+  "check.commission_pay": "Praca za prowizję / od drzwi do drzwi – kwota to możliwe zarobki, nie pensja",
   "check.duplicate": "Duplikat – ta sama oferta jest już na stronie",
   "content.more": "Opis oferty",
   "content.duties": "Czym się zajmiesz",
