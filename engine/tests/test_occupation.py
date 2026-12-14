@@ -206,3 +206,17 @@ def test_audit_14_12_round3_categories_and_open_applications():
         assert place(t, lv, c, None, t)[0::2] == (seg, cat), t
     assert "title_not_job" in title_issues("Otwarta aplikacja")
     assert "title_not_job" in title_issues("Doświadczony inżynier (spontaniczna aplikacja)")
+
+
+def test_audit_14_12_generic_titles_are_not_specialists():
+    """„Pracownik płyty lotniska” z wymaganym prawem jazdy to prosta praca, nie fachowiec (audyt 14.12)."""
+    from app.classify import classify_full, place
+
+    desc = "Wymagania: prawo jazdy kat. B, certyfikat bezpieczeństwa. Praca na lotnisku przy bagażu."
+    for t in ("Pracownik płyty lotniska", "Młodszy agent obsługi pasażerów", "Odpowiedzialny za sprzątanie"):
+        lv, c, _ = classify_full(t, desc, None, title_pl=t)
+        assert place(t, lv, c, None, t)[0] == "basic", t
+    lv, c, _ = classify_full("Pracownik płyty lotniska", desc, None, title_pl="Pracownik płyty lotniska")
+    assert c == "transport"
+    lv, c, _ = classify_full("Stolarz – obsługa piły", "Opieka nad klientami.", None, title_pl="Stolarz – obsługa piły")
+    assert place("Stolarz", lv, c, None, "Stolarz – obsługa piły")[2:] == ("trades", "other")
