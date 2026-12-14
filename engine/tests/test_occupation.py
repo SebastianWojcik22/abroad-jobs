@@ -121,3 +121,29 @@ def test_audit_14_12_placement_from_polish_title():
     assert put("Magazynier")[0] == "basic"
     assert put("Sprzedawca przy ladzie mięsa") == ("basic", "some", "other")
     assert put("Asystent kuchni w przedszkolu (20%)")[2] == "hospitality"
+
+
+def test_audit_14_12_second_pass_categories():
+    """Druga runda audytu 14.12: przegląd wszystkich 292 przesunięć – błędy złapane i naprawione regułą."""
+    from app.classify import classify_full, place
+
+    cases = {
+        "Pomoc w gospodarstwie domowym": "cleaning",
+        "Sprzątanie w gospodarstwie wynajmowanym na nocleg": "cleaning",
+        "Opiekun zwierząt w chlewni hodowlanej": "harvest",
+        "Opiekun koni": "harvest",
+        "Zmywacz w kuchni zbiorowego żywienia": "hospitality",
+        "Pracownik działu sprzątania (housekeeping)": "cleaning",
+        "Pracownik działu technicznego magazynu": "warehouse",
+        "Osoba odpowiedzialna za dział kwiatów i pracę na kasie": "other",
+        "Zastępstwo w mieszkaniach wspomaganych dla osób z demencją": "care",
+        "Kierowca wózka widłowego": "warehouse",
+    }
+    for t, cat in cases.items():
+        assert classify_full(t, None, None, title_pl=t)[1] == cat, t
+    for t in ("Masarz / pomocnik rzeźnika", "Kamieniarz lub pomocnik kamieniarza", "Pomocnik kuchenny, piekarz pizzy"):
+        lv, cat, _ = classify_full(t, None, None, title_pl=t)
+        assert place(t, lv, cat, None, t)[0] == "basic", t
+    t = "Koordynator zespołu sprzątającego"
+    lv, cat, _ = classify_full(t, None, None, title_pl=t)
+    assert place(t, lv, cat, None, t)[2] == "management"

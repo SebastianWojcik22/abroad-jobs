@@ -76,13 +76,23 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 14 | Tytuł bez WIELKICH LITER, stawki, (m/k), najwyżej 80 znaków | `title_style` |
 | 15 | Jest link do ogłoszenia | `no_link` |
 | 16 | Termin zgłoszeń nie minął | `expired` |
-| 17 | To nie duplikat oferty, która już jest na stronie | `duplicate` |
+| 16a | Ogłoszenie nie jest starsze niż rok | `stale` |
+| 16b | To nie praca tylko za prowizję ani „od drzwi do drzwi” (kwota w takim ogłoszeniu to możliwy zarobek, nie pensja) | `commission_pay` |
+| 17 | To nie duplikat oferty, która już jest na stronie (ten sam tytuł bez „Kopia/Kopier –”, pracodawca, kraj i miasto) | `duplicate` |
 | 18 | Jest polski opis… | `no_pl_content` |
 | 19 | …który przeszedł obie kontrole z pkt 4 | `pl_content_failed` |
 | 20 | Nocny przegląd nie zgłosił problemu (pkt 6) | `spot_salary_missing` |
 
 - Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**. Nie ma wyjątków: bez sprawdzonego opisu nie ma oferty na stronie (decyzja właściciela, 12.2026).
 - Ofert ustawionych ręcznie w panelu automat nie zmienia.
+
+## 5b. Sekcja i branża oferty (bez AI)
+- Sekcję („Proste prace” / „Specjaliści”), poziom i branżę ustala kod (`engine/app/classify.py`, funkcje `classify_full` i `place`).
+- **Najpierw polski tytuł**, potem oryginalny. Polskie nazwy są jednolite, więc obce tytuły nie trafiają do złych branż.
+- Prosta praca po polskim tytule (sprzątacz, magazynier, pracownik produkcji, zmywacz, kasjer…) = „Proste prace”, nawet gdy ogłoszenie ma wymagania.
+- Nazwany zawód (malarz, piekarz, szlifierz, kierowca autobusu, monter wind…) = „Specjaliści / Fachowcy”. „Pomocnik …” (np. „pomocnik rzeźnika”) zostaje w prostych pracach.
+- Lekarz, nauczyciel, konsultant, prawnik, kierownik, koordynator zespołu… = „Specjaliści” z własną kategorią.
+- **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)
 - Gdy ogłoszenie nie podaje stawki, a dla kraju i branży oferty jest oficjalne minimum (ustawa albo ogólnie obowiązująca umowa zbiorowa), oferta może trafić na stronę.

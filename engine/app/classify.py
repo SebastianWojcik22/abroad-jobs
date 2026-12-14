@@ -64,7 +64,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     (
         "harvest",
         RX(
-            r"zbi[óo]r(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|\bfarm(?!ac)|gospodarstw|rolni|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winnic|winogr|lantarbet|djursköt|røkter|zwierz|bydł|\bkrow|renifer|husky"
+            r"zbi[óo]r(?!ow)(?!\w*\s+zam)|zbieranie\s+(owoc|warzyw|trusk|jab|bor)|harvest|plock|bärplock|szklarn|greenhouse|\bfarm(?!ac)|gospodarstw|rolni|ogrod(?!ze)|roślin|roslin|warzyw|owoc|szparag|truskaw|kwiat|winnic|winogr|lantarbet|djursköt|røkter|zwierz|bydł|\bkrow|renifer|husky"
         ),
     ),
     (
@@ -105,6 +105,15 @@ def _styrk(payload: dict[str, Any] | None) -> list[str]:
 
 # Zawody rozpoznawane po tytule PRZED ogólnymi kategoriami (np. "Monter wind towarowych" to nie magazyn).
 TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
+    # audyt 14.12: opiekun zwierząt to rolnictwo, nie opieka nad ludźmi; wózek widłowy to magazyn, nie transport
+    ("harvest", RX(r"opiekun\w*\s+(zwierz|koni|bydł|krów)|zwierząt\s+gospodarsk|chlewn|dojeni|trzod|fermie\s+drob")),
+    (
+        "warehouse",
+        RX(
+            r"w[óo]zk\w*\s+(widłow|wysokiego|magazyn|podno|do\s+transportu)|forklift|truckför|gaffeltruck|reachtruck|heftruck"
+        ),
+    ),
+    ("care", RX(r"demencj|mieszka\w*\s+wspomagan|os[óo]b\s+(starszych|niepełnospraw)")),
     ("care", RX(r"fizjoterapeut|physiotherap|opiekun|piel[ęe]gniar|caregiver|helsefag|sykepleier|undersköterska")),
     ("transport", RX(r"kierowca|driver|sjåfør|chaufför|bussjåfør|busschauffeur|berufskraftfahrer|\blkw-fahrer")),
     (
@@ -125,6 +134,9 @@ TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|parkie[ct]|posadzk|wykończeni|wykonczeni|suchej zabudow|sucha zabudow"
         ),
     ),
+    # sprzątanie domów to sprzątanie (nie „gospodarstwo” rolne); zmywak to gastronomia (audyt 14.12)
+    ("cleaning", RX(r"^sprząt|sprzątacz|gospodarstw\w*\s+domow|housekeep")),
+    ("hospitality", RX(r"zmywa|pomywacz|pomoc\w*\s+kuchen|restauracj|gastronom")),
 ]
 
 
@@ -135,7 +147,10 @@ RETAIL_TITLE = re.compile(
 )
 
 
-RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży|działu)|sprzedaż\b)", re.I)
+RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży)|sprzedaż\b)|\bna\s+kasie\b", re.I)
+
+
+HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
 
 
 def _first(rules: list[tuple[str, re.Pattern[str]]], *texts: str) -> str | None:
@@ -168,6 +183,8 @@ def classify_full(
     )
     codes = _styrk(payload)
     named_trade = bool(SPECIALIST_TITLE.search(title) or (title_pl and SPECIALIST_TITLE.search(title_pl)))
+    if title_pl and HELPER_PL.search(title_pl):  # „pomocnik rzeźnika”, „kamieniarz lub pomocnik” – nie fachowiec
+        named_trade = False
     simple_pl = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     if simple_pl and not named_trade:
         level = "some" if (req.experience or req.hard) else ("none" if req.no_experience else "some")
@@ -234,7 +251,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"\barzt|ärztin|doctor|physician|médecin|\blege\b|läkare|nurse|pflegefach|krankenpfleg|infirmi|sykepleier"
             r"|sjuksköterska|verpleegkundig|therap|apothe|pharmac|physio|zahnarzt|dentist|hebamme|midwife|psycholog"
             r"|lekarz|piel[ęe]gniar|położn|ratownik\s+medyczn|fizjoterapeut|stomatolog|weteryn|podolog|psychiatr|terapeut"
-            r"|technik\s+medyczn|farmaceut|ordynator|overlege|\bsykepleier"
+            r"|technik\s+medyczn|farmaceut|\bordynator|overlege|\bsykepleier"
         ),
     ),
     (
@@ -355,6 +372,8 @@ def place(
         _, pro_cat, sub = classify_segment(title_pl)  # polski tytuł łapie obce nazwy stanowisk („Leiter” -> kierownik)
     if pro_cat:
         return "pro", "specialist", pro_cat, sub
+    if title_pl and HELPER_PL.search(title_pl) and not occupation_pro(occupation):
+        return "basic", "some" if level == "specialist" else level, category, None  # „pomocnik rzeźnika”
     if level != "specialist" and title_pl and SPECIALIST_TITLE.search(title_pl):
         level = "specialist"  # fachowiec po polskim tytule („Technik…”, „Monter urządzeń chłodniczych”)
     occ_cat = occupation_pro(occupation)
