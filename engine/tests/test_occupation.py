@@ -307,3 +307,27 @@ def test_audit_14_12_verified_polish_requirements_decide_experience():
 
     assert reclassify(job(["Mile widziane doświadczenie w sprzątaniu"]))[0] == "none"
     assert reclassify(job(["Minimum 3 lata doświadczenia w sprzątaniu"]))[0] == "some"
+
+
+def test_audit_14_12_generic_title_with_trade_sounding_original_is_basic():
+    """„Pracownik montażu i testów elektrycznych” bez uprawnień i bez 5+ lat to prosta praca, nie fachowiec."""
+    from app.classify import place
+    from app.scoring import reclassify
+
+    def job(title: str, title_pl: str, items: list[str]) -> dict:
+        req = {"k": "requirements", "items": items}
+        return {
+            "title": title,
+            "title_tr": {"src": title, "pl": title_pl},
+            "description": "Elektromonteur gesucht.",
+            "content_tr": {"pl": {"check": {"ok": True}, "sections": [req]}},
+        }
+
+    j = job("Elektromonteur Montage und Prüfung", "Pracownik montażu i testów elektrycznych", ["Niemiecki B1"])
+    lv, cat, _ = reclassify(j)
+    assert lv == "none"
+    assert place(j["title"], lv, cat, None, j["title_tr"]["pl"])[0] == "basic"
+    j = job("Betongarbeider", "Pracownik betoniarni", ["Doświadczenie na podobnym stanowisku"])
+    assert reclassify(j)[0] == "some"
+    j = job("Elektromonteur Montage und Prüfung", "Pracownik montażu i testów elektrycznych", ["Uprawnienia SEP"])
+    assert reclassify(j)[0] == "specialist"

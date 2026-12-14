@@ -102,6 +102,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Wymagane lata doświadczenia (z polskich wymagań po kontroli AI, nie „mile widziane”): od 5 lat oferta idzie do „Dla fachowców” (`required_years`, `SENIOR_YEARS`).
 - Proste prace mają dwa poziomy (DECISIONS D18): „Z doświadczeniem”, gdy ogłoszenie albo sprawdzone polskie wymagania żądają doświadczenia (nie „mile widziane”), inaczej „Bez doświadczenia”. Uprawnienia nie są doświadczeniem.
 - Gdy oferta ma polski opis po kontroli AI, poziom liczy się tylko z jego wymagań („mile widziane”, „atut”, „plusem”, „niewymagane”, „nie trzeba”, „nauczymy”, „najlepiej z doświadczeniem”, „lub chęć nauki”, „brak doświadczenia nie wyklucza” = nie wymóg; „wymagane X; Y mile widziane” = wymóg). Obcy tekst decyduje tylko bez sprawdzonego opisu (audyt 14.12: 169 ofert z „mile widzianym” doświadczeniem miało etykietę „Z doświadczeniem”).
+- Ogólny polski tytuł („Pracownik …”) jest „Dla fachowców” tylko wtedy, gdy sprawdzone wymagania żądają uprawnień, dyplomu albo certyfikatu, albo 5+ lat doświadczenia. Słowo zawodu w środku tytułu („…testów elektrycznych”) ani zawodowo brzmiący obcy tytuł tego nie zmienia (audyt 14.12).
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)

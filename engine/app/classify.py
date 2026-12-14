@@ -178,6 +178,11 @@ def required_skill(requirements: list[str] | None) -> bool:
     return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
+def required_qualification(requirements: list[str] | None) -> bool:
+    """Czy wymagania (po polsku) żądają uprawnień, dyplomu albo certyfikatu jako warunku."""
+    return any(_REQ_QUAL.search(r) and not _OPTIONAL.search(r) for r in (requirements or []))
+
+
 def required_experience(requirements: list[str] | None) -> bool:
     """Czy wymagania (po polsku) żądają doświadczenia jako warunku (nie „mile widziane”)."""
     for r in requirements or []:
@@ -464,7 +469,12 @@ def place(
         return "pro", "specialist", pro_cat, sub
     if title_pl and HELPER_PL.search(title_pl) and not occupation_pro(occupation):
         return "basic", "some" if level == "specialist" else level, category, None  # „pomocnik rzeźnika”
-    if level != "specialist" and title_pl and SPECIALIST_TITLE.search(title_pl):
+    if (
+        level != "specialist"
+        and title_pl
+        and SPECIALIST_TITLE.search(title_pl)
+        and not GENERIC_PL.search(title_pl.strip())  # „Pracownik montażu i testów elektrycznych” (audyt 14.12)
+    ):
         level = "specialist"  # fachowiec po polskim tytule („Technik…”, „Monter urządzeń chłodniczych”)
     occ_cat = occupation_pro(occupation)
     if occ_cat:
