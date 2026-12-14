@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPost, buildReel, categorize, shortDescription, type ContentJob } from './content';
+import { buildDigest, buildFacebook, buildPost, buildReel, categorize, shortDescription, type ContentJob } from './content';
 
 const job: ContentJob = {
   id: 'j1',
@@ -72,5 +72,23 @@ describe('content po polsku', () => {
     expect(p).toContain('• załadunek');
     expect(p).toContain('Pracodawca oferuje:');
     expect(buildReel(pl, NL, RATES)!.hook).toContain('Operator wózka widłowego');
+  });
+});
+
+describe('facebook i zestawienie', () => {
+  const pl = { ...job, title_pl: 'Operator wózka widłowego', summary_pl: 'Magazyn w Barneveld.' };
+  it('post FB: kwota z oferty i link do naszej strony, nie do źródła', () => {
+    const p = buildFacebook(pl, NL, RATES, 'https://getbetterjob.eu')!;
+    expect(p.text).toContain('ok. 13 400 zł miesięcznie');
+    expect(p.text).toContain('https://getbetterjob.eu/pl');
+    expect(p.text).not.toContain('abpraca.pl');
+    expect(p.jobId).toBe('j1');
+  });
+  it('bez stawki w ofercie nie ma posta ani linijki w zestawieniu', () => {
+    const noPay = { ...pl, id: 'j2', salary: { min: null, max: null, currency: null, period: null, type: null } };
+    expect(buildFacebook(noPay, NL, RATES, 'https://x')).toBeNull();
+    const d = buildDigest([noPay, pl], () => NL, RATES, 'https://x')!;
+    expect(d.jobIds).toEqual(['j1']);
+    expect(d.text).toContain('1. 🇳🇱 Operator wózka widłowego – ok. 13 400 zł/mies.');
   });
 });

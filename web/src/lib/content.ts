@@ -177,3 +177,45 @@ export function buildReel(j: ContentJob, c: CountryInfo | undefined, rates: Reco
     broll: cats.map((k) => BROLL[k]).filter(Boolean).join('; ') || 'miejsce pracy, okolica, ludzie przy pracy',
   };
 }
+
+/** Kwota miesięczna z oferty („13 400” albo „12 000–14 000”) – tylko gdy oferta podaje stawkę. */
+function monthlyPln(j: ContentJob, c: CountryInfo | undefined, rates: Record<string, number>): string | null {
+  const sv = salaryView(j.salary, rates, c?.hours_per_week ?? 40);
+  return sv?.text.match(/ok\. ([\d\s–]+) zł/)?.[1]?.trim() ?? null;
+}
+
+/** Post do grup na Facebooku: jedna oferta, liczby z oferty, link do naszej strony (nie do źródła – to treść płatna). */
+export function buildFacebook(j: ContentJob, c: CountryInfo | undefined, rates: Record<string, number>, site: string) {
+  const monthly = monthlyPln(j, c, rates);
+  if (!monthly) return null;
+  const lines = [
+    `${c?.flag ?? '🌍'} ${shownTitle(j)} – ${c?.name_pl ?? j.country}${j.city ? `, ${j.city}` : ''}`,
+    `💰 ok. ${monthly} zł miesięcznie (stawka z ogłoszenia, przeliczona po kursie NBP)`,
+    `🏠 ${accommodationShort(j)}`,
+  ];
+  if (j.summary_pl) lines.push('', j.summary_pl);
+  lines.push('', `Sprawdzone, legalne oferty pracy za granicą po polsku 👉 ${site}/pl`);
+  return { jobId: j.id, text: lines.join('\n') };
+}
+
+/** Zestawienie dnia (grupy FB, relacje): najlepiej płatne oferty, każda linijka z jednej oferty. */
+export function buildDigest(
+  jobs: ContentJob[],
+  ctry: (code: string) => CountryInfo | undefined,
+  rates: Record<string, number>,
+  site: string,
+  n = 5,
+) {
+  const rows = jobs
+    .map((j) => ({ j, m: monthlyPln(j, ctry(j.country), rates) }))
+    .filter((x): x is { j: ContentJob; m: string } => !!x.m)
+    .slice(0, n);
+  if (!rows.length) return null;
+  const lines = [`🔥 ${rows.length} sprawdzonych ofert pracy za granicą na dziś`, ''];
+  rows.forEach(({ j, m }, i) => {
+    const c = ctry(j.country);
+    lines.push(`${i + 1}. ${c?.flag ?? '🌍'} ${shownTitle(j)} – ok. ${m} zł/mies.`);
+  });
+  lines.push('', `Kwoty ze stawek w ogłoszeniach, przeliczone po kursie NBP. Wszystkie oferty 👉 ${site}/pl`);
+  return { jobIds: rows.map((r) => r.j.id), text: lines.join('\n') };
+}
