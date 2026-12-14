@@ -43,6 +43,7 @@ import {
   type CountrySetting,
 } from "@/lib/jobs";
 import { minWageView } from "@/components/SalaryLine";
+import { fetchAll } from "@/lib/fetchAll";
 import { createClient } from "@/lib/supabase/server";
 import { plural, t } from "@/lib/i18n";
 import { openBillingPortal } from "../kup/actions";
@@ -209,14 +210,18 @@ export default async function PremiumPage({
   }
 
   // 1) lekka lista wszystkich zaakceptowanych – liczniki filtrów i kolejność
-  const { data: light } = await supabase
-    .from("jobs")
-    .select(
-      "id, country, region, occupation, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
-    )
-    .eq("review_status", "approved")
-    .order("pay_score", { ascending: false, nullsFirst: false })
-    .limit(2000);
+  // baza oddaje najwyżej 1000 wierszy na zapytanie – pobieramy paczkami (inaczej oferty ponad 1000 znikają)
+  const light = await fetchAll((from, to) =>
+    supabase
+      .from("jobs")
+      .select(
+        "id, country, region, occupation, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
+      )
+      .eq("review_status", "approved")
+      .order("pay_score", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(from, to),
+  );
   const seg = parseSegment(sp.sekcja);
   const pro = seg === "pro";
   const segCount = (s: string) =>
