@@ -54,12 +54,16 @@ export interface MinWage {
   /** szacunek z oficjalnej statystyki płac (wage_estimates): amount = 25. centyl, max = mediana */
   max?: number;
   estimate?: boolean;
+  /** skąd szacunek, do dopisku „wg …” (wage_estimates.source_name), np. „urzędu statystycznego Norwegii (SSB, 2025)” */
+  source?: string | null;
 }
 
 /** Tekst kwoty i dopisek: oficjalne minimum albo szacunek z urzędu statystycznego. */
-export const minWageLabel = (w: Pick<MinWage, "estimate">, value: string) => ({
+export const minWageLabel = (w: Pick<MinWage, "estimate" | "source">, value: string) => ({
   value: t(w.estimate ? "jobs.estimate.value" : "jobs.minWage.value", { value }),
-  note: t(w.estimate ? "jobs.estimate.note" : "jobs.minWage.note"),
+  note: w.estimate
+    ? t("jobs.estimate.note", { source: w.source || t("jobs.estimate.sourceDefault") })
+    : t("jobs.minWage.note"),
 });
 
 /** Oficjalne minimalne stawki branżowe (sector_min_wages), klucz "KRAJ:kategoria". */
@@ -72,7 +76,8 @@ export async function getMinWages(
     .eq("is_active", true);
   const { data: est } = await supabase
     .from("wage_estimates")
-    .select("country, region, occupation, p25, median, currency, period")
+    .select("*") // „*”: kolumna source_name może jeszcze nie być wgrana na produkcji
+
     .eq("is_active", true);
   return Object.fromEntries([
     ...(data ?? []).map((w) => [
@@ -80,10 +85,17 @@ export async function getMinWages(
       w.region ? `${w.country}:${w.category}:${w.region}` : `${w.country}:${w.category}`,
       { amount: Number(w.amount), currency: w.currency, period: w.period },
     ]),
-    // szacunek BFS: „CH:~93:ZH” (kanton), „CH:~93:” (cała Szwajcaria)
+    // szacunek z urzędu statystycznego: „CH:~93:ZH” (kanton), „CH:~93:” (cały kraj)
     ...(est ?? []).map((e) => [
       `${e.country}:~${e.occupation}:${e.region}`,
-      { amount: Number(e.p25), max: Number(e.median), currency: e.currency, period: e.period, estimate: true },
+      {
+        amount: Number(e.p25),
+        max: Number(e.median),
+        currency: e.currency,
+        period: e.period,
+        estimate: true,
+        source: e.source_name ?? null,
+      },
     ]),
   ]);
 }

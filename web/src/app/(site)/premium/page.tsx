@@ -592,6 +592,7 @@ export default async function PremiumPage({
                       (mw?.period as Teaser["min_wage_period"]) ?? null,
                     min_wage_max: mw?.max ?? null,
                     min_wage_estimate: mw?.estimate ?? null,
+                    min_wage_source: mw?.source ?? null,
                   },
                   fx.rates,
                   countries[j.country]?.hours_per_week ?? DEFAULT_HOURS,

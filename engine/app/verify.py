@@ -203,7 +203,8 @@ class CheckContext:
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
     # minima regionalne (CH: kantony) – mają pierwszeństwo przed ogólnokrajowymi; klucz (kraj, kat., region)
     region_min_wages: dict[tuple[str, str, str], tuple[Decimal, str, str]] = field(default_factory=dict)
-    # szacunek z oficjalnej statystyki płac (CH: BFS LSE): (kraj, region, grupa zawodu) -> (p25, mediana, waluta, okres)
+    # szacunek z oficjalnej statystyki płac (CH: BFS, NO: SSB, SE: SCB)
+    # (kraj, region, grupa zawodu) -> (p25, mediana, waluta, okres)
     wage_estimates: dict[tuple[str, str, str], tuple[Decimal, Decimal, str, str]] = field(default_factory=dict)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
