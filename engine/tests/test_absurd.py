@@ -332,6 +332,8 @@ def test_salary_that_is_a_diet_is_stopped():
     # ta sama kwota raz jako stawka, raz przy dodatku – stawka wygrywa
     both = job(description="Stawka 15,50 € brutto/h. Dodatek 15,50 € za noc.")
     assert "salary_is_benefit" not in check_job(both, CTX)
+    total = job(description="stawka godzinowa: 16,74/h + 13,3% dodatku zmianowego = 15,50€ brutto/h")
+    assert "salary_is_benefit" not in check_job(total, CTX)
 
 
 def test_draft_limits_fixed_in_code_not_by_another_ai_round():
