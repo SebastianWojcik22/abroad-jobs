@@ -13,7 +13,15 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.classify import SENIOR_YEARS, classify_full, place, required_experience, required_years
+from app.classify import (
+    GENERIC_PL,
+    SENIOR_YEARS,
+    classify_full,
+    place,
+    required_experience,
+    required_qualification,
+    required_years,
+)
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 from app.verify import salary_quote
@@ -131,6 +139,17 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
         j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
     )
     verified = verified_requirements(j)
+    if (
+        level == "specialist"
+        and title_pl
+        and GENERIC_PL.search(title_pl.strip())
+        and verified_pl(j)
+        and not required_qualification(verified)
+        and required_years(verified) < SENIOR_YEARS
+    ):
+        # ogólny tytuł („Pracownik produkcji…”) bez uprawnień i bez 5+ lat w sprawdzonych wymaganiach to prosta
+        # praca, nawet gdy obcy tytuł brzmi zawodowo („Elektromonteur”, „Zimmerer”) – audyt 14.12
+        level = "some" if required_experience(verified) else "none"
     if level != "specialist" and verified_pl(j):
         # sprawdzony polski opis rozstrzyga: „mile widziane doświadczenie” w obcym tekście dawało
         # „Z doświadczeniem” 169 ofertom (audyt 14.12), a „3 lata na stanowisku” bywało „Bez doświadczenia”
