@@ -62,4 +62,8 @@ Sprawdzane uczciwym User-Agentem `abroad-jobs-bot`. Strony, które blokują UA u
 | hogapage.de (DE/AT/CH, hotele) | zakazuje /jobs/suche* | portal z ogłoszeniami | partner, nie scrapujemy |
 | alfred.is (IS) | **zakazuje `/api/*`** i stron z filtrami | – | nie używamy ich API; strony ofert tylko po sprawdzeniu regulaminu |
 
-**Specjaliści ze źródeł urzędowych (od 2026-12-11):** NAV bierze też zawody STYRK z `pro_styrk_prefixes` (IT, inżynierowie, biuro, sprzedaż, kierownictwo, zdrowie), JobTech ma dodatkowe zapytania o IT/biuro/kierownictwo, a FOREM – kody ROME z `pro_code_prefixes` (M18 informatyka). Sekcję „Specjaliści” nadaje silnik po tytule; wszystko konfigurowalne w `sources.config`.
+**Specjaliści ze źródeł urzędowych (od 2026-12-11):** NAV bierze też zawody STYRK z `pro_styrk_prefixes` (IT, inżynierowie, biuro, sprzedaż, kierownictwo, zdrowie), JobTech ma dodatkowe zapytania o IT/biuro/kierownictwo, a FOREM – kody ROME z `pro_code_prefixes` (M18 informatyka; źródło `forem_be` wyłączone od 2026-12-14 – robots.txt zabrania `/api/`). Sekcję „Specjaliści” nadaje silnik po tytule; wszystko konfigurowalne w `sources.config`.
+
+**Blokada robots.txt (od 2026-12-14):** jeśli źródło przy pobieraniu trafi na `RobotsDisallowed`, silnik sam je wyłącza (`is_enabled = false`, `robots_ok = false`, powód w `last_error`), zamiast psuć każdy kolejny przebieg. Włączenie z panelu tylko po zmianie robots.txt albo pisemnej zgodzie właściciela danych.
+
+**Wiszące przebiegi:** przebieg anulowany w GitHub Actions (SIGINT/SIGTERM) zapisuje się jako `failed`; przebieg zabity bez sprzątania i wiszący jako `running` ponad 6 h zamyka się automatycznie na początku następnego `ingest`.

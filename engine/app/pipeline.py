@@ -16,9 +16,13 @@ from psycopg.types.json import Jsonb
 from app.classify import classify_full, place
 from app.sources import registry
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
+from app.sources.http import RobotsDisallowed
 from app.sources.text import clean_description, scrub_contacts
 
 log = logging.getLogger(__name__)
+
+# Przebieg dłuższy niż limit zadania w GitHub Actions (6 h) na pewno już nie żyje (anulowany/zabity).
+STALE_RUN_HOURS = 6
 
 JOB_COLUMNS = [
     "title", "description", "employer_name", "country", "region", "city", "industry", "contract_type",
@@ -233,6 +237,19 @@ def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source)
                 (row["id"],),
             )
         conn.commit()
+    except RobotsDisallowed as e:
+        # robots.txt zabrania – szanujemy to i wyłączamy źródło, żeby nie psuło każdego kolejnego przebiegu.
+        # Włączenie z panelu dopiero po zmianie robots.txt albo pisemnej zgodzie właściciela danych.
+        conn.rollback()
+        res.error = f"RobotsDisallowed: {e}"[:1000]
+        log.warning("Źródło %s: %s – wyłączam źródło", row["slug"], e)
+        with conn.cursor() as cur:
+            cur.execute(
+                """update public.sources set is_enabled = false, robots_ok = false, robots_checked_at = now(),
+                     last_error = %s where id = %s""",
+                (f"Wyłączone automatycznie: {e}"[:1000], row["id"]),
+            )
+        conn.commit()
     except Exception as e:  # jedno źródło nie może zatrzymać reszty
         conn.rollback()
         res.error = f"{type(e).__name__}: {e}"[:1000]
@@ -243,12 +260,44 @@ def ingest_source(conn: psycopg.Connection, row: dict[str, Any], source: Source)
     return res
 
 
+def close_stale_runs(conn: psycopg.Connection, hours: float = STALE_RUN_HOURS) -> int:
+    """Przebiegi wiszące jako 'running' dłużej niż `hours` (proces zabity bez sprzątania) -> 'failed'."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """update public.ingest_runs set status = 'failed', completed_at = now(),
+                 errors = coalesce(errors, '{}'::jsonb) || jsonb_build_object('_przebieg', %s::text)
+               where status = 'running' and started_at < now() - make_interval(secs => %s)""",
+            (f"Przerwany bez zakończenia (ponad {hours:g} h jako 'w toku'), zamknięty automatycznie", hours * 3600),
+        )
+        n = cur.rowcount
+    conn.commit()
+    return n
+
+
+def _mark_run_aborted(conn: psycopg.Connection, run_id: str, exc: BaseException) -> None:
+    """Przebieg przerwany wyjątkiem/sygnałem (np. anulowanie w GitHub Actions) – zapisz 'failed' zamiast 'running'."""
+    try:
+        conn.rollback()
+        with conn.cursor() as cur:
+            cur.execute(
+                """update public.ingest_runs set status = 'failed', completed_at = now(),
+                     errors = coalesce(errors, '{}'::jsonb) || jsonb_build_object('_przebieg', %s::text)
+                   where id = %s and status = 'running'""",
+                (f"Przerwany: {type(exc).__name__} {exc}".strip()[:1000], run_id),
+            )
+        conn.commit()
+    except Exception:  # połączenie mogło już paść – wtedy posprząta close_stale_runs przy następnym przebiegu
+        log.exception("Nie udało się oznaczyć przebiegu %s jako przerwanego", run_id)
+
+
 def run_ingest(
     conn: psycopg.Connection,
     slugs: list[str] | None = None,
     trigger: str = "manual",
     build=registry.build,
 ) -> RunResult:
+    if n := close_stale_runs(conn):
+        log.warning("Zamknięto %d wiszących przebiegów (status 'running' bez zakończenia)", n)
     rows = load_sources(conn, slugs)
     with conn.cursor() as cur:
         cur.execute(
@@ -258,32 +307,36 @@ def run_ingest(
         result = RunResult(run_id=str(cur.fetchone()[0]))
     conn.commit()
 
-    for row in rows:
-        kind = adapter_kind(row)
-        if kind not in registry.adapter_kinds():
-            log.info("Pomijam %s: brak adaptera '%s' (jeszcze nie zbudowany)", row["slug"], kind)
-            continue
-        r = ingest_source(conn, row, build(kind, row["slug"], row["config"]))
-        err = f", BŁĄD: {r.error}" if r.error else ""
-        log.info("%s: pobrano %d, nowe surowe %d, nowe oferty %d, zaktualizowane %d, wygaszone %d%s",
-                 r.slug, r.fetched, r.new_raw, r.created, r.updated, r.expired, err)  # fmt: skip
-        result.sources.append(r)
+    try:
+        for row in rows:
+            kind = adapter_kind(row)
+            if kind not in registry.adapter_kinds():
+                log.info("Pomijam %s: brak adaptera '%s' (jeszcze nie zbudowany)", row["slug"], kind)
+                continue
+            r = ingest_source(conn, row, build(kind, row["slug"], row["config"]))
+            err = f", BŁĄD: {r.error}" if r.error else ""
+            log.info("%s: pobrano %d, nowe surowe %d, nowe oferty %d, zaktualizowane %d, wygaszone %d%s",
+                     r.slug, r.fetched, r.new_raw, r.created, r.updated, r.expired, err)  # fmt: skip
+            result.sources.append(r)
 
-    log.info("Wygaszono %d ofert po terminie aplikacji", expire_past_deadline(conn))
-    errors = {s.slug: s.error for s in result.sources if s.error}
-    with conn.cursor() as cur:
-        cur.execute(
-            """update public.ingest_runs set completed_at = now(), status = %s, total_fetched = %s,
-                 new_raw = %s, jobs_created = %s, jobs_updated = %s, errors = %s where id = %s""",
-            (
-                result.status,
-                sum(s.fetched for s in result.sources),
-                sum(s.new_raw for s in result.sources),
-                sum(s.created for s in result.sources),
-                sum(s.updated for s in result.sources),
-                Jsonb(errors) if errors else None,
-                result.run_id,
-            ),
-        )
-    conn.commit()
+        log.info("Wygaszono %d ofert po terminie aplikacji", expire_past_deadline(conn))
+        errors = {s.slug: s.error for s in result.sources if s.error}
+        with conn.cursor() as cur:
+            cur.execute(
+                """update public.ingest_runs set completed_at = now(), status = %s, total_fetched = %s,
+                     new_raw = %s, jobs_created = %s, jobs_updated = %s, errors = %s where id = %s""",
+                (
+                    result.status,
+                    sum(s.fetched for s in result.sources),
+                    sum(s.new_raw for s in result.sources),
+                    sum(s.created for s in result.sources),
+                    sum(s.updated for s in result.sources),
+                    Jsonb(errors) if errors else None,
+                    result.run_id,
+                ),
+            )
+        conn.commit()
+    except BaseException as e:  # KeyboardInterrupt/SystemExit (anulowanie, SIGTERM) też
+        _mark_run_aborted(conn, result.run_id, e)
+        raise
     return result
