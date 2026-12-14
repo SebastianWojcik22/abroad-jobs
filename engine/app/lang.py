@@ -89,7 +89,8 @@ _FOREIGN_JOB = re.compile(
     r"\b(order\s*picker|picker|picking|packer|medewerker\w*|mitarbeiter\w*|hausmeister|kfz|helfer\w*|"
     r"fahrer\w*|worker|helper|cleaner|driver|warehouse|forklift|assistant|engineer|developer|manager|"
     r"chauffeur|schoonmaker|reach\s*truck|heftruck|lagerist\w*|medarbeider\w*|sjåfør|renholder|arbeider|"
-    r"montør|snickare|städare|koch|köchin|servicekraft|handwerker|elektriker|maler|vacature|stelle)\b",
+    r"montør|servitor|servitør|tekniker|utvikler|snickare|städare|koch|köchin|servicekraft|handwerker|elektriker|maler"
+    r"|vacature|stelle)\b",
     re.IGNORECASE,
 )
 # hasło, pytanie albo zachęta zamiast nazwy stanowiska („Chcesz budować relacje z klientami…?”)

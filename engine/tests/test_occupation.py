@@ -220,3 +220,18 @@ def test_audit_14_12_generic_titles_are_not_specialists():
     assert c == "transport"
     lv, c, _ = classify_full("Stolarz – obsługa piły", "Opieka nad klientami.", None, title_pl="Stolarz – obsługa piły")
     assert place("Stolarz", lv, c, None, "Stolarz – obsługa piły")[2:] == ("trades", "other")
+
+
+def test_audit_14_12_machining_is_not_it_and_nordic_titles_are_foreign():
+    """„Programista CNC” to obróbka (fachowcy/produkcja), nie IT; „Servitor”, „Tekniker” to nieprzetłumaczone tytuły."""
+    from app.classify import classify_full, place
+    from app.lang import title_issues
+
+    for t in ("Frezer / programista CNC", "Tokarz CNC – programista", "Programista CAD/CAM, obróbka 5-osiowa CNC"):
+        lv, c, _ = classify_full(t, None, None, title_pl=t)
+        assert place(t, lv, c, None, t)[:3] == ("pro", "specialist", "trades"), t
+    lv, c, _ = classify_full("Programista Java", None, None, title_pl="Programista Java")
+    assert place("Programista Java", lv, c, None, "Programista Java")[2] == "it"
+    assert "title_foreign" in title_issues("Servitor w restauracji włoskiej")
+    assert "title_foreign" in title_issues("Tekniker IT (junior)")
+    assert "title_foreign" not in title_issues("Technik IT")
