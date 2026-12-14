@@ -22,6 +22,8 @@ export interface Teaser {
   /** szacunek BFS: górna granica (mediana) i znacznik */
   min_wage_max?: number | null;
   min_wage_estimate?: boolean | null;
+  /** źródło szacunku do dopisku */
+  min_wage_source?: string | null;
 }
 
 const chip = 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium';
@@ -80,9 +82,9 @@ export function TeaserCard({
           <div className="mt-2.5">
             <p className="text-xs font-semibold text-muted uppercase">{t('jobs.minWage.badge')}</p>
             <p className="text-2xl font-extrabold tracking-tight text-accent tabular-nums">
-              {minWageLabel({ estimate: !!job.min_wage_estimate }, mw.text.replace(/^ok\. /, '')).value}
+              {minWageLabel({ estimate: !!job.min_wage_estimate, source: job.min_wage_source }, mw.text.replace(/^ok\. /, '')).value}
             </p>
-            <p className="mt-0.5 text-xs text-muted">{minWageLabel({ estimate: !!job.min_wage_estimate }, '').note}</p>
+            <p className="mt-0.5 text-xs text-muted">{minWageLabel({ estimate: !!job.min_wage_estimate, source: job.min_wage_source }, '').note}</p>
           </div>
         ) : (
           <p className="mt-2.5 text-sm text-muted italic">{t('jobs.noSalary')}</p>
