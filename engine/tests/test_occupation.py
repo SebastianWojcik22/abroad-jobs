@@ -270,3 +270,26 @@ def test_owner_14_12_basic_levels_are_with_or_without_experience():
     t = "Pracownik płyty lotniska"
     lv, c, _ = classify_full(t, "Wymagania:\n- prawo jazdy kat. B", None, title_pl=t)
     assert lv == "none"  # uprawnienia to nie doświadczenie
+
+
+def test_audit_14_12_verified_polish_requirements_decide_experience():
+    """Sprawdzony polski opis rozstrzyga poziom: „mile widziane” = bez doświadczenia, „na ww. stanowisku” = z."""
+    from app.classify import required_experience
+    from app.scoring import reclassify
+
+    assert not required_experience(["Mile widziane doświadczenie w sprzątaniu"])
+    assert not required_experience(["Niepotrzebne doświadczenie, firma zapewnia szkolenie"])
+    assert not required_experience(["Doświadczenie w obróbce blach – atut; możliwe przeszkolenie."])
+    assert required_experience(["Wymagane doświadczenie w sprzątaniu; prawo jazdy mile widziane"])
+    assert required_experience(["Doświadczenie na ww. stanowisku"])
+
+    def job(items: list[str], ok: bool = True) -> dict:
+        req = {"k": "requirements", "items": items}
+        return {
+            "title": "Lokalvårdare",
+            "description": "Krav: erfarenhet av städning. Meriterande: körkort.",
+            "content_tr": {"pl": {"check": {"ok": ok}, "sections": [req]}},
+        }
+
+    assert reclassify(job(["Mile widziane doświadczenie w sprzątaniu"]))[0] == "none"
+    assert reclassify(job(["Minimum 3 lata doświadczenia w sprzątaniu"]))[0] == "some"
