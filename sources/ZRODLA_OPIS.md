@@ -63,6 +63,8 @@ Do tego ok. 1140 ofert prostej pracy z państwowych urzędów pracy Norwegii i S
 | PrismaWorx (KRAZ 23700) | oferty w API ostatnio aktualizowane 4–8 miesięcy temu, niepewna aktualność; zostaje w CRM |
 | Adzuna API | wymaga licencji komercyjnej dla płatnej subskrypcji; zakaz kontaktu z pracodawcami z ich ofert (koliduje z CRM) |
 | Personnel Service | praca w Polsce |
+| Coop (CH, jobs.coop.ch, SuccessFactors) | 2926 ofert w mapie i robots.txt pozwala, ale strona oferty ma tylko tytuł i miejsce, bez opisu i stawki (sprawdzone 2026-12-14) |
+| Inne strony kariery CH (sprawdzone 2026-12-14) | Galliker ok. 37 ofert, Hiltl 10, Kambly 14 – bez danych JobPosting; Post, Planzer, Bell, SV Group, Spar, Globus, Manor, Landi – brak mapy ofert albo zakaz w robots.txt. Dla Szwajcarii liczy się wniosek do SECO |
 | Lapland Staff (Laponia) | zimowa rekrutacja zamknięta (1 oferta); adapter przed sezonem letnim (II–IV) |
 | Marvel, mk2job, ABCWork, JobPicker, Findworker, Swiss Recruiter, PolFach | brak publicznego feedu/API; dodani lub do dodania w CRM (kontakt telefoniczny, oferty mailem) |
 

@@ -54,3 +54,23 @@ describe('content', () => {
     expect(shortDescription(job.description).startsWith('Na czym polega praca')).toBe(true);
   });
 });
+
+describe('content po polsku', () => {
+  it('post i rolka biorą polski tytuł i sprawdzony polski opis', () => {
+    const pl = {
+      ...job,
+      title: 'Heftruckchauffeur',
+      title_pl: 'Operator wózka widłowego',
+      summary_pl: 'Praca na magazynie w Barneveld.',
+      duties_pl: ['załadunek', 'rozładunek'],
+      offer_pl: ['umowa na 6 miesięcy'],
+    };
+    const p = buildPost(pl, NL, RATES, '2026-11-27', TPL);
+    expect(p.split('\n')[0]).toContain('Operator wózka widłowego');
+    expect(p).not.toContain('Heftruckchauffeur');
+    expect(p).toContain('Praca na magazynie w Barneveld.');
+    expect(p).toContain('• załadunek');
+    expect(p).toContain('Pracodawca oferuje:');
+    expect(buildReel(pl, NL, RATES)!.hook).toContain('Operator wózka widłowego');
+  });
+});
