@@ -148,10 +148,8 @@ def classify_forem(r: dict[str, Any], title: str) -> tuple[str, str]:
         level = "specialist"
     elif r.get("experiencerequise"):
         level = "some"
-    elif code.startswith(NO_EXPERIENCE_PREFIXES):
-        level = "none"
     else:
-        level = "some"
+        level = "none"  # Le Forem podaje wprost, czy doświadczenie jest wymagane (experiencerequise)
     return level, cat
 
 

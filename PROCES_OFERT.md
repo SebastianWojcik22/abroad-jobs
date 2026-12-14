@@ -97,9 +97,10 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Ogólne „specjalista”/„HR” w obcym tytule nie robi z prostej pracy (zbieracz zamówień) ani z zawodu (tapeciarz) stanowiska biurowego.
 - Zgłoszenie „na zapas” („Otwarta aplikacja”, „spontaniczna aplikacja”) to nie oferta pracy = `title_not_job`.
 - Branża z polskiego tytułu: służby więzienne i policja = „inne”, leśnictwo = „rolnictwo i zbiory”, wentylacja = budowa; samo słowo „transport” w nazwie (np. „skrzynie transportowe”) nie robi z oferty transportu.
-- Ogólne stanowisko („Pracownik …”, „Osoba …”, „Młodszy …”, „Recepcjonista”) z wymaganym prawem jazdy albo certyfikatem zostaje w prostych pracach (poziom „Z przyuczeniem”); „Dla fachowców” tylko nazwany zawód. Fachowiec bez branży w tytule dostaje podkategorię „inne” (nie zgadujemy jej z obowiązków).
+- Ogólne stanowisko („Pracownik …”, „Osoba …”, „Młodszy …”, „Recepcjonista”) z wymaganym prawem jazdy albo certyfikatem zostaje w prostych pracach; „Dla fachowców” tylko nazwany zawód. Fachowiec bez branży w tytule dostaje podkategorię „inne” (nie zgadujemy jej z obowiązków).
 - Obróbka (CNC, frezer, tokarz, CAD/CAM) to fachowcy/produkcja, nie IT – nawet gdy w tytule jest „programista”. Norweskie/szwedzkie „Servitor”, „Tekniker”, „Utvikler” w polskim tytule = nieprzetłumaczony tytuł (title_foreign).
 - Wymagane lata doświadczenia (z polskich wymagań po kontroli AI, nie „mile widziane”): od 5 lat oferta idzie do „Dla fachowców” (`required_years`, `SENIOR_YEARS`).
+- Proste prace mają dwa poziomy (DECISIONS D18): „Z doświadczeniem”, gdy ogłoszenie albo sprawdzone polskie wymagania żądają doświadczenia (nie „mile widziane”), inaczej „Bez doświadczenia”. Uprawnienia nie są doświadczeniem.
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)
