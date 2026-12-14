@@ -92,6 +92,9 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Prosta praca po polskim tytule (sprzątacz, magazynier, pracownik produkcji, zmywacz, kasjer…) = „Proste prace”, nawet gdy ogłoszenie ma wymagania.
 - Nazwany zawód (malarz, piekarz, szlifierz, kierowca autobusu, monter wind…) = „Specjaliści / Fachowcy”. „Pomocnik …” (np. „pomocnik rzeźnika”) zostaje w prostych pracach.
 - Lekarz, nauczyciel, konsultant, prawnik, kierownik, koordynator zespołu… = „Specjaliści” z własną kategorią.
+- **Poziom doświadczenia sprawdzany z polskimi wymaganiami** (po kontroli AI): gdy wymagania żądają doświadczenia albo uprawnień (nie jako „atut”, „mile widziane”, „przeszkolimy”), oferta nie jest „Bez doświadczenia”.
+- **Nieprzetłumaczony tytuł** (pierwsze słowo polskiego tytułu przepisane z obcego oryginału, np. „Butikschef”, „Overlege w onkologii”) = `title_foreign`: oferta schodzi ze strony, a nocny opis tłumaczy tytuł od nowa.
+- Ogólne „specjalista”/„HR” w obcym tytule nie robi z prostej pracy (zbieracz zamówień) ani z zawodu (tapeciarz) stanowiska biurowego.
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)

@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, word_counts
+from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, untranslated_head, word_counts
 from app.llm import MODEL, call_items
 
 log = logging.getLogger(__name__)
@@ -282,6 +282,8 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     if len(title) < 3:
         issues.append("title: tytuł pusty")
     issues += [TITLE_MSG[c] for c in title_issues(title)]
+    if "title_foreign" not in title_issues(title) and untranslated_head(title, job.get("title") or ""):
+        issues.append(TITLE_MSG["title_foreign"])
     if not 20 <= len(summary) <= SUMMARY_MAX:
         issues.append(f"summary: „W skrócie” musi mieć 20–{SUMMARY_MAX} znaków")
     elif m := _MONEY.search(summary):
@@ -501,7 +503,7 @@ def sync_titles(cur) -> int:
         if not loc or not (loc.get("check") or {}).get("ok"):
             continue
         t = loc.get("title") or ""
-        if len(t) < 3 or title_issues(t) or t == pl_title(j):
+        if len(t) < 3 or title_issues(t) or untranslated_head(t, j["title"]) or t == pl_title(j):
             continue
         at = (loc.get("check") or {}).get("at")
         tr = {"pl": t, "src": j["title"], "by": f"{MODEL}+check", "at": at}

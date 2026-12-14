@@ -147,3 +147,40 @@ def test_audit_14_12_second_pass_categories():
     t = "Koordynator zespołu sprzątającego"
     lv, cat, _ = classify_full(t, None, None, title_pl=t)
     assert place(t, lv, cat, None, t)[2] == "management"
+
+
+def test_audit_14_12_requirements_titles_sections():
+    """Audyt 14.12 (stawki, doświadczenie, wymagania): poziom z polskich wymagań, nieprzetłumaczone tytuły."""
+    from app.classify import classify_full, place, required_skill
+    from app.lang import untranslated_head
+
+    assert required_skill(["Kilkuletnie doświadczenie jako operator wózka wysokiego składowania"])
+    assert required_skill(["Ważne uprawnienia na wózek widłowy (heftruck)"])
+    assert required_skill(["doświadczenie"])
+    assert not required_skill(["Doświadczenie w sprzątaniu jest atutem, ale nie wymogiem"])
+    assert not required_skill(["Nie wymagane doświadczenie ani uprawnienia na wózki magazynowe"])
+    assert not required_skill(["Uprawnienia na wózki EPT/OPT (jeśli ich nie masz, zostaniesz przeszkolony)."])
+    assert not required_skill(["Prawo jazdy kat. B"])
+
+    assert untranslated_head("Butikschef", "Butikschef") == "Butikschef"
+    assert untranslated_head("Sykepleier w omsorgsboligach", "Sykepleier")
+    assert untranslated_head("Overlege w onkologii", "Overlege i Onkologi - bli med")
+    assert untranslated_head("Pielęgniarka", "Sykepleier") is None
+    assert untranslated_head("Operator CNC", "CNC Operator") is None
+    assert untranslated_head("Barista", "Barista") is None
+    assert untranslated_head("Pracownik produkcji", "Pracownik produkcji") is None
+
+    for t, pl, seg, cat in [
+        (
+            "ORDER PICKER K/M Z OBSŁUGĄ WÓZKA EPT – LIDL HR & KOEL",
+            "Zbieracz zamówień z obsługą wózka EPT",
+            "basic",
+            None,
+        ),
+        ("Praca tapeciarz specjalista okładzin ściennych Emstek Niemcy", "Tapeciarz", "pro", "trades"),
+    ]:
+        lv, c, _ = classify_full(t, None, None, title_pl=pl)
+        got = place(t, lv, c, None, pl)
+        assert got[0] == seg, (t, got)
+        if cat:
+            assert got[2] == cat, (t, got)
