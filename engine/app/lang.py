@@ -95,7 +95,8 @@ _FOREIGN_JOB = re.compile(
 # hasło, pytanie albo zachęta zamiast nazwy stanowiska („Chcesz budować relacje z klientami…?”)
 _SLOGAN = re.compile(
     r"[?!]|\b(chcesz|szukasz|jesteś|masz|możesz|lubisz|marzysz|dołącz\w*|zostań|tw(?:ój|oj\w*)|ciebie|"
-    r"szukamy|poszukujemy|potrzebujemy|zatrudnimy|kopier|kopia)\b",
+    r"szukamy|poszukujemy|potrzebujemy|zatrudnimy|kopier|kopia|otwarta\s+aplikacj\w*|spontaniczn\w*\s+aplikacj\w*"
+    r"|aplikacj\w*\s+spontaniczn\w*|initiativbewerbung|open\s+application|spontaneous\s+application)\b",
     re.IGNORECASE,
 )
 _GENDER = re.compile(r"\(\s*(?:[mkwdfhn]\s*/\s*)+[mkwdfhn]\s*\)|\ball genders\b", re.IGNORECASE)

@@ -85,7 +85,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo|ogrodze|hydraulik|elektroinstal|instalac\w*\s+(sanit|grzew|elektr)|\bshk\b"
         ),
     ),
-    ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport|c\+e|hgv|lastebil|lastbil")),
+    ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport(?!ow)|c\+e|hgv|lastebil|lastbil")),
     ("care", RX(r"opiek|care|helsefag|piel[ęe]gn|nurse|sykepleier|undersköterska|assistent\s+i\s+hjem")),
     (
         "production",
@@ -105,6 +105,12 @@ def _styrk(payload: dict[str, Any] | None) -> list[str]:
 
 # Zawody rozpoznawane po tytule PRZED ogólnymi kategoriami (np. "Monter wind towarowych" to nie magazyn).
 TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
+    # audyt 14.12 (runda 3): służby mundurowe, leśnictwo, utrzymanie taboru, wentylacja – nie „transport”
+    ("other", RX(r"funkcjonariusz|strażnik\w*\s+więzien|służb\w*\s+więzien|kriminalvård|policj")),
+    ("harvest", RX(r"\bleśn|wycink|młodnik|podrost|podszyt|sadzeni\w*\s+(drzew|las|sadzon)|ścinacz")),
+    ("production", RX(r"taboru|pakowani\w*\s+przemysłow|karmy\s+dla\s+zwierząt")),
+    ("construction", RX(r"wentylac|monter\w*\s+urządzeń\s+wentyl")),
+    ("transport", RX(r"płyt\w*\s+lotnisk|bagaż|obsług\w*\s+pasażer")),
     # audyt 14.12: opiekun zwierząt to rolnictwo, nie opieka nad ludźmi; wózek widłowy to magazyn, nie transport
     ("harvest", RX(r"opiekun\w*\s+(zwierz|koni|bydł|krów)|zwierząt\s+gospodarsk|chlewn|dojeni|trzod|fermie\s+drob")),
     (
@@ -168,6 +174,13 @@ def required_skill(requirements: list[str] | None) -> bool:
     return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
+# ogólne nazwy prostych stanowisk – wymagania (prawo jazdy, karta) nie robią z nich fachowca
+GENERIC_PL = re.compile(
+    r"^(pracownik|osoba|młodszy|wszechstronny|odpowiedzialn\w*\s+za|recepcjonist|agent\s+obsługi|pomocnik|pomoc)\b",
+    re.I,
+)
+
+
 HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
 
 
@@ -190,15 +203,15 @@ def classify_full(
     """
     req = extract(title, description)
     duties = duties_text(description)
-    cat = (
+    by_title = (
         _first(TRADE_CATEGORIES, title_pl or "", title)
         # sprzedawca przy ladzie mięsnej to sklep, nie produkcja mięsa
         or ("other" if title_pl and RETAIL_PL.search(title_pl) else None)
         or _first(CATEGORIES, title_pl or "", title)
         # sprzedawca w sklepie: „sprzątanie sklepu” w obowiązkach nie robi z niego sprzątacza
         or ("other" if RETAIL_TITLE.search(title) else None)
-        or next((name for name, rx in CATEGORIES if rx.search(duties)), "other")
     )
+    cat = by_title or next((name for name, rx in CATEGORIES if rx.search(duties)), "other")
     codes = _styrk(payload)
     named_trade = bool(SPECIALIST_TITLE.search(title) or (title_pl and SPECIALIST_TITLE.search(title_pl)))
     if title_pl and HELPER_PL.search(title_pl):  # „pomocnik rzeźnika”, „kamieniarz lub pomocnik” – nie fachowiec
@@ -206,8 +219,10 @@ def classify_full(
     simple_pl = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     if simple_pl and not named_trade:
         level = "some" if (req.experience or req.hard) else ("none" if req.no_experience else "some")
-    elif named_trade or req.hard:
-        level = "specialist"
+    elif named_trade or (req.hard and not (title_pl and GENERIC_PL.search(title_pl.strip()))):
+        level = "specialist"  # „Pracownik płyty lotniska” z prawem jazdy to nadal prosta praca (audyt 14.12)
+    elif req.hard:
+        level = "some"
     elif req.no_experience and not req.experience:
         level = "none"
     elif codes and any(c.startswith("9") for c in codes):  # ISCO 9: prace proste
@@ -218,6 +233,8 @@ def classify_full(
         level = "some" if req.experience else "none"
     else:
         level = "some"
+    if level == "specialist" and not by_title:
+        cat = "other"  # fachowiec: branża z obowiązków bywa przypadkowa („Stolarz” -> opieka); audyt 14.12
     return level, cat, req.labels
 
 
@@ -305,6 +322,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|operations\s+(manager|coordinator|lead)"
             r"|konsultant|doradca\s+(ds|administr|ubezpiecz|hr|w\s+dziale)|audytor|referendarz|prawnik|radca|counsel"
             r"|ekonomist|asystent\s+(ds\.|ekonomiczn)|dyspozytor|kontroler\s+(eksploat|pracy)|inspektor"
+            r"|consultant|business\s+partner|\bpartner\s+(ds\.|biznesow)|starszy\s+partner"
         ),
     ),
     (
