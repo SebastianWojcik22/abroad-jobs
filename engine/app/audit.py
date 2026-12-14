@@ -9,7 +9,7 @@ from typing import Any
 from app.classify import place
 from app.scoring import reclassify
 
-LEVEL_PL = {"none": "bez doświadczenia", "some": "z przyuczeniem", "specialist": "fachowiec"}
+LEVEL_PL = {"none": "bez doświadczenia", "some": "z doświadczeniem", "specialist": "fachowiec"}
 
 
 def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:

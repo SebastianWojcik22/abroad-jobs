@@ -1,6 +1,6 @@
 """Klasyfikacja ofert: poziom doświadczenia i kategoria (deterministycznie, bez LLM).
 
-experience_level: none (proste, bez doświadczenia) / some (przyuczenie, uprawnienia, lekkie doświadczenie) / specialist
+experience_level: none (bez doświadczenia) / some (z doświadczeniem – wymagane w ogłoszeniu) / specialist
 category: warehouse / production / harvest / fish / hospitality / cleaning / construction / transport / care / other
 """
 
@@ -174,6 +174,11 @@ def required_skill(requirements: list[str] | None) -> bool:
     return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
+def required_experience(requirements: list[str] | None) -> bool:
+    """Czy wymagania (po polsku) żądają doświadczenia jako warunku (nie „mile widziane”)."""
+    return any(_REQ_EXP.search(r) and not _OPTIONAL.search(r) for r in (requirements or []))
+
+
 _WORDS = {"dwóch": 2, "dwu": 2, "trzech": 3, "trzy": 3, "czterech": 4, "pięciu": 5, "pięć": 5, "sześciu": 6}
 _YEARS = re.compile(
     r"(\d+(?:[.,]\d)?|dwóch|dwu|trzech|trzy|czterech|pięciu|pięć|sześciu)(?:\s*[–-]\s*\d+)?\s*(?:\+\s*)?"
@@ -260,6 +265,10 @@ def classify_full(
         level = "some" if req.experience else "none"
     else:
         level = "some"
+    if level != "specialist":
+        # proste prace: tylko „Bez doświadczenia” albo „Z doświadczeniem” (decyzja właściciela 14.12);
+        # uprawnienia (prawo jazdy, karta wózkowa) to nie doświadczenie – są w wymaganiach na karcie
+        level = "some" if req.experience else "none"
     if level == "specialist" and not by_title:
         cat = "other"  # fachowiec: branża z obowiązków bywa przypadkowa („Stolarz” -> opieka); audyt 14.12
     return level, cat, req.labels
@@ -428,7 +437,7 @@ def place(
     - grupa zawodu 1–3 (kierownik, specjalista, technik) z app.occupation -> 'pro',
     - fachowcy (poziom 'specialist': spawacz, elektryk, kierowca C+E…) -> 'pro', kategoria 'trades',
       a podkategoria = branża (budowa, produkcja, transport…),
-    - reszta (bez doświadczenia, z przyuczeniem) -> 'basic'.
+    - reszta (bez doświadczenia, z doświadczeniem) -> 'basic'.
     """
     simple = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     named = bool(title_pl and SPECIALIST_TITLE.search(title_pl))

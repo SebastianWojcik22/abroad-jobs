@@ -117,9 +117,9 @@ def test_audit_14_12_placement_from_polish_title():
     assert put("Kierownik restauracji") == ("pro", "specialist", "management")
     assert put("Malarz budowlany")[0] == "pro"
     assert put("Kierowca autobusu")[0] == "pro"
-    assert put("Sprzątacz domów")[:2] == ("basic", "some")
+    assert put("Sprzątacz domów")[:2] == ("basic", "none")
     assert put("Magazynier")[0] == "basic"
-    assert put("Sprzedawca przy ladzie mięsa") == ("basic", "some", "other")
+    assert put("Sprzedawca przy ladzie mięsa") == ("basic", "none", "other")
     assert put("Asystent kuchni w przedszkolu (20%)")[2] == "hospitality"
 
 
@@ -256,3 +256,17 @@ def test_audit_14_12_required_years_make_specialist():
     assert reclassify(j)[0] == "specialist"
     j["content_tr"]["pl"]["check"]["ok"] = False
     assert reclassify(j)[0] != "specialist"
+
+
+def test_owner_14_12_basic_levels_are_with_or_without_experience():
+    """Proste prace: „Bez doświadczenia” albo „Z doświadczeniem” (2–3 lata = z doświadczeniem, decyzja właściciela)."""
+    from app.classify import classify_full, place
+
+    t = "Sprzątacz domów"
+    lv, c, _ = classify_full(t, "Wymagania:\n- minimum 2 lata doświadczenia w sprzątaniu domów", None, title_pl=t)
+    assert place(t, lv, c, None, t)[:2] == ("basic", "some")
+    lv, c, _ = classify_full(t, "Wymagania:\n- doświadczenie mile widziane", None, title_pl=t)
+    assert place(t, lv, c, None, t)[:2] == ("basic", "none")
+    t = "Pracownik płyty lotniska"
+    lv, c, _ = classify_full(t, "Wymagania:\n- prawo jazdy kat. B", None, title_pl=t)
+    assert lv == "none"  # uprawnienia to nie doświadczenie

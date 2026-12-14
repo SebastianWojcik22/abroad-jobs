@@ -114,6 +114,12 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - **Grupa zawodu**: Claude wybiera ją z zamkniętej listy, nigdy kwoty. Dwie niezależne klasyfikacje muszą się zgodzić (`app.occupation`), a kontrola opisu może grupę odrzucić (`occupation:`). Do sortowania i filtra płacy liczy się dolna granica (25. centyl).
 - **Wrócić, jeśli:** klienci traktują szacunek jak obietnicę płacy albo kontrola często odrzuca grupy zawodów.
 
+### D18. Poziom prostych prac: „Bez doświadczenia” albo „Z doświadczeniem” (14.12.2026)
+- Decyzja właściciela: oferta jest z doświadczeniem albo bez. Etykieta „Z przyuczeniem” znika.
+- „Z doświadczeniem” (`some`): ogłoszenie albo polskie wymagania po kontroli AI żądają doświadczenia jako warunku (np. 2–3 lata). „Mile widziane” się nie liczy.
+- „Bez doświadczenia” (`none`): reszta. Uprawnienia (prawo jazdy, karta wózkowa, VCA) to nie doświadczenie; są w wymaganiach na karcie.
+- Od 5 lat wymaganego doświadczenia albo przy nazwanym zawodzie: „Dla fachowców” (bez zmian).
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)
