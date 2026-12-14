@@ -40,5 +40,44 @@ describe('teaserPay: oferta bez stawki', () => {
     expect(p.text).not.toMatch(/ok\./);
     expect(p.note).toMatch(/Szacunek/);
     expect(p.monthly).toBe(22700);
+    expect(p.note).toMatch(/wg urzędu statystycznego,/); // bez źródła: ogólny dopisek
+  });
+  it('szacunek SSB (Norwegia): dopisek wymienia źródło z bazy', () => {
+    const p = teaserPay(
+      {
+        ...base,
+        country: 'NO',
+        min_wage_amount: 40940,
+        min_wage_max: 46580,
+        min_wage_estimate: true,
+        min_wage_source: 'urzędu statystycznego Norwegii (SSB, 2025)',
+        min_wage_currency: 'NOK',
+        min_wage_period: 'month',
+      },
+      { NOK: 0.36 },
+      37.5,
+    );
+    expect(p.text).toMatch(/^zwykle /);
+    expect(p.note).toMatch(/wg urzędu statystycznego Norwegii \(SSB, 2025\)/);
+    expect(p.monthly).toBe(14700);
+  });
+  it('szacunek CBS (Holandia): stawka godzinowa przeliczona na miesiąc', () => {
+    const p = teaserPay(
+      {
+        ...base,
+        country: 'NL',
+        min_wage_amount: 24.7,
+        min_wage_max: 33.0,
+        min_wage_estimate: true,
+        min_wage_source: 'urzędu statystycznego Holandii (CBS, 2025)',
+        min_wage_currency: 'EUR',
+        min_wage_period: 'hour',
+      },
+      { EUR: 4.25 },
+      40,
+    );
+    expect(p.text).toMatch(/^zwykle .*zł/);
+    expect(p.note).toMatch(/Holandii \(CBS, 2025\)/);
+    expect(p.monthly).toBe(18200);
   });
 });

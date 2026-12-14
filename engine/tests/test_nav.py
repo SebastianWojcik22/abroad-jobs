@@ -1,5 +1,6 @@
 import copy
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -22,6 +23,8 @@ def simple_entry(uuid: str):
     e["ad_content"]["title"] = "Renholder hotell"
     e["ad_content"]["categoryList"] = [{"categoryType": "STYRK08", "code": "9112", "name": "Renholdere"}]
     e["ad_content"]["description"] = "<p>Lønn 210 kr per time. Gratis bolig. Ingen erfaring nødvendig.</p>"
+    # termin zawsze w przyszłości: z datą z nagrania (2026-12-13) oferta wygasała przy imporcie
+    e["ad_content"]["applicationDue"] = (date.today() + timedelta(days=30)).isoformat() + "T00:00:00"
     return e
 
 

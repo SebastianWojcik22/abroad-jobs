@@ -59,7 +59,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 
 | # | Warunek | Kod w panelu |
 |---|---|---|
-| 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju (lub kantonu) i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) **albo** szacunek z oficjalnej statystyki płac dla zgodnie ustalonej grupy zawodu (tabela `wage_estimates`, BFS) | `no_salary` |
+| 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju (lub kantonu) i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) **albo** szacunek z oficjalnej statystyki płac dla zgodnie ustalonej grupy zawodu (tabela `wage_estimates`: CH – BFS, NO – SSB, SE – SCB, NL – CBS) | `no_salary` |
 | 2 | Kwota stoi w tekście ogłoszenia | `amount_mismatch` |
 | 3 | Stawka w tytule zgadza się z opisem | `title_vs_text` |
 | 3a | Kwota stawki nie jest w ogłoszeniu tylko dietą albo dodatkiem (np. „25 € diety za dzień”, „20 000 kr dodatku rekrutacyjnego”) | `salary_is_benefit` |
@@ -92,6 +92,8 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Brak minimum dla kraju i branży = oferta czeka, jak dotąd. Minima edytujesz w panelu (Ustawienia).
 - **Minima regionalne (Szwajcaria, kantony GE, BS, NE, JU, TI)**: kontrola ustala kanton z miasta w ogłoszeniu (oficjalny wykaz gmin BFS, `engine/app/regions.py`) i zapisuje go w `jobs.region`. Minimum kantonu ma pierwszeństwo przed ogólnokrajowym. Nie dotyczy branż z ogólnokrajową umową zbiorową (budowa, sprzątanie, hotele), bo tam obowiązuje umowa. Miasto niejednoznaczne (np. „Gossau” w dwóch kantonach) albo brak miasta = bez kantonu, czyli tylko minimum ogólnokrajowe.
 - **Szacunek z urzędu statystycznego (Szwajcaria, BFS LSE 2024)**: tylko gdy nie ma oficjalnego minimum. Krok `occupation` (codziennie, przed opisem): Claude dwa razy, niezależnie, przypisuje ofertę do grupy zawodów z zamkniętej listy BFS. Grupa zostaje tylko przy zgodzie obu klasyfikacji, inaczej oferta czeka. Kwota pochodzi wyłącznie z tabeli BFS (25. centyl – mediana, kanton → duży region BFS, inaczej cała Szwajcaria). Kontrola opisu dostaje nazwę grupy i zgłasza `occupation:`, gdy nie pasuje do stanowiska. Wtedy oferta nie trafia na stronę. Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y zł” i dopisek o szacunku BFS.
+- **Szacunek dla Norwegii (SSB 2025) i Szwecji (SCB 2025)**: te same zasady, ale tylko dane dla całego kraju. Norwegia: grupy STYRK-08 (2 cyfry), Szwecja: SSYK 2012 (3 cyfry). Klasyfikacja dostaje listę grup kraju oferty. Dopisek na karcie podaje źródło: „wg urzędu statystycznego Norwegii (SSB, 2025)” / „Szwecji (SCB, 2025)”.
+- **Szacunek dla Holandii (CBS 2025)**: stawka godzinowa (25. centyl – mediana), grupy BRC 2014 (3 cyfry), cały kraj. Bez grup, w których 25. centyl jest niższy od ustawowej płacy minimalnej (dane CBS obejmują młodocianych).
 
 ## 6. Nocny przegląd (`app spotcheck`)
 Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:

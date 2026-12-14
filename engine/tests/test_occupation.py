@@ -62,3 +62,16 @@ def test_no_salary_passes_with_estimate_only_with_occupation():
     job = {"title": "Bauarbeiter", "country": "CH", "category": "other", "region": "ZH", "city": "Zürich"}
     assert "no_salary" in check_job(job, CTX)
     assert "no_salary" not in check_job({**job, "occupation": "93"}, CTX)
+
+
+def test_estimate_whole_country_when_no_regional_data():
+    """NO (SSB) i SE (SCB) mają tylko dane krajowe (region ''); SE ma kody 3-cyfrowe SSYK 2012."""
+    ctx = CheckContext(
+        wage_estimates={
+            ("NO", "", "93"): (Decimal("40940"), Decimal("46580"), "NOK", "month"),
+            ("SE", "", "932"): (Decimal("29100"), Decimal("31000"), "SEK", "month"),
+        }
+    )
+    assert estimate_for({"country": "NO", "region": None, "occupation": "93"}, ctx)[1] == Decimal("46580")
+    assert estimate_for({"country": "SE", "region": "", "occupation": "932"}, ctx)[0] == Decimal("29100")
+    assert estimate_for({"country": "SE", "region": "", "occupation": "93"}, ctx) is None

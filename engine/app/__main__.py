@@ -261,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
     p.set_defaults(func=cmd_localize)
 
-    p = sub.add_parser("occupation", help="Grupa zawodu ofert bez stawki (szacunek płac BFS), podwójna klasyfikacja")
+    p = sub.add_parser("occupation", help="Grupa zawodu ofert bez stawki (szacunek płac), 2 klasyfikacje")
     p.add_argument("--limit", type=int, default=500)
     p.add_argument("--country", help="tylko oferty z tego kraju (kod, np. CH)")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty do klasyfikacji")
