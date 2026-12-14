@@ -27,6 +27,7 @@ def test_exclude_title_drops_only_trainees():
         "Stage cuisine",
         "Schnupperlehren",
         "Berufserkundung Detailhandel",
+        "Spontanbewerbung Detailhandel LANDI",
     ]:
         assert EXCLUDE_TITLE.search(t), t
 

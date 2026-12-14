@@ -156,3 +156,35 @@ def test_only_basic_skips_specialists():
     assert len(JsonLdSitemapSource("jsonld_x", cfg, client=http).fetch()) == 2
     raws = JsonLdSitemapSource("jsonld_x", {**cfg, "only_basic": True}, client=http).fetch()
     assert [r.external_id for r in raws] == ["1"]
+
+
+def test_listing_pages_until_no_new_links():
+    base = "https://ohws.example.ch/cc/1/"
+    a = '<a class="job job-0" href="https://jobs.x.ch/offene-stellen/{0}/{1}">'
+    http = _FakeHttp({
+        f"{base}?offset=0": a.format("verkauf", "u1") + a.format("lager", "u2"),
+        f"{base}?offset=2": a.format("kasse", "u3"),
+        f"{base}?offset=4": a.format("kasse", "u3"),  # ostatnia strona powtarza się – koniec
+        "https://jobs.x.ch/offene-stellen/verkauf/u1": _ld("Verkäuferin Volg", "1"),
+        "https://jobs.x.ch/offene-stellen/lager/u2": _ld("Lagermitarbeiter", "2"),
+        "https://jobs.x.ch/offene-stellen/kasse/u3": _ld("Kassiererin", "3"),
+    })  # fmt: skip
+    link = r'class="job job-\d+"[^>]*href="([^"]+)"'
+    cfg = {"company": "x", "country": "CH", "countries": ["CH"],
+           "listing": {"url": base + "?offset={offset}", "link": link, "step": 2}}  # fmt: skip
+    raws = JsonLdSitemapSource("jsonld_x", cfg, client=http).fetch()
+    assert sorted(r.external_id for r in raws) == ["1", "2", "3"]
+
+
+def test_clean_title_and_city_case():
+    from app.sources.jsonld import clean_title
+
+    assert (
+        clean_title("Mitarbeiter Verkauf (w/m/d)<BR />TopShop Winznau") == "Mitarbeiter Verkauf (w/m/d) TopShop Winznau"
+    )
+    jp = {"title": "Crew", "jobLocation": [{"address": {"addressLocality": "ZUERICH", "addressCountry": "CH"}}]}
+    raw = RawJob(
+        source_slug="jsonld_t", external_id="1", url="https://x/job/1", payload={"ld": jp, "url": "https://x/job/1"}
+    )
+    j = JsonLdSitemapSource("jsonld_t", {"company": "t", "country": "CH"}).normalize(raw)
+    assert j.city == "Zuerich" and j.title == "Crew"

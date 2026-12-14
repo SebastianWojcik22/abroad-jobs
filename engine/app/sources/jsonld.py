@@ -21,10 +21,14 @@ Dodatkowo (opcjonalnie):
   najlepiej pasujący do pierwszego elementu "prefer" (np. ["/pub/de/", "/pub/1/"]); numer z grupy staje się
   identyfikatorem oferty;
 - "only_basic": true – pomijamy tytuły specjalistów (classify_segment), gdy źródło to głównie specjaliści.
+- "listing": {"url": "https://…/careercenter/123/?lang=de&offset={offset}", "link": "<regex z grupą = adres oferty>",
+  "step": 7, "max_pages": 200} – gdy pracodawca nie ma mapy ofert, a lista ofert jest stronicowana na serwerze
+  (np. Prospective). Strony listy pobieramy po kolei, aż przestaną zwracać nowe adresy.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -94,6 +98,12 @@ def salary_from_ld(base: Any) -> tuple[Decimal | None, Decimal | None, str | Non
     return lo, hi if hi and hi != lo else None, cur, per
 
 
+def clean_title(title: str) -> str:
+    """Tytuł bywa z HTML („Verkauf (w/m/d)<BR />TopShop Winznau”) – zostaje czysty tekst w jednej linii."""
+    t = re.sub(r"<[^>]+>", " ", html.unescape(title))
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def dedupe_urls(urls: list[str], job_key: str | None, prefer: list[str] | None) -> list[str]:
     """Jedna oferta = jeden adres. Bez job_key nic nie zmieniamy; adresy bez dopasowania zostają osobno."""
     if not job_key:
@@ -157,6 +167,8 @@ class JsonLdSitemapSource(AtsSource):
 
     def _sitemap_urls(self) -> list[str]:
         cfg = self.config
+        if cfg.get("listing"):
+            return self._listing_urls(cfg["listing"])
         maps = cfg.get("sitemap") or []
         maps = [maps] if isinstance(maps, str) else list(maps)
         if cfg.get("sitemaps_from_robots"):
@@ -182,6 +194,23 @@ class JsonLdSitemapSource(AtsSource):
                     log.warning("%s: mapa %s – %s", self.slug, child, e)
         return out
 
+    def _listing_urls(self, lst: dict[str, Any]) -> list[str]:
+        link = re.compile(lst["link"])
+        step, out = int(lst.get("step", 10)), []
+        for page in range(int(lst.get("max_pages", 200))):
+            url = lst["url"].format(offset=page * step, page=page + 1)
+            try:
+                page_html = self._http().get(url).text
+            except Exception as e:
+                log.warning("%s: lista %s – %s", self.slug, url, e)
+                break
+            found = [urljoin(url, m) for m in link.findall(page_html)]
+            new = [u for u in found if u not in out]
+            if not new:
+                break
+            out += new
+        return out
+
     def _country(self, jp: dict[str, Any]) -> str | None:
         locs = jp.get("jobLocation") or []
         for loc in locs if isinstance(locs, list) else [locs]:
@@ -202,13 +231,16 @@ class JsonLdSitemapSource(AtsSource):
         org = jp.get("hiringOrganization")
         employer = org.get("name") if isinstance(org, dict) else org
         desc = f"{jp.get('description') or ''}\n\n{body}".strip()
+        city = (addr.get("addressLocality") or "").strip() or None
+        if city and city.isupper():  # „ZUERICH” -> „Zuerich”
+            city = city.title()
         return self.build(
             raw,
-            title=jp.get("title") or "",
+            title=clean_title(jp.get("title") or ""),
             description_html=desc.replace("\n", "<br>"),
             employer=employer,
             country=self._country(jp) or (self.config.get("country") or "").upper(),
-            city=(addr.get("addressLocality") or "").strip() or None,
+            city=city,
             region=(addr.get("addressRegion") or "").strip() or None,
             url=raw.payload.get("url") or raw.url or "",
             published=jp.get("datePosted"),
