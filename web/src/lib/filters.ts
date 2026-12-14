@@ -20,7 +20,7 @@ export const parseCat = (v?: string): Cat | null => (CATS.includes(v as Cat) ? (
 // Sekcja „Specjaliści”: IT, inżynieria, biuro i finanse, sprzedaż i marketing, zdrowie, kierownictwo.
 export const SEGMENTS = ['basic', 'pro'] as const;
 export type Segment = (typeof SEGMENTS)[number];
-export const PRO_CATS = ['it', 'trades', 'engineering', 'office', 'sales', 'health', 'management'] as const;
+export const PRO_CATS = ['it', 'trades', 'engineering', 'office', 'sales', 'health', 'education', 'management'] as const;
 // Poziomy w sekcji „Bez doświadczenia” (fachowcy są w „Specjalistyczne” → Fachowcy).
 export const BASIC_LEVELS = ['none', 'some'] as const;
 export type ProCat = (typeof PRO_CATS)[number];

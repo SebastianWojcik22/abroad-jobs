@@ -106,3 +106,6 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 5. Losowy nocny przegląd na stronie źródła.
 
 Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Holandii, hasło zamiast tytułu, AI zmieniające stawkę, opis po niemiecku, e-mail w opisie, duplikaty), są w `engine/tests/test_absurd.py`.
+
+- **Sekcja (proste prace / specjaliści)**: o „Specjalistach” decyduje tytuł (oryginał, potem polski tytuł) albo grupa zawodu z kroku `occupation`: pierwsza cyfra 1–3 (kierownik, specjalista, technik) = Specjaliści, nawet gdy tytuł w obcym języku nie pasuje do listy słów. Liczone przy każdym `score`.
+- **Część etatu**: oferta na część etatu (harmonogram „part” w faktach) nie dostaje szacunku z urzędu statystycznego, bo ten jest dla pełnego etatu. Bez stawki i bez minimum = `no_salary`, oferta schodzi ze strony.
