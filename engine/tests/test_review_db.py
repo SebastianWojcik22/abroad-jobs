@@ -23,15 +23,28 @@ def content(desc, ok=True):
     return {"src": src_hash({"title": TITLE, "description": desc}), "pl": loc}
 
 
-def add_job(cur, h, status, *, salary=None, desc="", manual=False, check=None, url="https://ex.test/o/1", tr=None):
+def add_job(
+    cur,
+    h,
+    status,
+    *,
+    employer="Firma",
+    salary=None,
+    desc="",
+    manual=False,
+    check=None,
+    url="https://ex.test/o/1",
+    tr=None,
+):
     cur.execute(
         "insert into public.jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url,"
         " review_status, review_manual, description, salary_min, salary_currency, salary_period, check_result,"
         " content_tr, monthly_pln)"
-        " select %s, id, %s, 'Firma', 'NL', %s, %s, %s, %s, %s, %s, %s, %s, %s, case when %s then 11500 end"
+        " select %s, id, %s, %s, 'NL', %s, %s, %s, %s, %s, %s, %s, %s, %s, case when %s then 11500 end"
         " from public.sources where slug = 't_src' returning id",
         (
-            h, TITLE, url, status, manual, desc, salary, "EUR" if salary else None, "hour" if salary else None,
+            h, TITLE, employer, url, status, manual, desc, salary,
+            "EUR" if salary else None, "hour" if salary else None,
             json.dumps(check) if check else None, json.dumps(tr) if tr else None, salary is not None,
         ),
     )  # fmt: skip
@@ -61,10 +74,16 @@ def test_review_on_db(pg_conn):
         ok = add_job(
             cur, "a", "pending", salary=15.5, desc="Stawka 15,50 € brutto/h.", tr=content("Stawka 15,50 € brutto/h.")
         )
-        nosal = add_job(cur, "b", "approved")
-        manual = add_job(cur, "c", "approved", manual=True)
+        nosal = add_job(cur, "b", "approved", employer="Firma B")
+        manual = add_job(cur, "c", "approved", employer="Firma C", manual=True)
         spot = add_job(
-            cur, "d", "pending", salary=15.5, desc="Stawka 15,50 €/h", check={"fails": ["spot_salary_missing"]}
+            cur,
+            "d",
+            "pending",
+            employer="Firma D",
+            salary=15.5,
+            desc="Stawka 15,50 €/h",
+            check={"fails": ["spot_salary_missing"]},
         )
     pg_conn.commit()
 
@@ -141,3 +160,15 @@ def test_spot_check_on_db(pg_conn):
     with pg_conn.cursor() as cur:
         st, chk = status(cur, changed)
         assert st == "pending" and chk["ok"] and chk["fails"] == []
+
+
+def test_duplicate_keeps_the_copy_that_passes():
+    """Kopia bez stawki (zatwierdzona dawniej) nie może zablokować dobrej kopii tej samej oferty."""
+    from app.review import duplicate_ids
+
+    jobs = [
+        {"id": 1, "title": "Magazynier", "employer_name": "X", "country": "NL", "review_status": "approved"},
+        {"id": 2, "title": "Kopia - Magazynier", "employer_name": "X", "country": "NL", "review_status": "pending"},
+    ]
+    assert duplicate_ids(jobs) == {"2"}
+    assert duplicate_ids(jobs, ok_ids={"2"}) == {"1"}

@@ -102,11 +102,13 @@ JOB_COLS = (
 _COPY_PREFIX = re.compile(r"^(kopier|kopia|kopie|kopiera|copy(\s+of)?|kopie\s+von)\s*[-–:]\s*", re.I)
 
 
-def duplicate_ids(jobs: list[dict[str, Any]]) -> set[str]:
+def duplicate_ids(jobs: list[dict[str, Any]], ok_ids: set[str] | None = None) -> set[str]:
     """Kopie tej samej oferty (tytuł, firma, kraj, miasto): na stronie zostaje jedna.
 
-    Zostaje zatwierdzona, a z nich najnowsza; reszta dostaje kod „duplicate”.
+    Zostaje ta, która przechodzi pozostałe kontrole (ok_ids), potem zatwierdzona, potem najnowsza;
+    reszta dostaje kod „duplicate”. Inaczej kopia bez stawki blokowałaby dobrą ofertę.
     """
+    ok_ids = ok_ids or set()
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for j in jobs:
         # audyt 14.12.2026: ta sama oferta pod kilkoma linkami różni się drobiazgami w treści albo stawce
@@ -122,7 +124,13 @@ def duplicate_ids(jobs: list[dict[str, Any]]) -> set[str]:
     for g in groups.values():
         if len(g) < 2:
             continue
-        g.sort(key=lambda j: (j["review_status"] != "approved", -(j.get("published_at") or _EPOCH).timestamp()))
+        g.sort(
+            key=lambda j: (
+                str(j["id"]) not in ok_ids,
+                j["review_status"] != "approved",
+                -(j.get("published_at") or _EPOCH).timestamp(),
+            )
+        )
         out |= {str(j["id"]) for j in g[1:]}
     return out
 
@@ -151,22 +159,27 @@ def review_jobs(conn, apply: bool = True, brand_slug: str = "pl") -> ReviewResul
         ctx = load_context(cur, brand_slug)
         cur.execute(f"select {JOB_COLS} from public.jobs where review_status in ('pending', 'approved')")
         jobs = cur.fetchall()
-        dups = duplicate_ids(jobs)
-        updates: list[tuple[Any, ...]] = []
         regions: list[tuple[str, Any]] = []  # kanton z miasta (minimum kantonalne)
+        base: dict[str, list[str]] = {}
         for j in jobs:
-            res.checked += 1
             reg = region_for(j)
             if reg and reg != j.get("region"):
                 j["region"] = reg
                 regions.append((reg, j["id"]))
             fails = check_job(j, ctx)
-            if str(j["id"]) in dups:
-                fails.append("duplicate")
             # nocny przegląd nie znalazł kwoty na stronie ogłoszenia: blokada do czasu ponownego przeglądu
             prev = (j.get("check_result") or {}).get("fails") or []
             if "spot_salary_missing" in prev and j["review_status"] == "pending":
                 fails.append("spot_salary_missing")
+            base[str(j["id"])] = fails
+        ok_ids = {k for k, f in base.items() if not f}
+        dups = duplicate_ids(jobs, ok_ids)
+        updates: list[tuple[Any, ...]] = []
+        for j in jobs:
+            res.checked += 1
+            fails = base[str(j["id"])]
+            if str(j["id"]) in dups:
+                fails.append("duplicate")
             res.fails.update(fails)
             new = decide(j["review_status"], j["review_manual"], fails)
             if j["review_manual"]:
