@@ -61,4 +61,23 @@ describe('teaserPay: oferta bez stawki', () => {
     expect(p.note).toMatch(/wg urzędu statystycznego Norwegii \(SSB, 2025\)/);
     expect(p.monthly).toBe(14700);
   });
+  it('szacunek CBS (Holandia): stawka godzinowa przeliczona na miesiąc', () => {
+    const p = teaserPay(
+      {
+        ...base,
+        country: 'NL',
+        min_wage_amount: 24.7,
+        min_wage_max: 33.0,
+        min_wage_estimate: true,
+        min_wage_source: 'urzędu statystycznego Holandii (CBS, 2025)',
+        min_wage_currency: 'EUR',
+        min_wage_period: 'hour',
+      },
+      { EUR: 4.25 },
+      40,
+    );
+    expect(p.text).toMatch(/^zwykle .*zł/);
+    expect(p.note).toMatch(/Holandii \(CBS, 2025\)/);
+    expect(p.monthly).toBe(18200);
+  });
 });
