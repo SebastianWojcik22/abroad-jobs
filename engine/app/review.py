@@ -9,6 +9,7 @@ Wynik każdej oferty trafia do jobs.check_result, podsumowanie do review_runs (p
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -98,21 +99,23 @@ JOB_COLS = (
 )
 
 
+_COPY_PREFIX = re.compile(r"^(kopier|kopia|kopie|kopiera|copy(\s+of)?|kopie\s+von)\s*[-–:]\s*", re.I)
+
+
 def duplicate_ids(jobs: list[dict[str, Any]]) -> set[str]:
-    """Kopie tej samej oferty (tytuł, firma, kraj, miasto, stawka, treść): na stronie zostaje jedna.
+    """Kopie tej samej oferty (tytuł, firma, kraj, miasto): na stronie zostaje jedna.
 
     Zostaje zatwierdzona, a z nich najnowsza; reszta dostaje kod „duplicate”.
     """
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for j in jobs:
+        # audyt 14.12.2026: ta sama oferta pod kilkoma linkami różni się drobiazgami w treści albo stawce
+        # (HANOS „Orderpicker” ×3, FEBO, Migros) – klient widzi wtedy kopie; liczy się stanowisko, firma i miejsce
         key = (
-            (j.get("title") or "").strip().lower(),
+            _COPY_PREFIX.sub("", " ".join((j.get("title") or "").lower().split())),
             (j.get("employer_name") or "").strip().lower(),
             j.get("country"),
             (j.get("city") or "").strip().lower(),
-            str(j.get("salary_min")),
-            str(j.get("salary_max")),
-            hash(" ".join((j.get("description") or "").split())),
         )
         groups.setdefault(key, []).append(j)
     out: set[str] = set()

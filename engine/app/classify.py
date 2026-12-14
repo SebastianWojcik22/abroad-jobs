@@ -20,6 +20,20 @@ SPECIALIST_TITLE = RX(
     r"|pipefitter|kierowca\s+(c\+e|ce|kat\.?\s*c)|c\+e|hgv|lastebil|lastbil|truck\s+driver|operator\s+(koparki|dźwigu|dzwigu|żurawia|zurawia|suwnicy)"
     r"|crane\s+operator|kucharz|\bchef\b|\bkokk\b|\bkock\b|souschef|brygadzist|foreman|kierownik|manager|koordynator|lider"
     r"|in[żz]ynier|engineer|piel[ęe]gniar|nurse|sykepleier|fryzjer|hairdresser|nauczyciel|teacher|technik|automatyk|programista"
+    # audyt 14.12.2026 (polskie tytuły ofert z NO/SE/CH): fachowcy, którzy lądowali w „prostych pracach”
+    r"|malarz|brukarz|lutowacz|drukarz|kamieniarz|formierz|odlewnik|szlifierz|wulkanizator|piekarz|cukiernik|rzeźnik"
+    r"|masarz|barber|instalator|kranista|matros|tapicer|glazurnik|regipsiarz|blacharz|piaskarz|budowniczy\s+łodzi"
+    r"|kierowca\s+(autobusu|taksówki|ciężarówki|ciągnika|kat\.?\s*(c|d))|\bc1\b|\bce\b"
+    r"|monter\s+(instalacji|wind|okien|ścian|wentylac|klimatyz|maszyn|silnik|kadłub|szaf|urządzeń\s+chłodn|płytek)"
+    r"|operator\s+(koparek|cnc|lasera|robota\s+spawal|pras\w*\s+krawędz|wiertnicy)|stolarz|elektromonter"
+)
+# prace proste po polskim tytule: twarde wymagania (np. prawo jazdy kat. B) nie robią z nich fachowca
+SIMPLE_PL = RX(
+    r"^(sprzątacz|sprzątając|sprzątaczk|osoba\s+sprzątając|personel\s+sprzątając|pracownik\s+sprzątan|pracownik\s+sprzątając"
+    r"|sprzątanie|pokojow|magazynier|pracownik\s+magazyn|zbieracz|kompletowa|kompletator|komisjoner|pracownik\s+produkcji"
+    r"|pakowacz|pomoc\s+kuchenna|pomocnik\s+kuchenn|zmywacz|pomywacz|pracownik\s+zmywal|kasjer|pracownik\s+kasy"
+    r"|pracownik\s+sklepu|sprzedawca\s+w\s+sklepie|pracownik\s+pomocniczy|pracownik\s+sezonowy|pracownik\s+szklarni"
+    r"|zbiór|pracownik\s+rolny|pracownik\s+leśny)"
 )
 SIMPLE_TITLE = RX(
     r"magazyn|warehouse|lager(?!arbetare\s+med)|order\s*picker|kompleta|pakowa|packing|pakk|produkcj|production\s+worker"
@@ -121,21 +135,43 @@ RETAIL_TITLE = re.compile(
 )
 
 
+RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży|działu)|sprzedaż\b)", re.I)
+
+
+def _first(rules: list[tuple[str, re.Pattern[str]]], *texts: str) -> str | None:
+    for t in texts:
+        if t:
+            hit = next((name for name, rx in rules if rx.search(t)), None)
+            if hit:
+                return hit
+    return None
+
+
 def classify_full(
-    title: str, description: str | None, payload: dict[str, Any] | None = None
+    title: str, description: str | None, payload: dict[str, Any] | None = None, title_pl: str | None = None
 ) -> tuple[str, str, list[str]]:
-    """(poziom, kategoria, twarde wymagania jako krótkie etykiety)."""
+    """(poziom, kategoria, twarde wymagania jako krótkie etykiety).
+
+    title_pl: polski tytuł (title_tr) – ma go każda oferta na stronie; słowa w nim są jednolite, więc przy
+    branży i poziomie liczy się przed oryginałem (audyt 14.12.2026: obce tytuły trafiały do złych branż).
+    """
     req = extract(title, description)
     duties = duties_text(description)
     cat = (
-        next((name for name, rx in TRADE_CATEGORIES if rx.search(title)), None)
-        or next((name for name, rx in CATEGORIES if rx.search(title)), None)
+        _first(TRADE_CATEGORIES, title_pl or "", title)
+        # sprzedawca przy ladzie mięsnej to sklep, nie produkcja mięsa
+        or ("other" if title_pl and RETAIL_PL.search(title_pl) else None)
+        or _first(CATEGORIES, title_pl or "", title)
         # sprzedawca w sklepie: „sprzątanie sklepu” w obowiązkach nie robi z niego sprzątacza
         or ("other" if RETAIL_TITLE.search(title) else None)
         or next((name for name, rx in CATEGORIES if rx.search(duties)), "other")
     )
     codes = _styrk(payload)
-    if SPECIALIST_TITLE.search(title) or req.hard:
+    named_trade = bool(SPECIALIST_TITLE.search(title) or (title_pl and SPECIALIST_TITLE.search(title_pl)))
+    simple_pl = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
+    if simple_pl and not named_trade:
+        level = "some" if (req.experience or req.hard) else ("none" if req.no_experience else "some")
+    elif named_trade or req.hard:
         level = "specialist"
     elif req.no_experience and not req.experience:
         level = "none"
@@ -160,6 +196,8 @@ def classify(title: str, description: str | None, payload: dict[str, Any] | None
 # Kolejność ma znaczenie: najpierw dziedzina (IT manager -> it), na końcu ogólne kierownictwo.
 # ---------------------------------------------------------------------------------------------------------------
 _IT = (
+    r"informatyk|oprogramowania|wsparci\w*\s+it\b|\bit\s+(support|wsparcie)|systemów\s+(it|cyfrow|informatyczn)"
+    r"|architekt\w*\s+rozwiązań|platformy\s+danych|devops|"
     r"developer|entwickler|développeu|ontwikkelaar|utvikler|utvecklare|programmer|programista|programmierer|software"
     r"|devops|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
     r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|it[\s-]+(support|specialist|spezialist|admin|consultant"
@@ -195,6 +233,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         RX(
             r"\barzt|ärztin|doctor|physician|médecin|\blege\b|läkare|nurse|pflegefach|krankenpfleg|infirmi|sykepleier"
             r"|sjuksköterska|verpleegkundig|therap|apothe|pharmac|physio|zahnarzt|dentist|hebamme|midwife|psycholog"
+            r"|lekarz|piel[ęe]gniar|położn|ratownik\s+medyczn|fizjoterapeut|stomatolog|weteryn|podolog|psychiatr|terapeut"
+            r"|technik\s+medyczn|farmaceut|ordynator|overlege|\bsykepleier"
         ),
     ),
     (
@@ -202,6 +242,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         RX(
             r"ingenieur|ingénieur|engineer|ingeniør|ingenjör|konstrukteur|bauingenieur|statiker|architekt|architect"
             r"|projektingenieur|verfahrenstechn|elektroingenieur|maschinenbau|inżynier|inzynier|kosztorysant|planista"
+            r"|geotechni|projektant"
         ),
     ),
     (
@@ -209,6 +250,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         RX(
             r"\bsales\b|vertrieb|verkaufsberater|aussendienst|außendienst|key\s+account|account\s+(manager|executive)"
             r"|business\s+develop|marketing|commercial|kundenberater|conseiller\s+de\s+vente|accountmanager|selger\s+b2b"
+            r"|strateg|sprzedawca\s+(b2b|ubezpiecze|bezpośredni|usług|komunikacji)|przedstawiciel\s+handlow|agent\s+sprzedaży"
+            r"|doradca\s+[\w\s.]{0,20}sprzedaży|konsultant\w*\s+sprzedaży|menedżer\s+kont|kont\s+kluczowych"
         ),
     ),
     (
@@ -225,6 +268,15 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|handläggare|rådgiver|rådgivare|konsulent\b|kundtjänstmedarbet|kundeservicemedarbeid|kundesenter|comptable"
             r"|secrétaire|assistant\s+administratif|\banalyst\b|analityk|\bspecialist\b|specjalista|\bspezialist|księgow"
             r"|operations\s+(manager|coordinator|lead)"
+            r"|konsultant|doradca\s+(ds|administr|ubezpiecz|hr|w\s+dziale)|audytor|referendarz|prawnik|radca|counsel"
+            r"|ekonomist|asystent\s+(ds\.|ekonomiczn)|dyspozytor|kontroler\s+(eksploat|pracy)|inspektor"
+        ),
+    ),
+    (
+        "education",
+        RX(
+            r"nauczyciel|wykładowc|pedagog|lehrer|lärare|lærer|leraar|enseignant|teacher|lecturer|instruktor|trener\b"
+            r"|trainer|kursleiter"
         ),
     ),
     (
@@ -235,6 +287,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|\bceo\b|\bcfo\b|\bcoo\b|\bcto\b|geschäftsführ|filialleit|store\s+manager|shop\s+manager|daglig\s+leder"
             r"|avdelingsleder|chef\s+de\s+service|chef\s+d'équipe|gérant|prosjektleder|projektledare|projektleiter"
             r"|\w+(?<!vei)leder\b|\w*sjef\b|butikschef|enhetschef|avdelningschef|verksamhetschef|platschef|gruppchef"
+            r"|dyrektor|menedżer|kierowniczk|zastępca\s+kierownika|koordynator\s+zespołu|lider\s+zespołu|\blider\b"
         ),
     ),
 ]

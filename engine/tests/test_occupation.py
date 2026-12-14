@@ -101,3 +101,23 @@ def test_occupation_group_decides_specialist_section():
     # polski tytuł łapie fachowca, gdy oryginał nie pasuje
     seg, level, cat, _ = place("[DACH MAG] Reliability Schicht", "some", "production", None, "Technik niezawodności")
     assert (seg, level, cat) == ("pro", "specialist", "trades")
+
+
+def test_audit_14_12_placement_from_polish_title():
+    """Audyt wszystkich ofert 14.12.2026: obce tytuły w złych sekcjach/branżach – decyduje polski tytuł."""
+    from app.classify import classify_full, place
+
+    def put(pl: str) -> tuple:
+        lvl, cat, _ = classify_full("x", "", None, title_pl=pl)
+        return place("x", lvl, cat, None, pl)[:3]
+
+    assert put("Nauczyciel języka migowego") == ("pro", "specialist", "education")
+    assert put("Lekarz instytucjonalny") == ("pro", "specialist", "health")
+    assert put("Konsultant wsparcia IT (First Line)") == ("pro", "specialist", "it")
+    assert put("Kierownik restauracji") == ("pro", "specialist", "management")
+    assert put("Malarz budowlany")[0] == "pro"
+    assert put("Kierowca autobusu")[0] == "pro"
+    assert put("Sprzątacz domów")[:2] == ("basic", "some")
+    assert put("Magazynier")[0] == "basic"
+    assert put("Sprzedawca przy ladzie mięsa") == ("basic", "some", "other")
+    assert put("Asystent kuchni w przedszkolu (20%)")[2] == "hospitality"
