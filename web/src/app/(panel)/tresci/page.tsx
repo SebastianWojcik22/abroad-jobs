@@ -1,7 +1,7 @@
 import { Card, PageTitle } from '@/components/Card';
 import { CopyButton } from '@/components/CopyButton';
 import { buildPost, buildReel, categorize, CATEGORIES, type ContentJob, type CountryInfo } from '@/lib/content';
-import { getCountries, getFx } from '@/lib/jobs';
+import { getCountries, getFx, localContent, plTitle } from '@/lib/jobs';
 import { createClient } from '@/lib/supabase/server';
 import { t } from '@/lib/i18n';
 
@@ -13,7 +13,7 @@ export default async function ContentPage() {
     supabase
       .from('jobs')
       .select(
-        'id, title, description, country, city, start_date, seasonality, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, job_url, apply_url, pay_score, source:sources!jobs_primary_source_id_fkey(name)',
+        'id, title, description, country, city, start_date, seasonality, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, job_url, apply_url, pay_score, title_tr, content_tr, source:sources!jobs_primary_source_id_fkey(name)',
       )
       .eq('review_status', 'approved')
       .order('pay_score', { ascending: false, nullsFirst: false })
@@ -24,8 +24,15 @@ export default async function ContentPage() {
   ]);
   const titleTpl = tpl?.body ?? DEFAULT_TITLE;
 
-  const jobs: ContentJob[] = (rows ?? []).map((r) => ({
+  const jobs: ContentJob[] = (rows ?? []).map((r) => {
+    const lc = localContent(r);
+    const items = (k: string) => lc?.sections.find((x) => x.k === k)?.items ?? [];
+    return {
     ...r,
+    title_pl: plTitle(r),
+    summary_pl: lc?.summary ?? null,
+    duties_pl: items('duties'),
+    offer_pl: items('offer'),
     salary: {
       min: r.salary_min != null ? Number(r.salary_min) : null,
       max: r.salary_max != null ? Number(r.salary_max) : null,
@@ -35,7 +42,8 @@ export default async function ContentPage() {
     },
     source_name: (r.source as { name?: string } | null)?.name ?? null,
     pay_score: r.pay_score != null ? Number(r.pay_score) : null,
-  }));
+    };
+  });
   const ctry = (code: string): CountryInfo | undefined => countries[code];
   const posts = new Map(jobs.map((j) => [j.id, buildPost(j, ctry(j.country), fx.rates, fx.date, titleTpl)]));
   const reels = jobs
