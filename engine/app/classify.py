@@ -174,6 +174,31 @@ def required_skill(requirements: list[str] | None) -> bool:
     return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
+_WORDS = {"dwóch": 2, "dwu": 2, "trzech": 3, "trzy": 3, "czterech": 4, "pięciu": 5, "pięć": 5, "sześciu": 6}
+_YEARS = re.compile(
+    r"(\d+(?:[.,]\d)?|dwóch|dwu|trzech|trzy|czterech|pięciu|pięć|sześciu)(?:\s*[–-]\s*\d+)?\s*(?:\+\s*)?"
+    r"(?:lat|lata|roku|rok)\b",
+    re.I,
+)
+
+
+def required_years(requirements: list[str] | None) -> float:
+    """Lata doświadczenia wymagane jako warunek (dolna granica zakresu; 0 = brak albo tylko atut)."""
+    best = 0.0
+    for r in requirements or []:
+        if not _REQ_EXP.search(r) or _OPTIONAL.search(r):
+            continue
+        for m in _YEARS.finditer(r):
+            raw = m.group(1).lower()
+            n = _WORDS.get(raw) or float(raw.replace(",", "."))
+            if n <= 40:
+                best = max(best, n)
+    return best
+
+
+SENIOR_YEARS = 5  # od tylu lat wymaganego doświadczenia oferta jest dla fachowców (audyt 14.12)
+
+
 # ogólne nazwy prostych stanowisk – wymagania (prawo jazdy, karta) nie robią z nich fachowca
 GENERIC_PL = re.compile(
     r"^(pracownik|osoba|młodszy|wszechstronny|odpowiedzialn\w*\s+za|recepcjonist|agent\s+obsługi|pomocnik|pomoc)\b",

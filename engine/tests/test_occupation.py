@@ -235,3 +235,24 @@ def test_audit_14_12_machining_is_not_it_and_nordic_titles_are_foreign():
     assert "title_foreign" in title_issues("Servitor w restauracji włoskiej")
     assert "title_foreign" in title_issues("Tekniker IT (junior)")
     assert "title_foreign" not in title_issues("Technik IT")
+
+
+def test_audit_14_12_required_years_make_specialist():
+    """„Co najmniej 8 lat doświadczenia” to nie „Z przyuczeniem”; „mile widziane 2–3 lata” to tylko atut."""
+    from app.classify import SENIOR_YEARS, required_years
+    from app.scoring import reclassify
+
+    assert required_years(["Co najmniej 8 lat doświadczenia w usługach profesjonalnych"]) == 8
+    assert required_years(["Mile widziane: 2–3 lata doświadczenia w sprzątaniu"]) == 0
+    assert required_years(["Wymagane wcześniejsze doświadczenie: 2-3 lata"]) == 2
+    assert required_years(["Prawo jazdy kat. B od 3 lat"]) == 0
+    assert SENIOR_YEARS == 5
+    req = {"k": "requirements", "items": ["Co najmniej 7 lat doświadczenia w prowadzeniu projektów"]}
+    j = {
+        "title": "Pracownik biura",
+        "description": "Praca w biurze.",
+        "content_tr": {"pl": {"check": {"ok": True}, "sections": [req]}},
+    }
+    assert reclassify(j)[0] == "specialist"
+    j["content_tr"]["pl"]["check"]["ok"] = False
+    assert reclassify(j)[0] != "specialist"
