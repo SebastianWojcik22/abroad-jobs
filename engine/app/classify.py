@@ -255,17 +255,58 @@ def classify_segment(title: str) -> tuple[str, str | None, str | None]:
     return "basic", None, None
 
 
-def place(title: str, level: str | None, category: str | None) -> tuple[str, str | None, str | None, str | None]:
+# Grupa zawodu z oficjalnej statystyki płac (app.occupation; CH-ISCO-19, STYRK-08, SSYK 2012 – pierwsza cyfra = wielka
+# grupa ISCO): 1 kierownicy, 2 specjaliści, 3 technicy -> sekcja „Specjaliści”, nawet gdy tytuł w obcym języku
+# nie pasuje do słów z PRO_CATEGORIES (np. „Gebärdensprachlehrer/in”).
+_OCC_PRO = {
+    "1": "management",
+    "21": "engineering",
+    "31": "engineering",
+    "22": "health",
+    "32": "health",
+    "25": "it",
+    "35": "it",
+    "23": "education",
+    "26": "education",
+    "34": "education",
+    "24": "office",
+    "33": "office",
+}
+
+
+def occupation_pro(occupation: str | None) -> str | None:
+    """Kategoria specjalisty z grupy zawodu (kierownik, specjalista, technik); None dla grup 4–9."""
+    occ = (occupation or "").strip()
+    if not occ or occ[0] not in "123":
+        return None
+    return _OCC_PRO.get(occ[:2]) or _OCC_PRO.get(occ[0]) or "office"
+
+
+def place(
+    title: str,
+    level: str | None,
+    category: str | None,
+    occupation: str | None = None,
+    title_pl: str | None = None,
+) -> tuple[str, str | None, str | None, str | None]:
     """Ostateczna sekcja oferty: (sekcja, poziom, kategoria, podkategoria).
 
-    - specjaliści po tytule (IT, biuro, kierownictwo…) -> 'pro' z własną kategorią,
+    - specjaliści po tytule (IT, biuro, kierownictwo…; oryginał, potem polski tytuł) -> 'pro' z własną kategorią,
+    - grupa zawodu 1–3 (kierownik, specjalista, technik) z app.occupation -> 'pro',
     - fachowcy (poziom 'specialist': spawacz, elektryk, kierowca C+E…) -> 'pro', kategoria 'trades',
       a podkategoria = branża (budowa, produkcja, transport…),
     - reszta (bez doświadczenia, z przyuczeniem) -> 'basic'.
     """
     _, pro_cat, sub = classify_segment(title)
+    if not pro_cat and title_pl:
+        _, pro_cat, sub = classify_segment(title_pl)  # polski tytuł łapie obce nazwy stanowisk („Leiter” -> kierownik)
     if pro_cat:
         return "pro", "specialist", pro_cat, sub
+    if level != "specialist" and title_pl and SPECIALIST_TITLE.search(title_pl):
+        level = "specialist"  # fachowiec po polskim tytule („Technik…”, „Monter urządzeń chłodniczych”)
+    occ_cat = occupation_pro(occupation)
+    if occ_cat:
+        return "pro", "specialist", occ_cat, "dev" if occ_cat == "it" else None
     if level == "specialist":
         return "pro", "specialist", "trades", category or "other"
     return "basic", level, category, None

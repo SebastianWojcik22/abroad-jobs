@@ -81,3 +81,23 @@ def test_three_digit_codes_and_country_list_only():
     assert out == {"a": "911"}
     assert "911: Städare" in client.systems[0] and "Reinigungspersonal" not in client.systems[0]
     assert "CH-ISCO" not in client.systems[0]
+
+
+def test_part_time_gets_no_full_time_estimate():
+    job = {"country": "CH", "region": "ZH", "occupation": "93", "facts": {"schedule": [{"k": "part"}]}}
+    assert estimate_for(job, CTX) is None
+    job["facts"] = {"schedule": [{"k": "full"}]}
+    assert estimate_for(job, CTX)[0] == Decimal("4929")
+
+
+def test_occupation_group_decides_specialist_section():
+    from app.classify import place
+
+    # niemiecki tytuł bez słów z listy, ale grupa 23 (nauczyciele) -> Specjaliści
+    assert place("Gebärdensprachlehrer/in", "some", "other", "23")[:3] == ("pro", "specialist", "education")
+    assert place("Teamleiter Blumen", "some", "other", "14")[0] == "pro"
+    assert place("Städare", "none", "cleaning", "911")[0] == "basic"
+    assert place("Städare", "none", "cleaning", None)[0] == "basic"
+    # polski tytuł łapie fachowca, gdy oryginał nie pasuje
+    seg, level, cat, _ = place("[DACH MAG] Reliability Schicht", "some", "production", None, "Technik niezawodności")
+    assert (seg, level, cat) == ("pro", "specialist", "trades")

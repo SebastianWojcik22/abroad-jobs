@@ -222,11 +222,17 @@ def min_wage_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, str, 
     return ctx.min_wages.get(key)
 
 
+def part_time(job: dict[str, Any]) -> bool:
+    """Oferta na część etatu (fakty z ogłoszenia: harmonogram „part”)."""
+    sched = (job.get("facts") or {}).get("schedule") or []
+    return any(isinstance(x, dict) and x.get("k") == "part" for x in sched)
+
+
 def estimate_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, Decimal, str, str] | None:
     """Szacunek dla oferty z ustaloną grupą zawodu (app.occupation): region oferty, potem cały kraj."""
     occ = job.get("occupation")
-    if not occ:
-        return None
+    if not occ or part_time(job):
+        return None  # szacunek jest dla pełnego etatu – przy części etatu zawyżałby zarobki
     country = job.get("country") or ""
     return ctx.wage_estimates.get((country, job.get("region") or "", occ)) or ctx.wage_estimates.get((country, "", occ))
 

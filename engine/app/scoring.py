@@ -171,7 +171,9 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             hpw = hours.get(j["country"], Decimal(40))
             val = monthly_value(j, rate, hpw, th) if rate else None
             level, cat, reqs = reclassify(j)
-            segment, level, cat, sub = place(j["title"], level, cat)
+            tr = j.get("title_tr") or {}
+            title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+            segment, level, cat, sub = place(j["title"], level, cat, j.get("occupation"), title_pl)
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
                 " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s, facts = %s,"

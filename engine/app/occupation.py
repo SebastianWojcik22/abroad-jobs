@@ -120,7 +120,7 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str 
     from app.localize import CONTENT_FAILS
     from app.regions import region_for
     from app.review import JOB_COLS, load_context
-    from app.verify import check_job, min_wage_for
+    from app.verify import check_job, min_wage_for, part_time
 
     ctx = load_context(cur)
     cur.execute(
@@ -133,7 +133,7 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str 
     for j in cur.fetchall():
         j["region"] = j.get("region") or region_for(j)  # kanton liczy też kontrola; tu przed jej zapisem
         chk = j.get("occupation_check") or {}
-        if chk.get("attempts", 0) >= MAX_ATTEMPTS or j["review_manual"] or min_wage_for(j, ctx):
+        if chk.get("attempts", 0) >= MAX_ATTEMPTS or j["review_manual"] or min_wage_for(j, ctx) or part_time(j):
             continue
         other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS and f != "no_salary"]
         if not other:
