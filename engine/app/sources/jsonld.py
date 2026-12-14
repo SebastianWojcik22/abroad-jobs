@@ -11,6 +11,16 @@ Stawka tylko z baseSalary (gdy podana kwota) albo z opisu oferty – nic nie dop
 config: {"adapter": "jsonld_sitemap", "company": "migros", "sitemap": "https://…/jobs-sitemap.xml",
          "url_include": "/job/", "country": "CH", "countries": ["CH"], "employer": "(opcjonalnie)",
          "body_start": ["Was Sie bewegen"], "body_end": ["Was wir Ihnen bieten"], "max_jobs": 300, "delay_s": 1}
+
+Dodatkowo (opcjonalnie):
+- "sitemap" może być listą adresów; indeks map (<sitemapindex>) rozwijamy o jeden poziom
+  ("sitemap_include": regex, które mapy z indeksu brać);
+- "sitemaps_from_robots": "https://…/robots.txt" – mapy z linii „Sitemap:” w robots.txt (np. refline:
+  jedna wspólna platforma wielu pracodawców);
+- "job_key": regex z jedną grupą = ta sama oferta pod kilkoma adresami (wersje językowe); zostaje jeden adres,
+  najlepiej pasujący do pierwszego elementu "prefer" (np. ["/pub/de/", "/pub/1/"]); numer z grupy staje się
+  identyfikatorem oferty;
+- "only_basic": true – pomijamy tytuły specjalistów (classify_segment), gdy źródło to głównie specjaliści.
 """
 
 from __future__ import annotations
@@ -20,8 +30,9 @@ import logging
 import re
 from decimal import Decimal
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
+from app.classify import classify_segment
 from app.sources.ats import AtsSource, _dec
 from app.sources.base import NormalizedJob, RawJob
 from app.sources.registry import register
@@ -30,6 +41,7 @@ from app.sources.text import html_to_text, trim_text
 log = logging.getLogger(__name__)
 
 _LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
+_SITEMAP_LINE = re.compile(r"^\s*sitemap:\s*(\S+)", re.I | re.M)
 _LD = re.compile(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
 _BODY = re.compile(r"<body[^>]*>(.*)</body>", re.S | re.I)
 _PERIOD = {"HOUR": "hour", "DAY": "day", "WEEK": "week", "MONTH": "month", "YEAR": "year"}
@@ -82,19 +94,36 @@ def salary_from_ld(base: Any) -> tuple[Decimal | None, Decimal | None, str | Non
     return lo, hi if hi and hi != lo else None, cur, per
 
 
+def dedupe_urls(urls: list[str], job_key: str | None, prefer: list[str] | None) -> list[str]:
+    """Jedna oferta = jeden adres. Bez job_key nic nie zmieniamy; adresy bez dopasowania zostają osobno."""
+    if not job_key:
+        return urls
+    rx = re.compile(job_key)
+    prefer = prefer or []
+
+    def rank(u: str) -> int:
+        return next((i for i, p in enumerate(prefer) if p in u), len(prefer))
+
+    best: dict[str, str] = {}
+    for u in urls:
+        m = rx.search(u)
+        key = m.group(1) if m else u
+        if key not in best or rank(u) < rank(best[key]):
+            best[key] = u
+    return list(best.values())
+
+
 @register
 class JsonLdSitemapSource(AtsSource):
     kind = "jsonld_sitemap"
 
     def fetch(self) -> list[RawJob]:
         cfg = self.config
-        sitemap = cfg.get("sitemap")
-        if not sitemap:
-            raise ValueError(f"{self.slug}: brak config.sitemap")
         include = re.compile(cfg.get("url_include") or ".")
-        urls = [u for u in _LOC.findall(self._http().get(sitemap).text) if include.search(u)]
-        urls = list(dict.fromkeys(urls))
+        urls = [u for u in self._sitemap_urls() if include.search(u)]
+        urls = dedupe_urls(list(dict.fromkeys(urls)), cfg.get("job_key"), cfg.get("prefer"))
         country = (cfg.get("country") or "").upper() or None
+        key_rx = re.compile(cfg["job_key"]) if cfg.get("job_key") else None
         cand = [u for u in urls if self.wanted(slug_text(u) or "x", country)]
         cand = cand[: int(cfg.get("max_jobs", 300))]
         out = []
@@ -107,6 +136,8 @@ class JsonLdSitemapSource(AtsSource):
             jp = find_job_posting(page)
             if not jp or not self.wanted(jp.get("title") or "", self._country(jp) or country):
                 continue
+            if cfg.get("only_basic") and classify_segment(jp.get("title") or "")[0] == "pro":
+                continue  # źródło z przewagą specjalistów: bierzemy tylko proste prace
             body = ""
             if cfg.get("body_start") or cfg.get("body_end"):
                 m = _BODY.search(page)
@@ -116,10 +147,39 @@ class JsonLdSitemapSource(AtsSource):
                 body = trim_text(text, cfg.get("body_start"), cfg.get("body_end")) if text else ""
             ident = jp.get("identifier")
             ext = (ident.get("value") if isinstance(ident, dict) else ident) or u
+            if key_rx and (km := key_rx.search(u)):  # numer oferty bywa unikalny tylko w obrębie firmy
+                ext = km.group(1)
             out.append(RawJob(source_slug=self.slug, external_id=str(ext), url=u,
                               payload={"ld": jp, "body": body[:15000], "url": u},
                               hash_fields=["ld", "body"]))  # fmt: skip
         log.info("JSON-LD %s: %d adresów, %d kandydatów, %d ofert", self.company, len(urls), len(cand), len(out))
+        return out
+
+    def _sitemap_urls(self) -> list[str]:
+        cfg = self.config
+        maps = cfg.get("sitemap") or []
+        maps = [maps] if isinstance(maps, str) else list(maps)
+        if cfg.get("sitemaps_from_robots"):
+            maps += _SITEMAP_LINE.findall(self._http().get(cfg["sitemaps_from_robots"]).text)
+        if not maps:
+            raise ValueError(f"{self.slug}: brak config.sitemap ani config.sitemaps_from_robots")
+        child_rx = re.compile(cfg.get("sitemap_include") or ".")
+        out: list[str] = []
+        for sm in dict.fromkeys(maps):
+            try:
+                xml = self._http().get(sm).text
+            except Exception as e:  # jedna mapa nie może zatrzymać całego źródła
+                log.warning("%s: mapa %s – %s", self.slug, sm, e)
+                continue
+            locs = [urljoin(sm, u) for u in _LOC.findall(xml)]
+            if "<sitemapindex" not in xml:
+                out += locs
+                continue
+            for child in (u for u in locs if child_rx.search(u)):
+                try:
+                    out += [urljoin(child, u) for u in _LOC.findall(self._http().get(child).text)]
+                except Exception as e:
+                    log.warning("%s: mapa %s – %s", self.slug, child, e)
         return out
 
     def _country(self, jp: dict[str, Any]) -> str | None:

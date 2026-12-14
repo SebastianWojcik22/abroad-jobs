@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 from app.sources.ats import _contract
@@ -85,3 +86,73 @@ def test_salary_range_with_em_dash_and_newlines():
     assert s and s.min == 61100 and s.max == 96600 and s.period == "year"
     s = parse_salary("Pay Range:\n€5.507\n—\n€6.884 EUR")
     assert s and s.min == 5507 and s.max == 6884 and s.period == "month"
+
+
+class _Resp:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+class _FakeHttp:
+    def __init__(self, pages: dict[str, str]) -> None:
+        self.pages, self.calls = pages, []
+
+    def get(self, url: str) -> _Resp:
+        self.calls.append(url)
+        return _Resp(self.pages[url])
+
+
+def _ld(title: str, ident: str, country: str = "CH") -> str:
+    ld = {"@type": "JobPosting", "title": title, "identifier": {"value": ident},
+          "jobLocation": {"address": {"addressLocality": "Aarau", "addressCountry": country}}}  # fmt: skip
+    return f'<script type="application/ld+json">{json.dumps(ld)}</script>'
+
+
+def test_dedupe_urls_prefers_german_version():
+    from app.sources.jsonld import dedupe_urls
+
+    urls = [
+        "https://apply.refline.ch/1/0001/pub/1/index.html",
+        "https://apply.refline.ch/1/0001/pub/de/index.html",
+        "https://apply.refline.ch/1/0002/pub/fr/index.html",
+    ]
+    out = dedupe_urls(urls, r"refline\.ch/(\d+/\d+)/", ["/pub/de/", "/pub/1/"])
+    assert out == [
+        "https://apply.refline.ch/1/0001/pub/de/index.html",
+        "https://apply.refline.ch/1/0002/pub/fr/index.html",
+    ]
+    assert dedupe_urls(urls, None, None) == urls
+
+
+def test_sitemaps_from_robots_and_index():
+    base = "https://apply.refline.ch"
+    http = _FakeHttp({
+        f"{base}/robots.txt": f"User-Agent: *\nSitemap: {base}/a/sitemap.xml\nSitemap: {base}/b/sitemap.xml\n",
+        f"{base}/a/sitemap.xml": f"<urlset><url><loc>{base}/1/0001/pub/1/index.html</loc></url>"
+                                 f"<url><loc>{base}/1/0001/pub/de/index.html</loc></url></urlset>",
+        f"{base}/b/sitemap.xml": "<sitemapindex><sitemap><loc>jobs.xml</loc></sitemap></sitemapindex>",
+        f"{base}/b/jobs.xml": f"<urlset><url><loc>{base}/2/0005/pub/de/index.html</loc></url>"
+                              f"<url><loc>{base}/3/0009/pub/de/index.html</loc></url></urlset>",
+        f"{base}/1/0001/pub/de/index.html": _ld("Mitarbeiter:in Hauswirtschaft 80%", "0001"),
+        f"{base}/2/0005/pub/de/index.html": _ld("Lagermitarbeiter (m/w/d)", "0005"),
+        f"{base}/3/0009/pub/de/index.html": _ld("Produktionsmitarbeiter", "0009", "DE"),
+    })  # fmt: skip
+    s = JsonLdSitemapSource("jsonld_refline", {
+        "company": "refline", "sitemaps_from_robots": f"{base}/robots.txt", "country": "CH", "countries": ["CH"],
+        "job_key": r"refline\.ch/(\d+/\d+)/", "prefer": ["/pub/de/", "/pub/1/"]}, client=http)  # fmt: skip
+    raws = s.fetch()
+    assert sorted(r.external_id for r in raws) == ["1/0001", "2/0005"]  # DE odpada, wersja /pub/1/ nie jest pobierana
+    assert f"{base}/1/0001/pub/1/index.html" not in http.calls
+
+
+def test_only_basic_skips_specialists():
+    base = "https://x.ch"
+    http = _FakeHttp({
+        f"{base}/sitemap.xml": f"<urlset><url><loc>{base}/job/1</loc></url><url><loc>{base}/job/2</loc></url></urlset>",
+        f"{base}/job/1": _ld("Mitarbeiter:in Kommissionierung 100%", "1"),
+        f"{base}/job/2": _ld("Senior Fachspezialist:in Finanzbuchhaltung", "2"),
+    })  # fmt: skip
+    cfg = {"company": "x", "sitemap": f"{base}/sitemap.xml", "country": "CH", "countries": ["CH"]}
+    assert len(JsonLdSitemapSource("jsonld_x", cfg, client=http).fetch()) == 2
+    raws = JsonLdSitemapSource("jsonld_x", {**cfg, "only_basic": True}, client=http).fetch()
+    assert [r.external_id for r in raws] == ["1"]

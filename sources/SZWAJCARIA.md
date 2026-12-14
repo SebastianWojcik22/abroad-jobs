@@ -19,6 +19,8 @@ Stan: 2026-12-08. W bazie są tylko 2 oferty z CH (Gastamo).
 | jobs.ch, jobup.ch, Indeed CH | ❌ regulamin zabrania pobierania | |
 | Strony kariery hoteli i firm (Sunstar, Bürgenstock, Andermatt, Aldi Suisse) | 🔍 sprawdzone | Brak otwartych feedów (Umantis, SuccessFactors, bez danych JobPosting). Do ręcznego dodawania przez „Dodaj ofertę ręcznie”. |
 | Gastamo (KRAZ) | ✅ działa | Pojedyncze oferty CH. |
+| Lidl Schweiz, refline (ok. 120 firm), The Living Circle, Tenz | ✅ od 2026-12-14 | Strony kariery z danymi JobPosting / Personio. Szczegóły w `sources/README.md`. |
+| Agrimpuls (projekt EURES, rolnictwo) | 🤝 partner | Pośredniczy w pracy sezonowej na farmach w CH. Kontakt partnerski, bez pobierania automatem. |
 
 ## Wniosek do SECO (do wysłania przez właściciela)
 

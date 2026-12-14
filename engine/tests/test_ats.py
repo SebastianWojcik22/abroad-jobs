@@ -19,7 +19,15 @@ def client():
 def test_exclude_title_drops_only_trainees():
     for t in ["Küchenhilfe (m/w/d)", "Store Manager", "IT Support", "Receptionist", "Sales Advisor", "Chef de Partie"]:
         assert not EXCLUDE_TITLE.search(t), t
-    for t in ["Werkstudent Lager", "Lernende/r Detailhandel", "Praktikum Marketing", "Trainee", "Stage cuisine"]:
+    for t in [
+        "Werkstudent Lager",
+        "Lernende/r Detailhandel",
+        "Praktikum Marketing",
+        "Trainee",
+        "Stage cuisine",
+        "Schnupperlehren",
+        "Berufserkundung Detailhandel",
+    ]:
         assert EXCLUDE_TITLE.search(t), t
 
 
