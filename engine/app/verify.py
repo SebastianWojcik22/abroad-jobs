@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.fx.convert import to_monthly
-from app.lang import needs_translation, pl_title, title_issues
+from app.lang import needs_translation, pl_title, title_issues, untranslated_head
 from app.localize import content_for, content_status, draft_issues
 from app.sources.text import benefit_context, fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
@@ -296,6 +296,8 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("no_pl_title")
     elif title:  # tytuł, który zobaczy klient: nazwa stanowiska, po polsku, bez krzyku i stawki
         fails += title_issues(pl_title(job) or title)
+        if pl_title(job) and untranslated_head(pl_title(job), title) and "title_foreign" not in fails:
+            fails.append("title_foreign")  # „Butikschef”, „Overlege w onkologii” – stanowisko nieprzetłumaczone
     if "job_url" in job or "apply_url" in job:
         if not (job.get("apply_url") or job.get("job_url")):
             fails.append("no_link")

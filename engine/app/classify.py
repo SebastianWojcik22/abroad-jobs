@@ -22,7 +22,7 @@ SPECIALIST_TITLE = RX(
     r"|in[żz]ynier|engineer|piel[ęe]gniar|nurse|sykepleier|fryzjer|hairdresser|nauczyciel|teacher|technik|automatyk|programista"
     # audyt 14.12.2026 (polskie tytuły ofert z NO/SE/CH): fachowcy, którzy lądowali w „prostych pracach”
     r"|malarz|brukarz|lutowacz|drukarz|kamieniarz|formierz|odlewnik|szlifierz|wulkanizator|piekarz|cukiernik|rzeźnik"
-    r"|masarz|barber|instalator|kranista|matros|tapicer|glazurnik|regipsiarz|blacharz|piaskarz|budowniczy\s+łodzi"
+    r"|masarz|barber|instalator|kranista|matros|tapicer|tapeciar|glazurnik|regipsiarz|blacharz|piaskarz|budowniczy\s+łodzi"
     r"|kierowca\s+(autobusu|taksówki|ciężarówki|ciągnika|kat\.?\s*(c|d))|\bc1\b|\bce\b"
     r"|monter\s+(instalacji|wind|okien|ścian|wentylac|klimatyz|maszyn|silnik|kadłub|szaf|urządzeń\s+chłodn|płytek)"
     r"|operator\s+(koparek|cnc|lasera|robota\s+spawal|pras\w*\s+krawędz|wiertnicy)|stolarz|elektromonter"
@@ -148,6 +148,24 @@ RETAIL_TITLE = re.compile(
 
 
 RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży)|sprzedaż\b)|\bna\s+kasie\b", re.I)
+
+
+# --- doświadczenie i kwalifikacje z polskich wymagań (opis po dwóch kontrolach AI) – audyt 14.12.2026:
+# poziom liczony z obcego opisu dawał „Bez doświadczenia” ofertom z „kilkuletnim doświadczeniem” albo uprawnieniami.
+_OPTIONAL = RX(
+    r"atut|mile\s+widzian|pożądan|nie\s+(jest\s+)?wymag|nie\s+wymóg|preferowan|dodatkow|zaletą|\bplus\b"
+    r"|zostaniesz\s+przeszkolon|przeszkolimy|zapewniamy\s+szkoleni|jeśli\s+(ich\s+)?nie\s+masz|nie\s+jest\s+konieczn"
+)
+_REQ_EXP = RX(r"do[śs]wiadczeni")
+_REQ_QUAL = RX(
+    r"uprawnie|certyfikat|licencj|świadectw\w*\s+czeladnicz|dyplom|wykształceni\w*\s+(zawodow|techniczn|kierunkow|wyższ|mbo)"
+    r"|prawo\s+jazdy\s+kat\w*\.?\s*(c|d|ce|c\+e|c1|d1)\b|karta\s+wózkow|\bvca\b|\badr\b"
+)
+
+
+def required_skill(requirements: list[str] | None) -> bool:
+    """Czy wymagania (po polsku) żądają doświadczenia albo kwalifikacji – nie jako atut, tylko jako warunek."""
+    return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
 HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
@@ -367,8 +385,12 @@ def place(
       a podkategoria = branża (budowa, produkcja, transport…),
     - reszta (bez doświadczenia, z przyuczeniem) -> 'basic'.
     """
-    _, pro_cat, sub = classify_segment(title)
-    if not pro_cat and title_pl:
+    simple = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
+    named = bool(title_pl and SPECIALIST_TITLE.search(title_pl))
+    _, pro_cat, sub = (None, None, None) if simple else classify_segment(title)
+    if pro_cat == "office" and named:
+        pro_cat = None  # „Praca tapeciarz specjalista…”: zawód z nazwy, nie biuro (audyt 14.12)
+    if not pro_cat and title_pl and not simple:
         _, pro_cat, sub = classify_segment(title_pl)  # polski tytuł łapie obce nazwy stanowisk („Leiter” -> kierownik)
     if pro_cat:
         return "pro", "specialist", pro_cat, sub

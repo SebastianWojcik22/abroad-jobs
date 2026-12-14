@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.classify import classify_full, place
+from app.classify import classify_full, place, required_skill
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 from app.verify import salary_quote
@@ -108,6 +108,14 @@ def quality_score(job: dict[str, Any]) -> Decimal:
     return min(Decimal(1), s).quantize(Decimal("0.001"))
 
 
+def verified_requirements(j: dict) -> list[str]:
+    """Wymagania z polskiego opisu, który przeszedł kontrolę (content_tr.pl)."""
+    loc = (j.get("content_tr") or {}).get("pl") or {}
+    if not (loc.get("check") or {}).get("ok"):
+        return []
+    return [i for s in loc.get("sections") or [] if s.get("k") == "requirements" for i in s.get("items") or []]
+
+
 def reclassify(j: dict) -> tuple[str, str, list[str]]:
     """Klasyfikacja aktywnej oferty z bazy. Źródła z własnym kodem zawodu (Le Forem/DIMECO) zachowują swoją
     kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist)."""
@@ -116,6 +124,8 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
     level, cat, reqs = classify_full(
         j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
     )
+    if level == "none" and required_skill(verified_requirements(j)):
+        level = "some"  # polskie wymagania (po kontroli AI) żądają doświadczenia albo uprawnień
     if j.get("dimeco") and j.get("experience_level"):
         keep = "specialist" if level == "specialist" and reqs else j["experience_level"]
         return keep, j.get("category") or cat, reqs

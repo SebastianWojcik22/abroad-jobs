@@ -114,6 +114,29 @@ def foreign_words(text: str, skip_parens: bool = False) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+# polskie nazwy zawodów, które brzmią tak samo jak w innych językach („Operator CNC”, „Barista”)
+_SAME_IN_PL = frozenset(
+    "operator barista barman architekt konsultant technik monter mechanik elektryk dyspozytor instruktor trener "
+    "koordynator specjalista analityk kontroler asystent agent broker steward kelner magazynier projektant "
+    "programista administrator inspektor fizjoterapeuta logistyk kierownik dyrektor".split()
+)
+
+
+def untranslated_head(pl_title_text: str, original: str) -> str | None:
+    """Pierwsze słowo „polskiego” tytułu przepisane z obcego oryginału („Butikschef”, „Sykepleier w …”).
+
+    Audyt 14.12.2026: lista obcych słów nie łapie każdego zawodu; to łapie każde nieprzetłumaczone stanowisko.
+    """
+    words = _WORD.findall(pl_title_text or "")
+    if not words or title_is_polish(original or "", None):
+        return None
+    head = words[0]
+    if len(head) < 5 or head.lower() in _SAME_IN_PL or _PL_LETTERS.search(head):
+        return None
+    orig = {w.lower() for w in _WORD.findall(original or "")}
+    return head if head.lower() in orig else None
+
+
 def title_issues(title: str) -> list[str]:
     """Kody problemów tytułu widocznego dla klienta (puste = OK).
 
