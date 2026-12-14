@@ -1,5 +1,6 @@
 import copy
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -22,6 +23,9 @@ def simple_entry(uuid: str):
     e["ad_content"]["title"] = "Renholder hotell"
     e["ad_content"]["categoryList"] = [{"categoryType": "STYRK08", "code": "9112", "name": "Renholdere"}]
     e["ad_content"]["description"] = "<p>Lønn 210 kr per time. Gratis bolig. Ingen erfaring nødvendig.</p>"
+    # termin z fixture minął 13.12.2026 – oferta wygasałaby od razu (expire_past_deadline), więc zawsze za 30 dni
+    due = (date.today() + timedelta(days=30)).isoformat()
+    e["ad_content"]["applicationDue"], e["ad_content"]["expires"] = f"{due}T00:00:00", f"{due}T00:00:00+01:00"
     return e
 
 
