@@ -22,6 +22,9 @@ def simple_entry(uuid: str):
     e["ad_content"]["title"] = "Renholder hotell"
     e["ad_content"]["categoryList"] = [{"categoryType": "STYRK08", "code": "9112", "name": "Renholdere"}]
     e["ad_content"]["description"] = "<p>Lønn 210 kr per time. Gratis bolig. Ingen erfaring nødvendig.</p>"
+    # termin w przyszłości, inaczej expire_past_deadline wygasza ofertę i test zależy od dzisiejszej daty
+    e["ad_content"]["expires"] = "2099-12-31T00:00:00+01:00"
+    e["ad_content"]["applicationDue"] = "2099-12-31T00:00:00"
     return e
 
 

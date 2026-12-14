@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import signal
 import sys
 
 from app.config import Settings
@@ -42,6 +43,9 @@ def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     from app.pipeline import run_ingest
     from app.scoring import score_jobs
 
+    # Anulowanie w GitHub Actions: SIGINT, potem SIGTERM. Zamieniamy SIGTERM na SystemExit, żeby run_ingest
+    # zdążył zapisać przebieg jako 'failed' zamiast zostawić go na zawsze jako 'running'.
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
     with connect(settings) as conn:
         res = run_ingest(conn, [args.source] if args.source else None, trigger=args.trigger)
         scored = score_jobs(conn)
