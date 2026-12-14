@@ -282,6 +282,20 @@ def test_audit_14_12_verified_polish_requirements_decide_experience():
     assert not required_experience(["Doświadczenie w obróbce blach – atut; możliwe przeszkolenie."])
     assert required_experience(["Wymagane doświadczenie w sprzątaniu; prawo jazdy mile widziane"])
     assert required_experience(["Doświadczenie na ww. stanowisku"])
+    assert not required_experience(["Doświadczenie w mopowaniu jest dużym plusem"])
+    assert not required_experience(["Pierwsze doświadczenie w kuchni jest plusem, ale nie wymogiem"])
+    assert not required_experience(["Brak doświadczenia nie wyklucza – pracodawca zapewnia szkolenie"])
+    assert not required_experience(["Pracownicy środowiskowi (bez wykształcenia), najlepiej z doświadczeniem"])
+    for soft in (
+        "Nie trzeba doświadczenia, wszystkiego nauczymy",
+        "Doświadczenie nie jest potrzebne",
+        "Najlepiej doświadczenie w kuchni, obsłudze lub cateringu",
+        "Doświadczenie z rybami lub chęć nauki tego fachu",
+        "Doświadczenie i fachowa wiedza przydatne w doradztwie",
+        "Pracodawca prosi o wyraźne opisanie dotychczasowego doświadczenia zawodowego",
+    ):
+        assert not required_experience([soft]), soft
+    assert required_experience(["Doświadczenie jako kelner, najlepiej w restauracjach wysokiej klasy"])
 
     def job(items: list[str], ok: bool = True) -> dict:
         req = {"k": "requirements", "items": items}
