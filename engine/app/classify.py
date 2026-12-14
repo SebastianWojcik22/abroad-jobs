@@ -85,7 +85,7 @@ CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"budow|construction|bygg|murarz|cie[śs]la|carpenter|tømrer|snickare|dekarz|tynkarz|płytkarz|plytkarz|zbrojarz|betoniarz|rusztowa|malarz|painter|wykończ|wykoncz|fotowolt|photovolt|solar|kamienioło|kamieniolo|ogrodze|hydraulik|elektroinstal|instalac\w*\s+(sanit|grzew|elektr)|\bshk\b"
         ),
     ),
-    ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport|c\+e|hgv|lastebil|lastbil")),
+    ("transport", RX(r"kierowca|driver|sjåfør|chaufför|transport(?!ow)|c\+e|hgv|lastebil|lastbil")),
     ("care", RX(r"opiek|care|helsefag|piel[ęe]gn|nurse|sykepleier|undersköterska|assistent\s+i\s+hjem")),
     (
         "production",
@@ -105,6 +105,11 @@ def _styrk(payload: dict[str, Any] | None) -> list[str]:
 
 # Zawody rozpoznawane po tytule PRZED ogólnymi kategoriami (np. "Monter wind towarowych" to nie magazyn).
 TRADE_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
+    # audyt 14.12 (runda 3): służby mundurowe, leśnictwo, utrzymanie taboru, wentylacja – nie „transport”
+    ("other", RX(r"funkcjonariusz|strażnik\w*\s+więzien|służb\w*\s+więzien|kriminalvård|policj")),
+    ("harvest", RX(r"\bleśn|wycink|młodnik|podrost|podszyt|sadzeni\w*\s+(drzew|las|sadzon)|ścinacz")),
+    ("production", RX(r"taboru|pakowani\w*\s+przemysłow|karmy\s+dla\s+zwierząt")),
+    ("construction", RX(r"wentylac|monter\w*\s+urządzeń\s+wentyl")),
     # audyt 14.12: opiekun zwierząt to rolnictwo, nie opieka nad ludźmi; wózek widłowy to magazyn, nie transport
     ("harvest", RX(r"opiekun\w*\s+(zwierz|koni|bydł|krów)|zwierząt\s+gospodarsk|chlewn|dojeni|trzod|fermie\s+drob")),
     (
@@ -305,6 +310,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|operations\s+(manager|coordinator|lead)"
             r"|konsultant|doradca\s+(ds|administr|ubezpiecz|hr|w\s+dziale)|audytor|referendarz|prawnik|radca|counsel"
             r"|ekonomist|asystent\s+(ds\.|ekonomiczn)|dyspozytor|kontroler\s+(eksploat|pracy)|inspektor"
+            r"|consultant|business\s+partner|\bpartner\s+(ds\.|biznesow)|starszy\s+partner"
         ),
     ),
     (
