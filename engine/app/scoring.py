@@ -108,11 +108,17 @@ def quality_score(job: dict[str, Any]) -> Decimal:
     return min(Decimal(1), s).quantize(Decimal("0.001"))
 
 
+def verified_pl(j: dict) -> bool:
+    """Czy oferta ma polski opis, który przeszedł kontrolę AI (content_tr.pl.check.ok)."""
+    loc = (j.get("content_tr") or {}).get("pl") or {}
+    return bool((loc.get("check") or {}).get("ok"))
+
+
 def verified_requirements(j: dict) -> list[str]:
     """Wymagania z polskiego opisu, który przeszedł kontrolę (content_tr.pl)."""
-    loc = (j.get("content_tr") or {}).get("pl") or {}
-    if not (loc.get("check") or {}).get("ok"):
+    if not verified_pl(j):
         return []
+    loc = j["content_tr"]["pl"]
     return [i for s in loc.get("sections") or [] if s.get("k") == "requirements" for i in s.get("items") or []]
 
 
@@ -125,8 +131,10 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
         j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
     )
     verified = verified_requirements(j)
-    if level == "none" and required_experience(verified):
-        level = "some"  # polskie wymagania (po kontroli AI) żądają doświadczenia
+    if level != "specialist" and verified_pl(j):
+        # sprawdzony polski opis rozstrzyga: „mile widziane doświadczenie” w obcym tekście dawało
+        # „Z doświadczeniem” 169 ofertom (audyt 14.12), a „3 lata na stanowisku” bywało „Bez doświadczenia”
+        level = "some" if required_experience(verified) else "none"
     if level != "specialist" and required_years(verified) >= SENIOR_YEARS:
         level = "specialist"  # „co najmniej 7 lat doświadczenia” to praca dla fachowca (audyt 14.12)
     if j.get("dimeco") and j.get("experience_level"):

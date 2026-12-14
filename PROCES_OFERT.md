@@ -101,6 +101,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Obróbka (CNC, frezer, tokarz, CAD/CAM) to fachowcy/produkcja, nie IT – nawet gdy w tytule jest „programista”. Norweskie/szwedzkie „Servitor”, „Tekniker”, „Utvikler” w polskim tytule = nieprzetłumaczony tytuł (title_foreign).
 - Wymagane lata doświadczenia (z polskich wymagań po kontroli AI, nie „mile widziane”): od 5 lat oferta idzie do „Dla fachowców” (`required_years`, `SENIOR_YEARS`).
 - Proste prace mają dwa poziomy (DECISIONS D18): „Z doświadczeniem”, gdy ogłoszenie albo sprawdzone polskie wymagania żądają doświadczenia (nie „mile widziane”), inaczej „Bez doświadczenia”. Uprawnienia nie są doświadczeniem.
+- Gdy oferta ma polski opis po kontroli AI, poziom liczy się tylko z jego wymagań (każda część zdania osobno, „mile widziane”, „atut”, „niewymagane”, „przeszkolimy” = nie wymóg). Obcy tekst decyduje tylko bez sprawdzonego opisu (audyt 14.12: 169 ofert z „mile widzianym” doświadczeniem miało etykietę „Z doświadczeniem”).
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)

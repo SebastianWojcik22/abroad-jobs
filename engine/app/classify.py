@@ -161,8 +161,10 @@ RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży)
 _OPTIONAL = RX(
     r"atut|mile\s+widzian|pożądan|nie\s+(jest\s+)?wymag|nie\s+wymóg|preferowan|dodatkow|zaletą|\bplus\b"
     r"|zostaniesz\s+przeszkolon|przeszkolimy|zapewniamy\s+szkoleni|jeśli\s+(ich\s+)?nie\s+masz|nie\s+jest\s+konieczn"
+    r"|niewymagan|niepotrzebn|nie\s+musisz|nie\s+potrzeb|bez\s+do[śs]wiadcz|możliwe\s+przeszkoleni|szkolenie\s+zapewnion"
 )
 _REQ_EXP = RX(r"do[śs]wiadczeni")
+_MUST = RX(r"wymagan[eya]|wymóg|\bminimum\b|\bmin\.|co\s+najmniej|przynajmniej|konieczn|niezbędn|obowiązkow")
 _REQ_QUAL = RX(
     r"uprawnie|certyfikat|licencj|świadectw\w*\s+czeladnicz|dyplom|wykształceni\w*\s+(zawodow|techniczn|kierunkow|wyższ|mbo)"
     r"|prawo\s+jazdy\s+kat\w*\.?\s*(c|d|ce|c\+e|c1|d1)\b|karta\s+wózkow|\bvca\b|\badr\b"
@@ -176,7 +178,13 @@ def required_skill(requirements: list[str] | None) -> bool:
 
 def required_experience(requirements: list[str] | None) -> bool:
     """Czy wymagania (po polsku) żądają doświadczenia jako warunku (nie „mile widziane”)."""
-    return any(_REQ_EXP.search(r) and not _OPTIONAL.search(r) for r in (requirements or []))
+    for r in requirements or []:
+        if _REQ_EXP.search(r) and not _OPTIONAL.search(r):
+            return True
+        # „Wymagane doświadczenie w sprzątaniu; prawo jazdy mile widziane” – wymóg w swojej części zdania
+        if any(_REQ_EXP.search(p) and _MUST.search(p) and not _OPTIONAL.search(p) for p in r.split(";")):
+            return True
+    return False
 
 
 _WORDS = {"dwóch": 2, "dwu": 2, "trzech": 3, "trzy": 3, "czterech": 4, "pięciu": 5, "pięć": 5, "sześciu": 6}
