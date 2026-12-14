@@ -32,7 +32,7 @@ export function teaserPay(j: Teaser, rates: Record<string, number>, hours: numbe
       hours,
     );
     if (mw) {
-      const l = minWageLabel({ estimate: !!j.min_wage_estimate }, mw.text.replace(/^ok\. /, ''));
+      const l = minWageLabel({ estimate: !!j.min_wage_estimate, source: j.min_wage_source }, mw.text.replace(/^ok\. /, ''));
       return { text: l.value, kind: 'min', monthly: mw.monthlyMin, note: l.note };
     }
   }

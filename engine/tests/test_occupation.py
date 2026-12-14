@@ -62,3 +62,22 @@ def test_no_salary_passes_with_estimate_only_with_occupation():
     job = {"title": "Bauarbeiter", "country": "CH", "category": "other", "region": "ZH", "city": "Zürich"}
     assert "no_salary" in check_job(job, CTX)
     assert "no_salary" not in check_job({**job, "occupation": "93"}, CTX)
+
+
+def test_three_digit_codes_and_country_list_only():
+    """SE: kody SSYK 3-cyfrowe; Claude dostaje tylko listę kraju oferty, kod innego kraju odpada."""
+
+    class Fake(FakeClaude):
+        def create(self, **kw):
+            self.systems.append(kw["system"])
+            ids = [p["id"] for p in json.loads(kw["messages"][0]["content"])]
+            items = [{"id": i, "code": {"a": "911", "b": "91"}[i]} for i in ids]
+            block = SimpleNamespace(type="text", text=json.dumps({"items": items}))
+            return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="r", usage=None)
+
+    se = {"911": "Städare och hemservicepersonal m.fl.", "941": "Snabbmatspersonal, köks- och restaurangbiträden m.fl."}
+    client = Fake()
+    out = classify(client, [{"id": x, "title": "Städare", "description": ""} for x in "ab"], se, {}, second=False)
+    assert out == {"a": "911"}
+    assert "911: Städare" in client.systems[0] and "Reinigungspersonal" not in client.systems[0]
+    assert "CH-ISCO" not in client.systems[0]

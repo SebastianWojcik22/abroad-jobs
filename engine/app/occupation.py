@@ -1,8 +1,8 @@
 """Grupa zawodów oferty bez stawki – do szacunku z oficjalnej statystyki płac (python -m app occupation).
 
 Dotyczy ofert bez kwoty w ogłoszeniu i bez oficjalnego minimum, w krajach z tabelą public.wage_estimates
-(Szwajcaria: BFS LSE 2024, grupy CH-ISCO-19). Claude wybiera tylko grupę zawodu z zamkniętej listy –
-nigdy kwotę. Kwota pochodzi wyłącznie z tabeli BFS.
+(CH: BFS LSE 2024, CH-ISCO-19; NO: SSB 2025, STYRK-08; SE: SCB 2025, SSYK 2012 3-cyfrowy). Claude wybiera tylko
+grupę zawodu z zamkniętej listy kraju oferty – nigdy kwotę. Kwota pochodzi wyłącznie z tabeli urzędu statystycznego.
 
 Kontrola: dwie niezależne klasyfikacje tej samej oferty (druga z innym poleceniem i odwrotną kolejnością listy).
 Grupa zostaje zapisana tylko, gdy obie się zgadzają; inaczej oferta nie dostaje szacunku (czeka jak dotąd).
@@ -26,11 +26,13 @@ MAX_ATTEMPTS = 2
 NONE = "none"
 
 SYSTEM = (
-    "Przypisujesz ogłoszenie o pracę do jednej grupy zawodów z podanej listy (kod 2-cyfrowy CH-ISCO-19).\n"
+    "Przypisujesz ogłoszenie o pracę do jednej grupy zawodów z podanej listy (kod z listy, oficjalna klasyfikacja\n"
+    "zawodów kraju oferty).\n"
     "Zasady:\n"
     "- Wybierz grupę, która opisuje to stanowisko (co ta osoba będzie robić), nie branżę firmy.\n"
-    "- Kierownik / szef / Leiter / Manager = grupy 1x; specjalista z dyplomem = 2x; technik, fachowiec biurowy = 3x;\n"
-    "  praca fizyczna z zawodem = 7x; operator maszyn, kierowca = 8x; praca prosta, pomocnik, sprzątanie = 9x.\n"
+    "- Pierwsza cyfra kodu: kierownik / szef / Leiter / Manager / chef / leder = 1; specjalista z dyplomem = 2;\n"
+    "  technik, fachowiec biurowy = 3; praca fizyczna z zawodem = 7; operator maszyn, kierowca = 8;\n"
+    "  praca prosta, pomocnik, sprzątanie = 9.\n"
     "- Gdy nie da się tego jednoznacznie ustalić z tytułu i opisu (np. kilka różnych stanowisk, staż, praktyka,\n"
     "  praca dla studentów, ogłoszenie ogólne), wpisz „none”.\n"
     "- Zwróć dla każdej oferty: id i code (kod z listy albo „none”). Nic poza tym."

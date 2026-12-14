@@ -41,4 +41,22 @@ describe('teaserPay: oferta bez stawki', () => {
     expect(p.note).toMatch(/Szacunek/);
     expect(p.monthly).toBe(22700);
   });
+  it('szacunek: dopisek podaje źródło kraju oferty, bez źródła – ogólne', () => {
+    const est = {
+      ...base,
+      country: 'NO',
+      min_wage_amount: 39060,
+      min_wage_max: 41890,
+      min_wage_estimate: true,
+      min_wage_currency: 'NOK',
+      min_wage_period: 'month',
+    } as Teaser;
+    const r = { NOK: 0.37 };
+    expect(teaserPay({ ...est, min_wage_source: 'urzędu statystycznego Norwegii (SSB, 2025), cały kraj' }, r, 37.5).note).toMatch(
+      /wg urzędu statystycznego Norwegii \(SSB, 2025\)/,
+    );
+    const n = teaserPay(est, r, 37.5).note ?? '';
+    expect(n).toMatch(/oficjalnej statystyki płac/);
+    expect(n).not.toMatch(/Szwajcarii|\{source\}/);
+  });
 });
