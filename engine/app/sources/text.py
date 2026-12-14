@@ -224,7 +224,9 @@ def benefit_context(text: str, start: int, end: int) -> bool:
     """Czy liczba text[start:end] stoi przy diecie/dodatku („25,00 € diety”, „Zulage von CHF 600”)."""
     after = text[end:]
     after = after[_CUR_TAIL.match(after).end() :]
-    return bool(_BENEFIT.search(text[max(0, start - 60) : start]) or _BENEFIT_AFTER.match(after))
+    before = text[max(0, start - 60) : start]
+    before = before[before.rfind("=") + 1 :]  # „16,74 + 13,3% dodatku = 18,97 €”: suma po „=” to stawka
+    return bool(_BENEFIT.search(before) or _BENEFIT_AFTER.match(after))
 
 
 def parse_salary(text: str | None, kr_currency: str | None = None) -> ParsedSalary | None:
