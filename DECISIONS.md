@@ -120,6 +120,14 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - „Bez doświadczenia” (`none`): reszta. Uprawnienia (prawo jazdy, karta wózkowa, VCA) to nie doświadczenie; są w wymaganiach na karcie.
 - Od 5 lat wymaganego doświadczenia albo przy nazwanym zawodzie: „Dla fachowców” (bez zmian).
 
+### D19. Prace specjalistyczne: tylko tytuł i wymagania zamiast pełnego opisu (17.12.2026)
+- Decyzja właściciela („na razie”): oferty „Dla fachowców” (`segment = pro`) dostają od AI tylko polski tytuł i sekcję „Wymagania”. Bez „W skrócie”, zadań, warunków i ważnych informacji. Stawka, zakwaterowanie i miejsce są na karcie z naszych pól.
+- Proste prace (`segment = basic`, z doświadczeniem i bez) dostają pełny opis jak dotąd.
+- Kontrola bez zmian: kod (tytuł, język, liczby tylko z ogłoszenia, brak kontaktów) + dwie niezależne kontrole AI. Kontroler wie, że to same wymagania, więc nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie (`requirements:`) i zły odczyt stawki (`salary:`).
+- Kolejność w nocnym przebiegu: najpierw proste prace, potem specjalistyczne.
+- Pełne opisy prac specjalistycznych, które już przeszły kontrolę, zostają. Pełny opis, który nie przeszedł, powstaje od nowa już tylko z wymaganiami. Prosta praca z samymi wymaganiami (zmiana segmentu) dostaje pełny opis.
+- **Wrócić, jeśli:** właściciel zechce pełnych opisów dla fachowców (zmiana `REQ_ONLY_SEGMENTS` w `engine/app/localize.py`).
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)
