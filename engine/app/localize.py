@@ -645,6 +645,7 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
 
 
 WORKERS = 4  # równoległe zapytania do API
+CHUNK = 100  # ofert na partię opisów; po każdej partii zapis do bazy
 
 
 def _parallel(fn, batches, res) -> tuple[dict, bool]:
@@ -679,7 +680,6 @@ def localize_jobs(
     conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl", country: str | None = None
 ) -> LocalizeResult:
     import psycopg
-    from psycopg.types.json import Jsonb
 
     res = LocalizeResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
@@ -694,86 +694,97 @@ def localize_jobs(
             return res
         conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
 
-        drafts: dict[str, dict[str, Any]] = {}
-        issues: dict[str, list[str]] = {}
-        rounds: dict[str, int] = {}
-        attempts: dict[str, int] = {}
-        for j in todo:  # ponowna próba: zaczynamy od uwag z poprzedniej
-            loc = content_for(j, lang) or {}
-            # poprzedni opis w innym trybie (pełny opis pracy specjalistycznej) – nowy tryb liczy próby od zera
-            prev = (loc.get("check") or {}) if loc.get("scope") == scope_for(j) else {}
-            attempts[str(j["id"])] = int(prev.get("attempts", 1 if prev else 0)) + 1
-            if prev.get("issues"):
-                issues[str(j["id"])] = list(prev["issues"])
-        left = list(todo)
-        api_down = False
-        for rnd in range(1, MAX_ROUNDS + 1):
-            if not left or api_down:
+        # partiami z zapisem po każdej: przerwany przebieg (limit czasu GitHuba 6 h) nie traci gotowych opisów
+        parts = _batches(todo, CHUNK)
+        for i, part in enumerate(parts):
+            if _localize_part(conn, cur, client, part, lang, res):
+                res.skipped += sum(len(x) for x in parts[i + 1 :])  # API nie odpowiada – reszta w następnym przebiegu
                 break
-            res.rounds = rnd
-            feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
-            got, down = _parallel(
-                lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res
+    return res
+
+
+def _localize_part(conn, cur, client, todo: list[dict[str, Any]], lang: str, res: LocalizeResult) -> bool:
+    """Opisy i kontrola jednej partii ofert z zapisem na końcu; zwraca True, gdy API przestało odpowiadać."""
+    from psycopg.types.json import Jsonb
+
+    drafts: dict[str, dict[str, Any]] = {}
+    issues: dict[str, list[str]] = {}
+    rounds: dict[str, int] = {}
+    attempts: dict[str, int] = {}
+    for j in todo:  # ponowna próba: zaczynamy od uwag z poprzedniej
+        loc = content_for(j, lang) or {}
+        # poprzedni opis w innym trybie (pełny opis pracy specjalistycznej) – nowy tryb liczy próby od zera
+        prev = (loc.get("check") or {}) if loc.get("scope") == scope_for(j) else {}
+        attempts[str(j["id"])] = int(prev.get("attempts", 1 if prev else 0)) + 1
+        if prev.get("issues"):
+            issues[str(j["id"])] = list(prev["issues"])
+    left = list(todo)
+    api_down = False
+    for rnd in range(1, MAX_ROUNDS + 1):
+        if not left or api_down:
+            break
+        res.rounds = max(res.rounds, rnd)
+        feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
+        got, down = _parallel(lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res)
+        api_down = api_down or down
+        to_check = []
+        for j in left:
+            jid = str(j["id"])
+            if jid not in got:
+                continue
+            rounds[jid] = rnd
+            drafts[jid] = got[jid]
+            issues[jid] = draft_issues(j, got[jid], lang)
+            if not issues[jid]:
+                to_check.append((j, got[jid]))
+        # dwie niezależne kontrole AI: druga tylko dla opisów, które przeszły pierwszą
+        for second in (False, True):
+            if api_down or not to_check:
+                break
+            checked, down = _parallel(
+                lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
+                _batches(to_check, BATCH),
+                res,
             )
             api_down = api_down or down
-            to_check = []
-            for j in left:
-                jid = str(j["id"])
-                if jid not in got:
-                    continue
-                rounds[jid] = rnd
-                drafts[jid] = got[jid]
-                issues[jid] = draft_issues(j, got[jid], lang)
-                if not issues[jid]:
-                    to_check.append((j, got[jid]))
-            # dwie niezależne kontrole AI: druga tylko dla opisów, które przeszły pierwszą
-            for second in (False, True):
-                if api_down or not to_check:
-                    break
-                checked, down = _parallel(
-                    lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
-                    _batches(to_check, BATCH),
-                    res,
-                )
-                api_down = api_down or down
-                for j, _ in to_check:
-                    issues[str(j["id"])] = checked.get(str(j["id"]), [NO_ANSWER])
-                to_check = [(j, d) for j, d in to_check if not issues[str(j["id"])]]
-            left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
+            for j, _ in to_check:
+                issues[str(j["id"])] = checked.get(str(j["id"]), [NO_ANSWER])
+            to_check = [(j, d) for j, d in to_check if not issues[str(j["id"])]]
+        left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
 
-        at = datetime.now(UTC).isoformat(timespec="seconds")
-        for j in todo:
-            jid = str(j["id"])
-            if jid not in drafts or issues.get(jid) == [NO_ANSWER]:
-                res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
-                continue
-            ok = not issues.get(jid)
-            # błąd po naszej stronie (zła branża, stawka w ogłoszeniu, której system nie odczytał) –
-            # nowy opis tego nie naprawi, więc bez kolejnych prób (wraca, gdy zmieni się ogłoszenie)
-            system = not ok and any(system_issue(j, x) for x in issues.get(jid, []))
-            check = {
-                "ok": ok,
-                "issues": issues.get(jid, []),
-                "rounds": rounds[jid],
-                "attempts": MAX_ATTEMPTS if system else attempts[jid],
-                "checks": 2 if ok else None,
-                "by": MODEL,
-                "at": at,
-            }
-            loc = {**drafts[jid], "check": check}
-            h = src_hash(j)
-            old = j.get("content_tr") or {}
-            tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
-            cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
-            if ok and lang == "pl" and loc["title"] != pl_title(j):
-                # tytuł na stronie = nazwa stanowiska z opisu, który przeszedł kontrolę (też dla polskich ogłoszeń)
-                title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
-                cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
-            if ok:
-                res.passed += 1
-            else:
-                res.failed += 1
-                if len(res.items) < 40:
-                    res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": check["issues"]})
-        conn.commit()
-    return res
+    at = datetime.now(UTC).isoformat(timespec="seconds")
+    for j in todo:
+        jid = str(j["id"])
+        if jid not in drafts or issues.get(jid) == [NO_ANSWER]:
+            res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
+            continue
+        ok = not issues.get(jid)
+        # błąd po naszej stronie (zła branża, stawka w ogłoszeniu, której system nie odczytał) –
+        # nowy opis tego nie naprawi, więc bez kolejnych prób (wraca, gdy zmieni się ogłoszenie)
+        system = not ok and any(system_issue(j, x) for x in issues.get(jid, []))
+        check = {
+            "ok": ok,
+            "issues": issues.get(jid, []),
+            "rounds": rounds[jid],
+            "attempts": MAX_ATTEMPTS if system else attempts[jid],
+            "checks": 2 if ok else None,
+            "by": MODEL,
+            "at": at,
+        }
+        loc = {**drafts[jid], "check": check}
+        h = src_hash(j)
+        old = j.get("content_tr") or {}
+        tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
+        cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+        if ok and lang == "pl" and loc["title"] != pl_title(j):
+            # tytuł na stronie = nazwa stanowiska z opisu, który przeszedł kontrolę (też dla polskich ogłoszeń)
+            title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
+            cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
+        if ok:
+            res.passed += 1
+        else:
+            res.failed += 1
+            if len(res.items) < 40:
+                res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": check["issues"]})
+    conn.commit()
+    return api_down

@@ -226,7 +226,24 @@ def test_content_status_follows_segment():
     assert content_status(job("basic", {**full, "check": {"ok": False}})) == "failed"
 
 
-def test_localize_specialist_on_db(pg_conn):
+class DownClaude:
+    """API nie odpowiada (np. brak środków)."""
+
+    def __init__(self):
+        self.messages, self.calls = self, 0
+
+    def create(self, **kw):
+        import anthropic
+        import httpx
+
+        self.calls += 1
+        raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+
+
+def test_localize_specialist_on_db(pg_conn, monkeypatch):
+    import app.localize as loc_mod
+
+    monkeypatch.setattr(loc_mod, "CHUNK", 1)  # partie po 1 ofercie: zapis po każdej
     with pg_conn.cursor() as cur:
         cur.execute("insert into public.sources (slug, name, type) values ('t_src', 'T', 'api')")
         ids = {"a": add(cur, "a", "pending"), "b": add(cur, "b", "pending")}
@@ -237,6 +254,13 @@ def test_localize_specialist_on_db(pg_conn):
 
     dry = localize_jobs(pg_conn, None)
     assert [x["id"] for x in dry.items] == [ids["b"], ids["a"]]  # proste prace najpierw
+
+    down = DownClaude()  # API nie odpowiada: pierwsza partia bez zapisu, kolejne nawet nie pytają API
+    res = localize_jobs(pg_conn, down)
+    assert (res.passed, res.failed, res.skipped) == (0, 0, 2)
+    with pg_conn.cursor() as cur:
+        assert get(cur, ids["a"])[1] is None and get(cur, ids["b"])[1] is None
+    assert down.calls == 1  # po pierwszej nieudanej partii przebieg się zatrzymuje
 
     client = FakeClaude({"a": "-", "b": "-"})  # kontroler bez uwag, szkic od razu dobry
     res = localize_jobs(pg_conn, client)

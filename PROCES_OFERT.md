@@ -21,6 +21,7 @@ Obce tytuły są tłumaczone na nazwę stanowiska po polsku. Hasło albo pytanie
 
 ## 4. Polski opis + 2 kontrole (`app localize`, Claude Haiku)
 Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunki (pkt 5). Nie płacimy za opisy ofert bez stawki.
+Opisy są zapisywane partiami po 100 ofert, więc przerwany przebieg (np. limit czasu) nie traci gotowych opisów. Gdy API przestaje odpowiadać, przebieg kończy się po bieżącej partii, a reszta czeka na następny.
 
 1. **Szkic (AI).** AI przygotowuje:
    - tytuł, czyli nazwę stanowiska;
