@@ -28,6 +28,8 @@ Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunk
    - punkty w sekcjach: zadania, wymagania, co oferuje pracodawca, ważne informacje.
 
    Opis firmy, ogólniki i dane osób są pomijane.
+
+   **Prace specjalistyczne („Dla fachowców”, D19, od 17.12.2026):** AI przygotowuje tylko tytuł i sekcję „Wymagania” (bez „W skrócie” i innych sekcji). Kontrola w kodzie i obie kontrole AI działają tak samo; kontroler nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie. Nocny przebieg opisuje najpierw proste prace, potem specjalistyczne.
 2. **Kontrola w kodzie** (sztywne reguły, bez AI):
    - tytuł:
      - jest nazwą stanowiska, a nie hasłem ani pytaniem;

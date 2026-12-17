@@ -194,3 +194,71 @@ def test_localize_and_review_on_db(pg_conn):
     with pg_conn.cursor() as cur:
         st, _, _, chk = get(cur, ids["a"])
         assert st == "pending" and "pl_content_failed" in chk["fails"]
+
+
+# D19: praca specjalistyczna (segment pro) dostaje tylko tytuł i wymagania; prosta praca – pełny opis jak dotąd
+def test_specialist_job_gets_requirements_only():
+    d = clean_draft(GOOD, "requirements")  # model był gadatliwy – nadmiar obcinamy w kodzie
+    assert d["summary"] == "" and d["scope"] == "requirements"
+    assert [s["k"] for s in d["sections"]] == ["requirements"]
+    assert draft_issues(JOB, d) == []
+    assert draft_issues(JOB, {**d, "sections": []}) == []  # ogłoszenie bez wymagań: sam tytuł
+    bad = {**d, "summary": "Kompletowanie zamówień w magazynie w Venlo, praca na dwie zmiany."}
+    assert any(i.startswith("summary:") for i in draft_issues(JOB, bad))
+    bad = {**d, "sections": clean_draft(GOOD)["sections"]}
+    assert any(i.startswith("sections:") for i in draft_issues(JOB, bad))
+    full = clean_draft(GOOD)
+    assert "scope" not in full and draft_issues(JOB, {**full, "sections": []})  # prosta praca: pełny opis
+
+
+def test_content_status_follows_segment():
+    def job(segment, loc):
+        return dict(JOB, segment=segment, content_tr={"src": src_hash(JOB), "pl": loc})
+
+    ok = {"ok": True, "checks": 2}
+    full, short = clean_draft(GOOD), clean_draft(GOOD, "requirements")
+    assert content_status(job("pro", {**short, "check": ok})) == "ok"
+    assert content_status(job("pro", {**full, "check": ok})) == "ok"  # pełny opis, który przeszedł, zostaje
+    assert content_status(job("basic", {**short, "check": ok})) == "missing"  # prosta praca potrzebuje opisu
+    # pełny opis pracy specjalistycznej, który nie przeszedł -> od nowa, już tylko z wymaganiami
+    assert content_status(job("pro", {**full, "check": {"ok": False, "attempts": 2}})) == "missing"
+    assert content_status(job("pro", {**short, "check": {"ok": False}})) == "failed"
+    assert content_status(job("basic", {**full, "check": {"ok": False}})) == "failed"
+
+
+def test_localize_specialist_on_db(pg_conn):
+    with pg_conn.cursor() as cur:
+        cur.execute("insert into public.sources (slug, name, type) values ('t_src', 'T', 'api')")
+        ids = {"a": add(cur, "a", "pending"), "b": add(cur, "b", "pending")}
+        cur.execute("update public.jobs set segment = 'pro', published_at = now() where id = %s", (ids["a"],))
+        # B: prosta praca; A (nowsza, ale specjalistyczna) idzie po niej
+        cur.execute("update public.jobs set published_at = now() - interval '1 day' where id = %s", (ids["b"],))
+    pg_conn.commit()
+
+    dry = localize_jobs(pg_conn, None)
+    assert [x["id"] for x in dry.items] == [ids["b"], ids["a"]]  # proste prace najpierw
+
+    client = FakeClaude({"a": "-", "b": "-"})  # kontroler bez uwag, szkic od razu dobry
+    res = localize_jobs(pg_conn, client)
+    assert (res.passed, res.failed) == (2, 0)
+    drafts = [p for s, pl in client.calls if "kontrolerem" not in s for p in pl]
+    assert {p["id"]: p.get("scope") for p in drafts} == {ids["a"]: "requirements", ids["b"]: None}
+    checks = [p for s, pl in client.calls if "kontrolerem" in s for p in pl]
+    assert all("scope" not in p["draft"] for p in checks)
+    assert {p["id"] for p in checks if p.get("scope") == "requirements"} == {ids["a"]}
+    with pg_conn.cursor() as cur:
+        _, tr, _, _ = get(cur, ids["a"])
+        assert tr["pl"]["scope"] == "requirements" and tr["pl"]["summary"] == ""
+        assert [s["k"] for s in tr["pl"]["sections"]] == ["requirements"]
+        _, tr, _, _ = get(cur, ids["b"])
+        assert "scope" not in tr["pl"] and len(tr["pl"]["sections"]) == 4
+
+    review_jobs(pg_conn)
+    with pg_conn.cursor() as cur:
+        assert get(cur, ids["a"])[0] == "approved" and get(cur, ids["b"])[0] == "approved"
+
+    n = len(client.calls)
+    rc = recheck_jobs(pg_conn, client, limit=10)  # ponowna kontrola też wie, że to same wymagania
+    assert (rc.checked, rc.failed) == (2, 0)
+    rechecks = [p for s, pl in client.calls[n:] for p in pl]
+    assert {p["id"] for p in rechecks if p.get("scope") == "requirements"} == {ids["a"]}
