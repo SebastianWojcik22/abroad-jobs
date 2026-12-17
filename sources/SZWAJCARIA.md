@@ -26,14 +26,14 @@ Stan: 2026-12-08. W bazie są tylko 2 oferty z CH (Gastamo).
 1. **Prawa autorskie**: ogłoszenia z arbeit.swiss/job-room.ch wolno powielać tylko za **uprzednią pisemną zgodą**. Wstawianie ich na inne strony też wymaga zgody. Same linki są dozwolone bez zgody. Źródło: https://www.arbeit.swiss/en/legal-information (sekcja Copyright).
 2. **5 dni pierwszeństwa**: oferty objęte obowiązkiem zgłaszania (Stellenmeldepflicht) przez 5 dni roboczych widzą tylko zarejestrowani bezrobotni. Dopiero potem wolno je publikować gdzie indziej. Źródło: https://www.arbeit.swiss/en/employers/faq-on-the-job-registration-requirement
 3. **Agencje pośrednictwa** korzystają z Job-Room na podstawie osobnej umowy. My nie jesteśmy agencją.
-4. **Oficjalne API** to kanał do *wysyłania* ofert przez pracodawców, nie do ich pobierania. Według FAQ SECO z 2019 kontakt techniczny to jobroom-api@seco.admin.ch. Adres może być nieaktualny, dlatego główna droga to formularz kontaktowy na arbeit.swiss.
+4. **Oficjalne API** to kanał do *wysyłania* ofert przez pracodawców, nie do ich pobierania. Według FAQ SECO z 2019 kontakt techniczny to jobroom-api@seco.admin.ch, ale aktualna strona kontaktowa (sprawdzone 2026-12-13, https://www.arbeit.swiss/secoalv/en/home/service/kontakt.html) podaje dla Job-Room adres **jobroom@alv.admin.ch**. Główna droga to formularz kontaktowy na arbeit.swiss.
 5. **Strona ma ochronę przed botami** i nie scrapujemy jej. Bez zgody nie pobieramy nic.
 
 Co z tego wynika dla wniosku: prosimy o **pisemną zgodę**, wprost pytamy o **tłumaczenie na polski** (to zmiana treści), deklarujemy **przestrzeganie 5 dni**, **link i źródło przy każdej ofercie**, **brak danych osobowych** i **usuwanie wygasłych ofert**. Uczciwie piszemy też, że **dostęp do pełnej listy jest płatny** (abonament). Na wypadek odmowy dajemy **wariant minimum**: sam tytuł, miejsce i link do Job-Room, bez treści.
 
 ### Jak wysłać
-- Gdzie: https://www.arbeit.swiss → „Contact” (formularz), temat: Job-Room. Opcjonalnie kopia na jobroom-api@seco.admin.ch.
-- Z jakiego adresu: najlepiej z adresu w domenie getbetterjob.eu. Jeśli go nie ma, z dowolnego adresu firmowego, nie prywatnego.
+- Gdzie: formularz https://www.arbeit.swiss/en/contact-form (temat: Job-Room albo „inne”; formularz sam kieruje do właściwego biura). Zamiast formularza albo dodatkowo: mail na **jobroom@alv.admin.ch**.
+- Adres zwrotny: **kontakt@getbetterjob.eu** (przekierowanie ImprovMX na Gmail właściciela, patrz `USLUGI.md`). W formularzu wpisz go jako e-mail kontaktowy. Wysyłka maila „jako” kontakt@ z Gmaila nie jest jeszcze skonfigurowana, dlatego formularz jest prostszy.
 - Podpis: „Team GetBetterJob”. Jeśli masz firmę lub działalność, dopisz jej nazwę i kraj. Urząd chętniej odpowie podmiotowi niż anonimowi.
 
 ### Treść (niemiecki, do wklejenia)
@@ -70,7 +70,7 @@ Co z tego wynika dla wniosku: prosimy o **pisemną zgodę**, wprost pytamy o **t
 >
 > Freundliche Grüsse
 > Team GetBetterJob
-> https://getbetterjob.eu · [E-Mail-Adresse]
+> https://getbetterjob.eu · kontakt@getbetterjob.eu
 
 ### Po polsku (żebyś wiedział, co wysyłasz)
 Prosimy o pisemną zgodę na pokazywanie publicznych ofert z Job-Room. Obiecujemy:
