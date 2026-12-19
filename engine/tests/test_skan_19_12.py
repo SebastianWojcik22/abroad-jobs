@@ -148,3 +148,16 @@ def test_required_languages_from_polish_requirements():
 def test_experience_container_repair_nl():
     """Naprawa kontenerów (NL, 9c149737): „Doświadczenie w spawaniu…” to wymóg – „Z doświadczeniem” (D18)."""
     assert required_experience(["Doświadczenie w spawaniu, obróbce metalu i cięciu za pomocą palnika"])
+
+
+def test_d18_agency_sections_from_content_thread():
+    """Zgłoszenia z wątku contentu (19.12): oferty AB Praca opisane dziś po porannym score – teraz wymóg."""
+    for item in [
+        "Doświadczenie i ważny certyfikat na wózek widłowy i wózek wysokiego składowania (reachtruck)",
+        "Doświadczenie w pracy przy wieszaniu kur",
+        "Doświadczenie w załadunku i rozładunku z EPT w mroźni",
+        "Doświadczenie w obsłudze prowadzonego wózka EPT oraz w rozładunku i załadunku ciężarówek",
+    ]:
+        assert required_experience([item]), item
+    # stolarz z Heiden / Merkendorf: polski opis mówi „dodatkowy atut” – zostaje „Bez doświadczenia”
+    assert not required_experience(["Doświadczenie jako stolarz, cieśla (dodatkowy atut)"])
