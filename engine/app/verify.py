@@ -17,6 +17,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from app.countries import title_country_mismatch
 from app.fx.convert import to_monthly
 from app.lang import needs_translation, pl_title, title_issues, untranslated_head
 from app.localize import content_for, content_status, draft_issues
@@ -38,7 +39,10 @@ CHECKS = (
     "salary_is_benefit",
     "implausible",
     "pay_too_high",
+    "pay_low",
     "below_min_wage",
+    "country_unsupported",
+    "country_mismatch",
     "no_title",
     "title_not_job",
     "title_foreign",
@@ -210,6 +214,10 @@ class CheckContext:
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
     currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta kraju (dozwolone: ta albo EUR)
+    # kraje obsługiwane przez stronę (country_settings.is_enabled); puste = bez kontroli kraju
+    countries: frozenset[str] = frozenset()
+    # „niska stawka” w zł/mies. (Ustawienia: monthly_pln_min; kraj lub '*') – poniżej oferta czeka na ręczną ocenę
+    min_monthly_pln: dict[str, Decimal] = field(default_factory=dict)
     today: date | None = None  # do kontroli terminu; None = bez kontroli
     require_content: bool = False  # kontrola ofert: opis w języku strony musi przejść kontrolę (app.localize)
 
@@ -308,6 +316,12 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("stale")
     if commission_pay(job):
         fails.append("commission_pay")
+    # kraj pracy (19.12.2026: „Norwegia, 6 000 zł”, a praca na Cyprze)
+    country = job.get("country") or ""
+    if ctx.countries and country not in ctx.countries:
+        fails.append("country_unsupported")
+    if title_country_mismatch(title, country) or title_country_mismatch(pl_title(job), country):
+        fails.append("country_mismatch")
     if ctx.require_content:
         st = content_status(job)
         if st == "missing":
@@ -353,7 +367,6 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("range_wide")
 
     # stawka musi dać się przeliczyć na złotówki; waluta = waluta kraju albo EUR (PLN za granicą = pomyłka)
-    country = job.get("country") or ""
     if ctx.currency and cur not in {ctx.currency.get(country), "EUR"}:
         fails.append("currency_odd")
     if "monthly_pln" in job and job.get("monthly_pln") is None:
@@ -363,6 +376,11 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     cap = ctx.max_monthly_pln.get(job.get("country") or "") or ctx.max_monthly_pln.get("*")
     if mp is not None and cap is not None and Decimal(str(mp)) > cap:
         fails.append("pay_too_high")
+    # niska stawka jak na kraj (np. 6 000 zł – tyle co w Polsce): nie odrzucamy, oferta czeka na ręczną ocenę
+    # w panelu (może mieć inne zalety); zatwierdzenie ręczne zostaje (review_manual)
+    low = ctx.min_monthly_pln.get(country) or ctx.min_monthly_pln.get("*")
+    if mp is not None and low is not None and Decimal(str(mp)) < low:
+        fails.append("pay_low")
 
     # minimum jest brutto – kwot netto (często po potrąceniu zakwaterowania) z nim nie porównujemy
     mw = min_wage_for(job, ctx)

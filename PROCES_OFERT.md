@@ -69,8 +69,11 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 4 | Kwota pasuje do okresu (np. nie 2600 €/h, nie 1 €/mies.); widełki od ≤ do | `implausible` |
 | 5 | Widełki najwyżej 2,5× | `range_wide` |
 | 6 | Nie powyżej progu „podejrzanie wysoko” dla kraju (Ustawienia) | `pay_too_high` |
+| 6a | Nie poniżej progu „min.” dla kraju (Ustawienia). Taka oferta nie jest odrzucana, tylko czeka na Twoją ocenę w panelu (DECISIONS D20) | `pay_low` |
 | 7 | Nie poniżej minimum w branży (dla kwot brutto) | `below_min_wage` |
 | 8 | Waluta = waluta kraju albo EUR (np. nie PLN w Holandii) | `currency_odd` |
+| 8a | Kraj pracy jest wśród obsługiwanych krajów (Ustawienia). NAV podaje kraj pracy w ogłoszeniu – oferta z pracą na Cyprze nie jest „Norwegią” | `country_unsupported` |
+| 8b | Tytuł nie wskazuje innego kraju niż kraj oferty (np. „… \| Cyprus” przy Norwegii, „na Islandii” przy Norwegii) | `country_mismatch` |
 | 9 | Da się przeliczyć na złotówki | `no_pln` |
 | 10 | Jest tytuł | `no_title` |
 | 11 | Tytuł po polsku | `no_pl_title` |
@@ -126,10 +129,12 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 1. Odczyt stawki przy pobraniu (kod).
 2. Kontrola opisu w kodzie przy każdym podejściu, a potem codziennie dla każdej oferty na stronie.
 3. Dwie niezależne kontrole AI przy każdym podejściu (najwyżej 2 podejścia; uwaga o branży, grupie zawodu albo o naszym odczycie stawki nie wywołuje ponownego pisania – to błąd danych, oferta czeka w panelu), a potem ponownie co kilkanaście dni (100 opisów dziennie).
-4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
+4. Warunki publikacji (tabela w pkt 5): **codziennie, także dla ofert już na stronie**.
 5. Losowy nocny przegląd na stronie źródła.
 
 Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Holandii, hasło zamiast tytułu, AI zmieniające stawkę, opis po niemiecku, e-mail w opisie, duplikaty), są w `engine/tests/test_absurd.py`.
 
 - **Sekcja (proste prace / specjaliści)**: o „Specjalistach” decyduje tytuł (oryginał, potem polski tytuł) albo grupa zawodu z kroku `occupation`: pierwsza cyfra 1–3 (kierownik, specjalista, technik) = Specjaliści, nawet gdy tytuł w obcym języku nie pasuje do listy słów. Liczone przy każdym `score`.
+- **Kraj pracy (od 19.12.2026)**: import NAV bierze kraj z pola „miejsce pracy” w ogłoszeniu, a nie zakłada Norwegii. Kraj spoza listy obsługiwanych = `country_unsupported`. Kontrola sprawdza też tytuł (oryginalny i polski): nazwa innego kraju („Cyprus”, „Spain”, „på Island”, „w Hiszpanii”) = `country_mismatch`. Przymiotniki języka („Norwegian-speaking”), części kraju („Nord-Norge”) i tytuły z kilkoma krajami, w tym naszym („UK/Ireland”), nie są błędem. Testy: `engine/tests/test_country.py`.
+- **Niska stawka (od 19.12.2026, D20)**: miesięcznie w zł poniżej progu „min.” kraju z Ustawień = `pay_low`. Oferta nie jest odrzucana, czeka w panelu na Twoją decyzję. Zatwierdzona ręcznie zostaje na stronie.
 - **Część etatu**: oferta na część etatu (harmonogram „part” w faktach) nie dostaje szacunku z urzędu statystycznego, bo ten jest dla pełnego etatu. Bez stawki i bez minimum = `no_salary`, oferta schodzi ze strony.

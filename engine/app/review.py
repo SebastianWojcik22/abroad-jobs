@@ -48,11 +48,13 @@ class ReviewResult:
 
 def load_context(cur, brand_slug: str = "pl") -> CheckContext:
     cur.execute(
-        """select t.country, t.monthly_pln_max from public.brand_pay_thresholds t
-           join public.brands b on b.id = t.brand_id where b.slug = %s and t.monthly_pln_max is not null""",
+        """select t.country, t.monthly_pln_min, t.monthly_pln_max from public.brand_pay_thresholds t
+           join public.brands b on b.id = t.brand_id where b.slug = %s""",
         (brand_slug,),
     )
-    caps = {r["country"]: Decimal(r["monthly_pln_max"]) for r in cur.fetchall()}
+    ths = cur.fetchall()
+    caps = {r["country"]: Decimal(r["monthly_pln_max"]) for r in ths if r["monthly_pln_max"] is not None}
+    lows = {r["country"]: Decimal(r["monthly_pln_min"]) for r in ths if r["monthly_pln_min"] is not None}
     cur.execute(
         "select country, category, region, amount, currency, period from public.sector_min_wages where is_active"
     )
@@ -76,7 +78,7 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
         )
         for r in cur.fetchall()
     }
-    cur.execute("select country, currency, hours_per_week from public.country_settings")
+    cur.execute("select country, currency, hours_per_week, is_enabled from public.country_settings")
     rows = cur.fetchall()
     return CheckContext(
         max_monthly_pln=caps,
@@ -86,6 +88,8 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
         kr_currency={r["country"]: r["currency"] for r in rows if r["currency"] in KR},
         hours={r["country"]: Decimal(r["hours_per_week"]) for r in rows},
         currency={r["country"]: r["currency"] for r in rows},
+        countries=frozenset(r["country"] for r in rows if r["is_enabled"]),
+        min_monthly_pln=lows,
         today=datetime.now(UTC).date(),
         require_content=True,
     )

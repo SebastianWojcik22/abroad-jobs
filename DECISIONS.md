@@ -128,6 +128,12 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Pełne opisy prac specjalistycznych, które już przeszły kontrolę, zostają. Pełny opis, który nie przeszedł, powstaje od nowa już tylko z wymaganiami. Prosta praca z samymi wymaganiami (zmiana segmentu) dostaje pełny opis.
 - **Wrócić, jeśli:** właściciel zechce pełnych opisów dla fachowców (zmiana `REQ_ONLY_SEGMENTS` w `engine/app/localize.py`).
 
+### D20. Kraj pracy z ogłoszenia i niska stawka do ręcznej oceny (19.12.2026)
+- Zgłoszenie właściciela: oferta „konsultant wsparcia klienta, Norwegia, 6 000 zł”, a praca jest na Cyprze (NAV publikuje też oferty z pracą za granicą).
+- Kraj pracy bierzemy z ogłoszenia (NAV: `workLocations.country`). Kraj spoza obsługiwanych (`country_settings.is_enabled`) nie trafia na stronę (`country_unsupported`). Tytuł, który wskazuje inny kraj niż oferta, też nie (`country_mismatch`).
+- Niska stawka: decyzja właściciela – „nie odrzucajmy od razu, oznaczajmy do ręcznej weryfikacji”, bo oferta może mieć inne zalety. Próg = „min.” kraju w Ustawieniach (`brand_pay_thresholds.monthly_pln_min`, kraj albo `*`). Poniżej progu oferta czeka w „Do przejrzenia” (`pay_low`). Zatwierdzenie ręczne zostaje (automat nie zmienia statusów ręcznych).
+- **Wrócić, jeśli:** właściciel ustali inną regułę (np. próg osobno dla netto i brutto albo wyjątki za zakwaterowanie).
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

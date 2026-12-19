@@ -22,6 +22,7 @@ from email.utils import formatdate
 from typing import Any
 
 from app.config import Settings
+from app.countries import nav_country
 from app.sources.base import NormalizedJob, RawJob, Source, SourceNotConfigured, make_dedup_hash
 from app.sources.http import PoliteClient
 from app.sources.registry import register
@@ -31,6 +32,7 @@ log = logging.getLogger(__name__)
 
 BASE = "https://pam-stilling-feed.nav.no"
 SIMPLE_STYRK_PREFIXES = ("51", "6", "7", "8", "9")
+KR_CURRENCY = {"NO": "NOK", "SE": "SEK", "DK": "DKK", "FO": "DKK"}  # „kr” w ogłoszeniu = waluta kraju pracy
 
 
 def styrk_codes(ad: dict[str, Any]) -> list[str]:
@@ -133,7 +135,9 @@ class NavSource(Source):
         desc = html_to_text(ad.get("description") or "")
         loc = (ad.get("workLocations") or [{}])[0]
         emp = ad.get("employer") or {}
-        sal = parse_salary(desc, kr_currency="NOK")
+        # kraj pracy z ogłoszenia: NAV ma też oferty z pracą na Cyprze, w Hiszpanii, w CERN (19.12.2026)
+        country = nav_country(loc.get("country"))
+        sal = parse_salary(desc, kr_currency=KR_CURRENCY.get(country))
         acc = detect_accommodation(desc)
         text = f"{title} {ad.get('engagementtype') or ''}".lower()
         return NormalizedJob(
@@ -141,7 +145,7 @@ class NavSource(Source):
             title=title,
             description=desc[:20000] or None,
             employer_name=(emp.get("name") or "Pracodawca (Norwegia)").strip(),
-            country="NO",
+            country=country,
             region=(loc.get("county") or "").title() or None,
             city=(loc.get("city") or loc.get("municipal") or "").title() or None,
             industry=((ad.get("occupationCategories") or [{}])[0] or {}).get("level1"),
@@ -169,7 +173,7 @@ class NavSource(Source):
             return None
         return {
             "name": emp["name"].strip(),
-            "country": "NO",
+            "country": nav_country(((raw.payload.get("workLocations") or [{}])[0] or {}).get("country")),
             "org_number": emp.get("orgnr"),
             "website_url": emp.get("homepage"),
         }
