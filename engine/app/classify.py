@@ -165,7 +165,8 @@ _OPTIONAL = RX(
     r"|plusem|nie\s+wymog|nie\s+wyklucza|najlepiej\s+z\s+do[śs]wiadcz|zapewnia\s+szkoleni"
     r"|nie\s+trzeba|nauczymy|nie\s+jest\s+potrzebn|^najlepiej|lub\s+chęć|albo\s+chęć|przydatn|prosi\s+o\s+(wyraźne\s+)?opisani"
 )
-_REQ_EXP = RX(r"do[śs]wiadczeni")
+# „Udokumentowana praktyka w prowadzeniu wózków” to też wymagane doświadczenie (skan 19.12.2026)
+_REQ_EXP = RX(r"do[śs]wiadczeni|udokumentowan\w*\s+(\w+\s+){0,3}praktyk|praktyk\w*\s+zawodow")
 _MUST = RX(r"wymagan[eya]|wymóg|\bminimum\b|\bmin\.|co\s+najmniej|przynajmniej|konieczn|niezbędn|obowiązkow")
 _REQ_QUAL = RX(
     r"uprawnie|certyfikat|licencj|świadectw\w*\s+czeladnicz|dyplom|wykształceni\w*\s+(zawodow|techniczn|kierunkow|wyższ|mbo)"
@@ -302,15 +303,15 @@ _IT = (
     r"informatyk|oprogramowania|wsparci\w*\s+it\b|\bit\s+(support|wsparcie)|systemów\s+(it|cyfrow|informatyczn)"
     r"|architekt\w*\s+rozwiązań|platformy\s+danych|devops|"
     r"developer|entwickler|développeu|ontwikkelaar|utvikler|utvecklare|programmer|programista|programmierer|software"
-    r"|devops|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
-    r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|it[\s-]+(support|specialist|spezialist|admin|consultant"
+    r"|devops|linux|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
+    r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|\bit[\s-]+(support|specialist|spezialist|admin|consultant"
     r"|manager|engineer|architect|security|technician|techniker)|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level"
     r"|frontend|front-end|backend|back-end|full[\s-]?stack|\bios\b|android|mobile\s+dev|web\s*dev|data\s+(scien|engineer"
     r"|analyst|architect)|datenanaly|machine\s+learning|\bml\b|\bai\b|künstliche\s+intelligenz|cyber|security\s+(analyst"
     r"|engineer)|informationssicherheit|penetration|\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat"
-    r"|scrum\s+master|product\s+owner|ux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
+    r"|scrum\s+master|product\s+owner|\bux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
     r"|programmeur|informatique|administrateur\s+(système|réseau)|systemutvikl|systemutveckl|nettverk|nätverk"
-    r"|it[\s-]?(tekniker|konsulent|rådgiver|rådgivare|drift|ansvarig|chef|sjef)|drifttekniker"
+    r"|\bit[\s-]?(tekniker|konsulent|rådgiver|rådgivare|drift|ansvarig|chef|sjef)|drifttekniker"
     r"|(?-i:\bIT\b)"
 )
 _IT_SUB: list[tuple[str, str]] = [
@@ -326,7 +327,7 @@ _IT_SUB: list[tuple[str, str]] = [
         "support",
         r"support|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level|technician|techniker|tekniker|technicien",
     ),
-    ("product", r"product\s+(owner|manager)|scrum|ux|ui\s+designer|designer|projekt|project|projet|prosjekt"),
+    ("product", r"product\s+(owner|manager)|scrum|\bux\b|ui\s+designer|designer|projekt|project|projet|prosjekt"),
     ("dev", r"."),
 ]
 PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [

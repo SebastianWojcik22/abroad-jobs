@@ -74,8 +74,14 @@ def cmd_audit(args: argparse.Namespace, settings: Settings) -> int:
 def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.review import review_jobs
+    from app.scoring import score_jobs
 
     with connect(settings) as conn:
+        if not args.dry_run:
+            # klasyfikacja (sekcja, poziom, branża) z najnowszego polskiego opisu i grupy zawodu: kroki translate,
+            # occupation i localize idą po ingest, więc bez tego kontrola publikowała oferty z wczorajszą
+            # klasyfikacją (skan 19.12.2026: kierownik i dyrektor w „Bez doświadczenia”)
+            log.info("Przeliczono klasyfikację %d ofert przed kontrolą", score_jobs(conn))
         res = review_jobs(conn, apply=not args.dry_run)
     print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:40]},
                      ensure_ascii=False, indent=1))  # fmt: skip

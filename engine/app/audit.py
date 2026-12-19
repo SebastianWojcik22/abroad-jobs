@@ -18,7 +18,7 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
             "select j.id, j.title, j.description, j.review_status, j.experience_level, j.category, j.country,"
-            " j.salary_min, s.slug, j.title_tr, j.occupation, j.segment, j.subcategory,"
+            " j.salary_min, s.slug, j.title_tr, j.content_tr, j.occupation, j.segment, j.subcategory,"
             " r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
             " from public.jobs j join public.sources s on s.id = j.primary_source_id"
             " left join public.raw_jobs r on r.id = j.raw_job_id"

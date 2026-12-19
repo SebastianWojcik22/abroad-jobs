@@ -296,7 +296,11 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("no_pl_title")
     elif title:  # tytuł, który zobaczy klient: nazwa stanowiska, po polsku, bez krzyku i stawki
         fails += title_issues(pl_title(job) or title)
-        if pl_title(job) and untranslated_head(pl_title(job), title) and "title_foreign" not in fails:
+        if (
+            pl_title(job)
+            and untranslated_head(pl_title(job), title, job.get("description"))
+            and "title_foreign" not in fails
+        ):
             fails.append("title_foreign")  # „Butikschef”, „Overlege w onkologii” – stanowisko nieprzetłumaczone
     if "job_url" in job or "apply_url" in job:
         if not (job.get("apply_url") or job.get("job_url")):
