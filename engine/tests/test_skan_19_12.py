@@ -114,3 +114,37 @@ def test_city_from_agency_title_or_postcode():
     assert city("Blacharz samochodowy (K/M), 17–20 € brutto/h, Belgia  EU oraz Non-eu", None, "BE") is None
     assert city("Praca lakiernik przemysłowy Niemcy od zaraz", "ok. 2 450 – 2 620 € NETTO", "DE") is None
     assert city("Lokalvårdare Hotell", None, "SE") is None
+
+
+def test_required_languages_from_polish_requirements():
+    """languages_required było puste w 624 z 625 ofert od 12 000 zł – język i poziom z polskich wymagań, bez AI."""
+    from app.classify import required_languages as langs
+
+    assert langs(["Komunikatywna znajomość języka niemieckiego"]) == [{"lang": "niemiecki", "level": "komunikatywny"}]
+    assert langs(["Znajomość norweskiego co najmniej na poziomie B1 w mowie i piśmie"]) == [
+        {"lang": "norweski", "level": "B1"}
+    ]
+    assert langs(["Płynny szwedzki w mowie i piśmie"]) == [{"lang": "szwedzki", "level": "biegły"}]
+    assert langs(
+        ["Bardzo dobre umiejętności pisania i mówienia po norwesku oraz dobre umiejętności w języku angielskim"]
+    ) == [
+        {"lang": "norweski", "level": "biegły"},
+        {"lang": "angielski", "level": "dobry"},
+    ]
+    # „lub” – wystarczy jeden
+    assert all(x.get("alt") for x in langs(["Komunikatywna znajomość niemieckiego lub angielskiego"]))
+    # mile widziane / atut / najlepiej – to nie wymóg
+    assert langs(["Znajomość języka angielskiego (mile widziana)"]) == []
+    assert langs(["Dobra znajomość angielskiego; znajomość języka skandynawskiego mile widziana"]) == [
+        {"lang": "angielski", "level": "dobry"}
+    ]
+    assert langs(["Znajomość języka niderlandzkiego na poziomie co najmniej A2 oraz najlepiej angielskiego"]) == [
+        {"lang": "niderlandzki", "level": "A2"}
+    ]
+    # „Norweska autoryzacja pielęgniarki” to nie język
+    assert langs(["Zatwierdzona norweska autoryzacja pielęgniarki."]) == []
+
+
+def test_experience_container_repair_nl():
+    """Naprawa kontenerów (NL, 9c149737): „Doświadczenie w spawaniu…” to wymóg – „Z doświadczeniem” (D18)."""
+    assert required_experience(["Doświadczenie w spawaniu, obróbce metalu i cięciu za pomocą palnika"])

@@ -483,3 +483,55 @@ def place(
     if level == "specialist":
         return "pro", "specialist", "trades", category or "other"
     return "basic", level, category, None
+
+
+# --- Wymagane języki z polskich wymagań (opis po kontroli AI) – skan 19.12.2026: languages_required było puste
+# w 624 z 625 ofert od 12 000 zł, bo wypełniały je tylko dwa źródła. Bez AI: słownik języków i poziomów.
+_LANG_PL = [
+    ("niemiecki", r"niemieck"), ("angielski", r"angielsk"), ("niderlandzki", r"niderlandzk|holendersk"),
+    ("norweski", r"norwesk"), ("szwedzki", r"szwedzk"), ("duński", r"duńsk"), ("skandynawski", r"skandynawsk"),
+    ("francuski", r"francusk"), ("islandzki", r"islandzk"), ("fiński", r"fińsk"), ("włoski", r"włosk"),
+    ("hiszpański", r"hiszpańsk"), ("polski", r"polsk\w*\s+(język|na\s+poziomie)|język\w*\s+polsk"),
+]  # fmt: skip
+_LANG_RX = [(name, RX(rf"\b({pat})")) for name, pat in _LANG_PL]
+_LANG_CTX = RX(r"język|znajomoś|mówi|porozumiew|posługi|w\s+mowie|piśmie|\b[abc][12]\b|komunikatywn|biegł|płynn")
+_CEFR = re.compile(r"\b([ABC][12])\b")
+_LEVELS = [
+    ("biegły", RX(r"bardzo\s+dobr|biegł|płynn|ojczyst|native")),
+    ("dobry", RX(r"\bdobr\w*")),
+    ("komunikatywny", RX(r"komunikatywn|swobodn\w*\s+porozumiew")),
+    ("podstawowy", RX(r"podstawow|\bbasic")),
+]
+
+
+def required_languages(requirements: list[str] | None) -> list[dict[str, Any]]:
+    """Języki wymagane (nie „mile widziane”) z poziomem: CEFR z tekstu albo biegły/dobry/komunikatywny/podstawowy.
+
+    „Angielski lub niemiecki” -> oba z alt=True (wystarczy jeden z nich).
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for r in requirements or []:
+        for part in re.split(r";|\.\s", r):
+            if not _LANG_CTX.search(part):
+                continue
+            alt = bool(re.search(r"\b(lub|albo)\b|/", part, re.I))
+            found: list[str] = []
+            for piece in re.split(r",(?![^(]*\))|\boraz\b", part):  # przecinek w nawiasie nie dzieli
+                piece = piece.strip()
+                if _OPTIONAL.search(piece):
+                    continue
+                cefr = _CEFR.search(piece) or _CEFR.search(part)
+                level = (
+                    cefr.group(1)
+                    if cefr
+                    else next((lv for lv, rx in _LEVELS if rx.search(piece)), None)
+                    or next((lv for lv, rx in _LEVELS if rx.search(part)), "wymagany")
+                )
+                for name, rx in _LANG_RX:
+                    if rx.search(piece) and name not in out:
+                        out[name] = {"lang": name, "level": level}
+                        found.append(name)
+            if alt and len(found) > 1:
+                for name in found:
+                    out[name]["alt"] = True
+    return list(out.values())

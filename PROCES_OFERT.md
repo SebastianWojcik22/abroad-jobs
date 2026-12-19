@@ -112,6 +112,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
   - „Udokumentowana praktyka w …” = wymagane doświadczenie.
   - Sekcja IT tylko przy całym słowie: „Lux Städ”, „Benelux” (ux) ani „Audit Manager” (it manager) to nie IT.
   - Miasto w ofertach polskich agencji (nie podają go w danych; na karcie był polski tytuł bez miejsca): `score` bierze je z tytułu („…, Soltau, Niemcy”, „Praca lakiernik Augsburg Niemcy”) albo z kodu pocztowego w opisie („99326 Stadtilm”). Dwa miasta, sam region albo brak pewnego wzorca = bez miasta (bez zgadywania, bez AI).
+  - Wymagane języki z poziomem (`languages_required`): `score` czyta je ze sprawdzonych polskich wymagań (`required_languages`): CEFR z tekstu (A1–C2) albo „biegły / dobry / komunikatywny / podstawowy”; „mile widziane”, „atut”, „najlepiej” = nie wymóg; „angielski lub niemiecki” = wystarczy jeden (`alt`). Bez AI. Wcześniej pole wypełniały tylko dwa źródła (puste w 624 z 625 ofert od 12 000 zł).
   - Audyt czyta sprawdzony polski opis (jak `score`), więc nie pokazuje fałszywych różnic poziomu.
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
