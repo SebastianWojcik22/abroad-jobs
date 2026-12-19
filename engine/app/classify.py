@@ -399,7 +399,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
 # Tego nie pokazujemy wcale: praktyki, nauka zawodu, studenci, freelance (to nie praca za granicą dla dorosłych).
 DROP_TITLE = RX(
     r"intern\b|internship|praktik|stagiaire|\bstage\b|apprenti|lehrling|lernende|lehrstelle|\blehre\b|ausbildung|azubi"
-    r"|trainee|werkstudent|student|duales|apprentice|leerling|\bbbl\b|stagiair|freelance|freiberuf|\bmbo[\s-]?stage"
+    r"|schnupper|berufserkundung|spontanbewerbung|initiativbewerbung|candidature spontan|trainee|werkstudent|student|duales|apprentice|leerling|\bbbl\b|stagiair|freelance|freiberuf|\bmbo[\s-]?stage"
 )
 
 
