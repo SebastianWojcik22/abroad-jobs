@@ -90,3 +90,107 @@ def region_for(job: dict[str, Any]) -> str | None:
     if (job.get("country") or "") == "CH":
         return canton_for(job.get("city"))
     return None
+
+
+# --- Miasto z ogłoszenia polskiej agencji (skan 19.12.2026) ---
+# Agencje (injobs, link2work, eurokontakt) nie podają miasta w danych, a na karcie widać polski tytuł bez miejsca,
+# więc 267 ofert ze strony nie miało miejsca pracy. Miasto bierzemy z tytułu „…, Miasto, Kraj” albo z kodu
+# pocztowego w opisie („99326 Stadtilm”). Bez AI, bez zgadywania: brak pewnego wzorca = brak miasta.
+COUNTRY_PL = {
+    "DE": "niemcy", "NL": "holandia", "BE": "belgia", "AT": "austria", "FR": "francja", "CH": "szwajcaria",
+    "NO": "norwegia", "SE": "szwecja", "DK": "dania", "IS": "islandia", "FI": "finlandia", "IE": "irlandia",
+    "LU": "luksemburg", "FO": "wyspy owcze",
+}  # fmt: skip
+_POSTCODE = {
+    "DE": re.compile(r"\b\d{5}\s+([A-ZÄÖÜ][a-zäöüß]+(?:[- ](?:am|an|im|bei|ob|in|[A-ZÄÖÜ][a-zäöüß]+))*)"),
+    "NL": re.compile(r"\b\d{4}\s?[A-Z]{2}\s+([A-Z][a-z]+(?:[- ][A-Z][a-z]+)?)"),
+}
+_NOT_CITY = re.compile(r"\d|€|\b(netto|brutto|tydz|msc|mies|godz|praca|eu|non)\b", re.I)
+# regiony w tytułach agencji („… Metten Bawaria Niemcy”) – to nie miasto
+_REGION_WORD = re.compile(
+    r"^(bawaria|badenia|wirtembergia|tyrol|styria|vorarlberg|saksonia|dolna|górna|szlezwik|holsztyn|turyngia|hesja"
+    r"|nadrenia|westfalia|palatynat|brandenburgia|meklemburgia|pomorze|brabancja|północna|flandria|limburgia"
+    r"|południowe|północne|zachodnie|wschodnie)$",
+    re.I,
+)
+_JOIN = {"am", "im", "an", "vorm", "bei", "ob", "in", "der", "dem"}
+
+
+def _city_before_country(title: str, name: str) -> str | None:
+    """„Praca lakiernik Augsburg Niemcy” -> Augsburg; dwa miasta albo sam region -> None (bez zgadywania)."""
+    words = title.replace(",", " ").split()
+    low = [w.lower() for w in words]
+    n = len(name.split())
+    idx = next((i for i in range(len(words)) if " ".join(low[i : i + n]) == name), None)
+    if not idx:
+        return None
+    run: list[str] = []
+    for w in reversed(words[:idx]):
+        if w[0].isupper() or (run and w.lower() in _JOIN):
+            run.insert(0, w)
+        elif w.lower() == "okolice" and run:
+            run.insert(0, w)
+            break
+        else:
+            break
+    while run and _REGION_WORD.match(run[-1]):
+        run.pop()
+    if not run or run[0].lower() in _JOIN or run[0] == words[0]:
+        return None
+    caps = [w for w in run if w[0].isupper()]
+    if len(caps) == 1 or run[0].lower() == "okolice" and len(caps) == 1:
+        return " ".join(run)
+    if len(caps) == 2 and (caps[0] in ("Bad", "St", "Neu", "Sankt") or any(w.lower() in _JOIN for w in run)):
+        return " ".join(run)
+    return None
+
+
+_STATE = re.compile(
+    r"^(sachsen|sachsen.anhalt|bayern|baden.württemberg|nordrhein.westfalen|niedersachsen|hessen|thüringen"
+    r"|brandenburg|rheinland.pfalz|saarland|schleswig.holstein|mecklenburg.vorpommern|tirol|steiermark|kärnten"
+    r"|salzburg(er)?land|ober(ö|oe)sterreich|nieder(ö|oe)sterreich|noord.brabant|gelderland|limburg|zeeland)$",
+    re.I,
+)
+
+
+def _ok_city(cand: str) -> bool:
+    return (
+        bool(cand)
+        and (cand[0].isupper() or cand.lower().startswith("okolice "))
+        and len(cand) <= 40
+        and not (_NOT_CITY.search(cand) or any(_REGION_WORD.match(w) for w in cand.split()))
+    )
+
+
+def _city_in_commas(title: str, name: str) -> str | None:
+    """„Frezer CNC (K/M), 2800 € netto/msc, Soltau, Niemcy[, dopisek]” -> Soltau; „…, Eslohe Niemcy” -> Eslohe."""
+    parts = [p.strip() for p in re.split(r",(?!\d)", title)]
+    for i in range(len(parts) - 1, 0, -1):
+        low = parts[i].lower()
+        if low == name and i >= 2:
+            cand, j = parts[i - 1], i - 1
+        elif low.endswith(" " + name):
+            cand, j = parts[i][: -len(name)].strip(), i
+        else:
+            continue
+        if _STATE.match(cand) and j >= 2:
+            cand = parts[j - 1]  # „Weißenfels, Sachsen-Anhalt, Niemcy”
+        return cand if _ok_city(cand) else None
+    return None
+
+
+def city_from_text(title: str | None, description: str | None, country: str | None) -> str | None:
+    """Miasto pracy z tytułu agencji („…, Soltau, Niemcy”, „Praca lakiernik Augsburg Niemcy”) albo z kodu pocztowego.
+
+    Kod pocztowy ma pierwszeństwo przed tytułem bez przecinków („Stadtilm Erfurt Niemcy” to dwa miasta).
+    """
+    name = COUNTRY_PL.get(country or "")
+    t = title or ""
+    if name and (cand := _city_in_commas(t, name)):
+        return cand
+    rx = _POSTCODE.get(country or "")
+    if rx and (m := rx.search(description or "")):
+        return m.group(1).strip()
+    if name and "," not in t:
+        return _city_before_country(t, name)
+    return None

@@ -90,3 +90,27 @@ def test_audit_reads_checked_polish_description():
     from app import audit
 
     assert "content_tr" in inspect.getsource(audit.audit_jobs)
+
+
+def test_city_from_agency_title_or_postcode():
+    """Oferty polskich agencji nie miały miasta (267 na stronie), np. pomocnik opiekuna ze Stadtilm."""
+    from app.regions import city_from_text as city
+
+    desc = "Pilna oferta w placówce w miejscowości 99326 Stadtilm (koło Erfurtu, Turyngia, Niemcy)."
+    assert city("Praca pomoc opiekuna opiekun pomocniczy Stadtilm Erfurt Niemcy", desc, "DE") == "Stadtilm"
+    assert city("Frezer CNC (K/M), 2800 € netto/msc, Soltau, Niemcy", None, "DE") == "Soltau"
+    assert city("Order Picker (K/M), od 352,50 € netto/tydz., Gent, Belgia", None, "BE") == "Gent"
+    assert city("Spawacz MAG  (K/M), 3.000–3.200 € netto/msc, Eslohe Niemcy", None, "DE") == "Eslohe"
+    assert city("Monter okien (K/M), 2.900 € netto/msc, Zell, Niemcy, bez niemieckiego", None, "DE") == "Zell"
+    assert city("Kierownik (K/M), 17-18 € brutto/h,  Sint-Niklaas, Belgia, EU/NON EU", None, "BE") == "Sint-Niklaas"
+    assert city("Pracownik (K/M) 15,69 € brutto/h, Weißenfels, Sachsen-Anhalt, Niemcy", None, "DE") == "Weißenfels"
+    assert city("Praca lakiernik Augsburg Niemcy", None, "DE") == "Augsburg"
+    assert city("Praca elektryk dyplom Metten Bawaria Niemcy", None, "DE") == "Metten"
+    assert city("Praca lakiernik przemysłowy okolice Dortmundu Niemcy", None, "DE") == "okolice Dortmundu"
+    # bez pewności nie zgadujemy: dwa miasta, sam region, brak miasta
+    assert city("Praca operator wózka widłowego Neuenhaus Rathenow Niemcy", None, "DE") is None
+    assert city("Praca piaskarz Badenia Wirtembergia Niemcy", None, "DE") is None
+    assert city("Tokarz CNC (K/M), 580–630 € netto/tydz., Brabancja Północna, Holandia", None, "NL") is None
+    assert city("Blacharz samochodowy (K/M), 17–20 € brutto/h, Belgia  EU oraz Non-eu", None, "BE") is None
+    assert city("Praca lakiernik przemysłowy Niemcy od zaraz", "ok. 2 450 – 2 620 € NETTO", "DE") is None
+    assert city("Lokalvårdare Hotell", None, "SE") is None

@@ -111,6 +111,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
   - Nieprzetłumaczony tytuł łapany także wtedy, gdy pierwsze słowo jest częścią obcego złożenia („Mekaniker” z „Bilmekaniker”, „Lege” z „Legevaktslege”) albo stoi po skrócie („HMS-ansvarlig”, „IT-samordnare”, „HR Business Partner”). Polskie ogłoszenia agencji (polski opis) nie są tak oznaczane.
   - „Udokumentowana praktyka w …” = wymagane doświadczenie.
   - Sekcja IT tylko przy całym słowie: „Lux Städ”, „Benelux” (ux) ani „Audit Manager” (it manager) to nie IT.
+  - Miasto w ofertach polskich agencji (nie podają go w danych; na karcie był polski tytuł bez miejsca): `score` bierze je z tytułu („…, Soltau, Niemcy”, „Praca lakiernik Augsburg Niemcy”) albo z kodu pocztowego w opisie („99326 Stadtilm”). Dwa miasta, sam region albo brak pewnego wzorca = bez miasta (bez zgadywania, bez AI).
   - Audyt czyta sprawdzony polski opis (jak `score`), więc nie pokazuje fałszywych różnic poziomu.
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
