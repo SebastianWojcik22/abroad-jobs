@@ -309,7 +309,9 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     if len(title) < 3:
         issues.append("title: tytuł pusty")
     issues += [TITLE_MSG[c] for c in title_issues(title)]
-    if "title_foreign" not in title_issues(title) and untranslated_head(title, job.get("title") or ""):
+    if "title_foreign" not in title_issues(title) and untranslated_head(
+        title, job.get("title") or "", job.get("description")
+    ):
         issues.append(TITLE_MSG["title_foreign"])
     if short:
         if summary:

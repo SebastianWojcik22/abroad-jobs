@@ -165,7 +165,8 @@ _OPTIONAL = RX(
     r"|plusem|nie\s+wymog|nie\s+wyklucza|najlepiej\s+z\s+do[śs]wiadcz|zapewnia\s+szkoleni"
     r"|nie\s+trzeba|nauczymy|nie\s+jest\s+potrzebn|^najlepiej|lub\s+chęć|albo\s+chęć|przydatn|prosi\s+o\s+(wyraźne\s+)?opisani"
 )
-_REQ_EXP = RX(r"do[śs]wiadczeni")
+# „Udokumentowana praktyka w prowadzeniu wózków” to też wymagane doświadczenie (skan 19.12.2026)
+_REQ_EXP = RX(r"do[śs]wiadczeni|udokumentowan\w*\s+(\w+\s+){0,3}praktyk|praktyk\w*\s+zawodow")
 _MUST = RX(r"wymagan[eya]|wymóg|\bminimum\b|\bmin\.|co\s+najmniej|przynajmniej|konieczn|niezbędn|obowiązkow")
 _REQ_QUAL = RX(
     r"uprawnie|certyfikat|licencj|świadectw\w*\s+czeladnicz|dyplom|wykształceni\w*\s+(zawodow|techniczn|kierunkow|wyższ|mbo)"
@@ -302,15 +303,15 @@ _IT = (
     r"informatyk|oprogramowania|wsparci\w*\s+it\b|\bit\s+(support|wsparcie)|systemów\s+(it|cyfrow|informatyczn)"
     r"|architekt\w*\s+rozwiązań|platformy\s+danych|devops|"
     r"developer|entwickler|développeu|ontwikkelaar|utvikler|utvecklare|programmer|programista|programmierer|software"
-    r"|devops|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
-    r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|it[\s-]+(support|specialist|spezialist|admin|consultant"
+    r"|devops|linux|\bsre\b|site\s+reliability|cloud|kubernetes|sysadmin|system\s*administrat|systemadministrat|netzwerk"
+    r"|network\s+(engineer|admin)|informatik|informaticien|\bict\b|\bit[\s-]+(support|specialist|spezialist|admin|consultant"
     r"|manager|engineer|architect|security|technician|techniker)|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level"
     r"|frontend|front-end|backend|back-end|full[\s-]?stack|\bios\b|android|mobile\s+dev|web\s*dev|data\s+(scien|engineer"
     r"|analyst|architect)|datenanaly|machine\s+learning|\bml\b|\bai\b|künstliche\s+intelligenz|cyber|security\s+(analyst"
     r"|engineer)|informationssicherheit|penetration|\bqa\b|tester\b|test\s+(engineer|automation|analyst)|testautomat"
-    r"|scrum\s+master|product\s+owner|ux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
+    r"|scrum\s+master|product\s+owner|\bux\b|ui\s+designer|ux/ui|ui/ux|sap\s+|erp\s+|salesforce|database|datenbank"
     r"|programmeur|informatique|administrateur\s+(système|réseau)|systemutvikl|systemutveckl|nettverk|nätverk"
-    r"|it[\s-]?(tekniker|konsulent|rådgiver|rådgivare|drift|ansvarig|chef|sjef)|drifttekniker"
+    r"|\bit[\s-]?(tekniker|konsulent|rådgiver|rådgivare|drift|ansvarig|chef|sjef)|drifttekniker"
     r"|(?-i:\bIT\b)"
 )
 _IT_SUB: list[tuple[str, str]] = [
@@ -326,7 +327,7 @@ _IT_SUB: list[tuple[str, str]] = [
         "support",
         r"support|helpdesk|help\s+desk|service\s*desk|1st\s+level|2nd\s+level|technician|techniker|tekniker|technicien",
     ),
-    ("product", r"product\s+(owner|manager)|scrum|ux|ui\s+designer|designer|projekt|project|projet|prosjekt"),
+    ("product", r"product\s+(owner|manager)|scrum|\bux\b|ui\s+designer|designer|projekt|project|projet|prosjekt"),
     ("dev", r"."),
 ]
 PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
@@ -482,3 +483,55 @@ def place(
     if level == "specialist":
         return "pro", "specialist", "trades", category or "other"
     return "basic", level, category, None
+
+
+# --- Wymagane języki z polskich wymagań (opis po kontroli AI) – skan 19.12.2026: languages_required było puste
+# w 624 z 625 ofert od 12 000 zł, bo wypełniały je tylko dwa źródła. Bez AI: słownik języków i poziomów.
+_LANG_PL = [
+    ("niemiecki", r"niemieck"), ("angielski", r"angielsk"), ("niderlandzki", r"niderlandzk|holendersk"),
+    ("norweski", r"norwesk"), ("szwedzki", r"szwedzk"), ("duński", r"duńsk"), ("skandynawski", r"skandynawsk"),
+    ("francuski", r"francusk"), ("islandzki", r"islandzk"), ("fiński", r"fińsk"), ("włoski", r"włosk"),
+    ("hiszpański", r"hiszpańsk"), ("polski", r"polsk\w*\s+(język|na\s+poziomie)|język\w*\s+polsk"),
+]  # fmt: skip
+_LANG_RX = [(name, RX(rf"\b({pat})")) for name, pat in _LANG_PL]
+_LANG_CTX = RX(r"język|znajomoś|mówi|porozumiew|posługi|w\s+mowie|piśmie|\b[abc][12]\b|komunikatywn|biegł|płynn")
+_CEFR = re.compile(r"\b([ABC][12])\b")
+_LEVELS = [
+    ("biegły", RX(r"bardzo\s+dobr|biegł|płynn|ojczyst|native")),
+    ("dobry", RX(r"\bdobr\w*")),
+    ("komunikatywny", RX(r"komunikatywn|swobodn\w*\s+porozumiew")),
+    ("podstawowy", RX(r"podstawow|\bbasic")),
+]
+
+
+def required_languages(requirements: list[str] | None) -> list[dict[str, Any]]:
+    """Języki wymagane (nie „mile widziane”) z poziomem: CEFR z tekstu albo biegły/dobry/komunikatywny/podstawowy.
+
+    „Angielski lub niemiecki” -> oba z alt=True (wystarczy jeden z nich).
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for r in requirements or []:
+        for part in re.split(r";|\.\s", r):
+            if not _LANG_CTX.search(part):
+                continue
+            alt = bool(re.search(r"\b(lub|albo)\b|/", part, re.I))
+            found: list[str] = []
+            for piece in re.split(r",(?![^(]*\))|\boraz\b", part):  # przecinek w nawiasie nie dzieli
+                piece = piece.strip()
+                if _OPTIONAL.search(piece):
+                    continue
+                cefr = _CEFR.search(piece) or _CEFR.search(part)
+                level = (
+                    cefr.group(1)
+                    if cefr
+                    else next((lv for lv, rx in _LEVELS if rx.search(piece)), None)
+                    or next((lv for lv, rx in _LEVELS if rx.search(part)), "wymagany")
+                )
+                for name, rx in _LANG_RX:
+                    if rx.search(piece) and name not in out:
+                        out[name] = {"lang": name, "level": level}
+                        found.append(name)
+            if alt and len(found) > 1:
+                for name in found:
+                    out[name]["alt"] = True
+    return list(out.values())

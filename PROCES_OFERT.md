@@ -109,6 +109,14 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Proste prace mają dwa poziomy (DECISIONS D18): „Z doświadczeniem”, gdy ogłoszenie albo sprawdzone polskie wymagania żądają doświadczenia (nie „mile widziane”), inaczej „Bez doświadczenia”. Uprawnienia nie są doświadczeniem.
 - Gdy oferta ma polski opis po kontroli AI, poziom liczy się tylko z jego wymagań („mile widziane”, „atut”, „plusem”, „niewymagane”, „nie trzeba”, „nauczymy”, „najlepiej z doświadczeniem”, „lub chęć nauki”, „brak doświadczenia nie wyklucza” = nie wymóg; „wymagane X; Y mile widziane” = wymóg). Obcy tekst decyduje tylko bez sprawdzonego opisu (audyt 14.12: 169 ofert z „mile widzianym” doświadczeniem miało etykietę „Z doświadczeniem”).
 - Ogólny polski tytuł („Pracownik …”) jest „Dla fachowców” tylko wtedy, gdy sprawdzone wymagania żądają uprawnień, dyplomu albo certyfikatu, albo 5+ lat doświadczenia. Słowo zawodu w środku tytułu („…testów elektrycznych”) ani zawodowo brzmiący obcy tytuł tego nie zmienia (audyt 14.12).
+- **Skan 19.12.2026** (wszystkie 3 129 ofert ze strony):
+  - Kontrola (`app review`) najpierw przelicza sekcję, poziom i branżę (`score`). Polski tytuł, opis i grupa zawodu powstają po porannym pobraniu, więc wcześniej oferta trafiała na stronę z wczorajszą klasyfikacją (np. lekarz rodzinny, kierownik i dyrektor w „Bez doświadczenia”).
+  - Nieprzetłumaczony tytuł łapany także wtedy, gdy pierwsze słowo jest częścią obcego złożenia („Mekaniker” z „Bilmekaniker”, „Lege” z „Legevaktslege”) albo stoi po skrócie („HMS-ansvarlig”, „IT-samordnare”, „HR Business Partner”). Polskie ogłoszenia agencji (polski opis) nie są tak oznaczane.
+  - „Udokumentowana praktyka w …” = wymagane doświadczenie.
+  - Sekcja IT tylko przy całym słowie: „Lux Städ”, „Benelux” (ux) ani „Audit Manager” (it manager) to nie IT.
+  - Miasto w ofertach polskich agencji (nie podają go w danych; na karcie był polski tytuł bez miejsca): `score` bierze je z tytułu („…, Soltau, Niemcy”, „Praca lakiernik Augsburg Niemcy”) albo z kodu pocztowego w opisie („99326 Stadtilm”). Dwa miasta, sam region albo brak pewnego wzorca = bez miasta (bez zgadywania, bez AI).
+  - Wymagane języki z poziomem (`languages_required`): `score` czyta je ze sprawdzonych polskich wymagań (`required_languages`): CEFR z tekstu (A1–C2) albo „biegły / dobry / komunikatywny / podstawowy”; „mile widziane”, „atut”, „najlepiej” = nie wymóg; „angielski lub niemiecki” = wystarczy jeden (`alt`). Bez AI. Wcześniej pole wypełniały tylko dwa źródła (puste w 624 z 625 ofert od 12 000 zł).
+  - Audyt czyta sprawdzony polski opis (jak `score`), więc nie pokazuje fałszywych różnic poziomu.
 - **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)

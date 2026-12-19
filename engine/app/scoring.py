@@ -19,11 +19,13 @@ from app.classify import (
     classify_full,
     place,
     required_experience,
+    required_languages,
     required_qualification,
     required_years,
 )
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
+from app.regions import city_from_text
 from app.verify import salary_quote
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -221,7 +223,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
                 " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s, facts = %s,"
-                " application_deadline = coalesce(application_deadline, %s) where id = %s",
+                " application_deadline = coalesce(application_deadline, %s), city = coalesce(city, %s),"
+                " languages_required = %s where id = %s",
                 (
                     pay_score(val, th),
                     quality_score(j),
@@ -233,6 +236,12 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
                     monthly_pln(j, rate, hpw),
                     Jsonb(job_facts(j)),
                     deadline_from_text(j.get("description")),
+                    # agencje nie podają miasta w danych – z tytułu albo kodu pocztowego (skan 19.12.2026)
+                    None if j.get("city") else city_from_text(j["title"], j.get("description"), j["country"]),
+                    # języki z poziomem ze sprawdzonego polskiego opisu; bez niego to, co podało źródło (skan 19.12)
+                    Jsonb(langs)
+                    if (langs := required_languages(verified_requirements(j)))
+                    else (Jsonb(j["languages_required"]) if j.get("languages_required") else None),
                     j["id"],
                 ),
             )

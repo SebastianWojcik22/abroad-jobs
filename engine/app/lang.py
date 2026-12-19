@@ -120,23 +120,30 @@ def foreign_words(text: str, skip_parens: bool = False) -> list[str]:
 _SAME_IN_PL = frozenset(
     "operator barista barman architekt konsultant technik monter mechanik elektryk dyspozytor instruktor trener "
     "koordynator specjalista analityk kontroler asystent agent broker steward kelner magazynier projektant "
-    "programista administrator inspektor fizjoterapeuta logistyk kierownik dyrektor".split()
+    "programista administrator inspektor fizjoterapeuta logistyk kierownik dyrektor host tester grafik fotograf "
+    "chemik biolog geolog psycholog pedagog animator promotor sommelier mechatronik elektronik konstruktor".split()
 )
+_ACRONYM = re.compile(r"^[A-ZÄÖÜÅÆØ]{2,5}$")
 
 
-def untranslated_head(pl_title_text: str, original: str) -> str | None:
+def untranslated_head(pl_title_text: str, original: str, description: str | None = None) -> str | None:
     """Pierwsze słowo „polskiego” tytułu przepisane z obcego oryginału („Butikschef”, „Sykepleier w …”).
 
     Audyt 14.12.2026: lista obcych słów nie łapie każdego zawodu; to łapie każde nieprzetłumaczone stanowisko.
+    Skan 19.12.2026: także część obcego złożenia („Mekaniker” z „Bilmekaniker”, „Lege” z „Legevaktslege”)
+    i słowo po skrócie („HMS-ansvarlig”, „IT-samordnare”, „HR Business Partner”).
     """
-    words = _WORD.findall(pl_title_text or "")
-    if not words or title_is_polish(original or "", None):
+    if title_is_polish(original or "", description):
+        return None
+    words = [w for w in _WORD.findall(pl_title_text or "") if not _ACRONYM.match(w)]
+    if not words:
         return None
     head = words[0]
-    if len(head) < 5 or head.lower() in _SAME_IN_PL or _PL_LETTERS.search(head):
+    low = head.lower()
+    if len(head) < 4 or low in _SAME_IN_PL or _PL_LETTERS.search(head):
         return None
     orig = {w.lower() for w in _WORD.findall(original or "")}
-    return head if head.lower() in orig else None
+    return head if any(low in w for w in orig) else None
 
 
 def title_issues(title: str) -> list[str]:
