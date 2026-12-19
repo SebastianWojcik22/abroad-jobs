@@ -21,6 +21,27 @@ export interface ContentJob {
   apply_url: string | null;
   source_name: string | null;
   pay_score: number | null;
+  /** Polski tytuł (title_tr), gdy pasuje do obecnego tytułu źródłowego. */
+  title_pl?: string | null;
+  /** Polski opis, który przeszedł obie kontrole (content_tr.pl): „W skrócie” i punkty. */
+  summary_pl?: string | null;
+  duties_pl?: string[];
+  offer_pl?: string[];
+}
+
+const shownTitle = (j: ContentJob) => (j.title_pl?.trim() || j.title).trim();
+
+/** Opis do posta: sprawdzony polski opis, a gdy go nie ma – skrót oryginału. */
+export function postBody(j: ContentJob): string {
+  const parts: string[] = [];
+  if (j.summary_pl) parts.push(j.summary_pl);
+  const list = (label: string, items: string[] | undefined, n: number) => {
+    const xs = (items ?? []).slice(0, n);
+    if (xs.length) parts.push([label, ...xs.map((x) => `• ${x}`)].join('\n'));
+  };
+  list('Zadania:', j.duties_pl, 4);
+  list('Pracodawca oferuje:', j.offer_pl, 3);
+  return parts.length ? parts.join('\n\n') : shortDescription(j.description);
 }
 
 export interface CountryInfo {
@@ -102,7 +123,7 @@ export function buildPost(
   const titleLine = fill(titleTemplate, {
     flag: c?.flag ?? '🌍',
     country: c?.name_pl ?? j.country,
-    title: j.title,
+    title: shownTitle(j),
     season,
     salary: sv ? sv.text.replace(/ brutto\/netto nieznane$/, '') : 'stawka do ustalenia',
     accommodation: accommodationShort(j),
@@ -119,7 +140,7 @@ export function buildPost(
     lines.push(`   przeliczenie po kursie NBP z ${fxDate ?? '—'}, przy ${hours} h/tydz.`);
   } else lines.push('💰 stawka do ustalenia z pracodawcą');
   lines.push(`🏠 ${accommodationShort(j)}`);
-  const d = shortDescription(j.description);
+  const d = postBody(j);
   if (d) lines.push('', d);
   lines.push('', `👉 Aplikuj: ${j.apply_url ?? j.job_url}`);
   if (j.source_name) lines.push(`Źródło: ${j.source_name}`);
@@ -140,7 +161,7 @@ export function buildReel(j: ContentJob, c: CountryInfo | undefined, rates: Reco
   const sv = salaryView(j.salary, rates, c?.hours_per_week ?? 40);
   if (!sv) return null; // rolka bez liczby z oferty nie powstaje
   const cats = categorize(j);
-  const short = j.title.replace(/\s*\((m\/k|k\/m)\)/gi, '').replace(/\s*[–-]\s*praca w .+$/i, '').trim();
+  const short = shownTitle(j).replace(/\s*\((m\/k|k\/m)\)/gi, '').replace(/\s*[–-]\s*praca w .+$/i, '').trim();
   const monthly = sv.text.match(/ok\. ([\d\s–]+) zł/)?.[1]?.trim() ?? '';
   return {
     jobId: j.id,

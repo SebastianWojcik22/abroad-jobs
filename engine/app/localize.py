@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, word_counts
+from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, untranslated_head, word_counts
 from app.llm import MODEL, call_items
 
 log = logging.getLogger(__name__)
@@ -51,6 +51,18 @@ TITLE_MSG = {
     "title_style": f"title: bez stawki, miejscowości, oznaczeń płci i WIELKICH LITER, najwyżej {TITLE_MAX} znaków",
 }
 NO_ANSWER = "kontroler nie odpowiedział"
+# D19 (17.12.2026, właściciel): na razie pełny opis tylko przy prostych pracach (segment basic).
+# Przy pracach specjalistycznych (pro) AI wypisuje tylko tytuł i wymagania pracodawcy – reszta (stawka,
+# zakwaterowanie, miejsce) jest na karcie z naszych pól. Ta sama kontrola w kodzie i dwie kontrole AI.
+REQ_ONLY = "requirements"
+REQ_ONLY_SEGMENTS = {"pro"}
+REQ_ONLY_DROP = ("offer", "duties", "details", "summary")  # uwagi do sekcji, których w tym trybie nie ma
+
+
+def scope_for(job: dict[str, Any]) -> str | None:
+    """'requirements' – oferta dostaje tylko tytuł i wymagania; None – pełny opis."""
+    return REQ_ONLY if job.get("segment") in REQ_ONLY_SEGMENTS else None
+
 
 DRAFT_SYSTEM = (
     "Przygotowujesz ogłoszenia o pracę za granicą dla portalu z ofertami pracy. Odbiorca: osoba z Polski "
@@ -85,6 +97,9 @@ DRAFT_SYSTEM = (
     "oraz skróty wielkimi literami ze źródła.\n"
     "- Limity są twarde: summary najwyżej 180 znaków, najwyżej 8 punktów w sekcji, punkt najwyżej 150 znaków.\n"
     "- Jeśli oferta ma pole feedback, poprzednia wersja miała te błędy – popraw je wszystkie.\n"
+    "- Jeśli oferta ma pole scope = „requirements”: zwróć tylko title, summary jako pusty tekst i jedną sekcję "
+    "requirements – wymagania pracodawcy (doświadczenie, wykształcenie, uprawnienia, języki, prawo jazdy, "
+    "umiejętności). Innych sekcji nie przygotowuj.\n"
     "Zwróć wynik dla każdego id z wejścia."
 )
 
@@ -114,6 +129,10 @@ CHECK_SYSTEM = (
     "ani nazw firm, produktów i technologii – to nie są obce słowa do tłumaczenia.\n"
     "Każdy problem opisz jednym krótkim zdaniem po polsku, z nazwą pola na początku, np. "
     "„offer: w źródle 15,90 €/h brutto, w drafcie netto”.\n"
+    "Jeśli oferta ma pole scope = „requirements”, draft celowo zawiera tylko tytuł i wymagania pracodawcy "
+    "(bez podsumowania i innych sekcji): nie zgłaszaj braku zadań, wynagrodzenia, zakwaterowania, warunków ani "
+    "podsumowania. Zgłoś za to pominięte ważne wymaganie ze źródła (doświadczenie, wykształcenie, uprawnienia, "
+    "język, prawo jazdy) z prefiksem „requirements:”. Pozostałe punkty obowiązują jak zwykle.\n"
     "ok = true tylko wtedy, gdy nie ma żadnego problemu. Zwróć wynik dla każdego id z wejścia."
 )
 
@@ -205,9 +224,13 @@ def content_status(job: dict[str, Any], lang: str = "pl") -> str:
     loc = content_for(job, lang)
     if loc is None:
         return "missing"
+    want = scope_for(job) if "segment" in job else loc.get("scope")
+    if loc.get("scope") == REQ_ONLY and want != REQ_ONLY:
+        return "missing"  # prosta praca z samymi wymaganiami (zmiana segmentu) – potrzebny pełny opis
     chk = loc.get("check") or {}
     if not chk.get("ok"):
-        return "failed"
+        # pełny opis pracy specjalistycznej, który nie przeszedł: nowe podejście od zera, już tylko z wymaganiami
+        return "missing" if want == REQ_ONLY and loc.get("scope") != REQ_ONLY else "failed"
     # do publikacji: kod + dwie niezależne kontrole AI (przy opisie albo pierwsza + ponowna kontrola)
     return "ok" if (chk.get("checks") or 1) >= 2 or (chk.get("rechecks") or 0) >= 1 else "missing"
 
@@ -247,8 +270,9 @@ def _texts(draft: dict[str, Any]) -> list[str]:
     ]
 
 
-def clean_draft(raw: dict[str, Any]) -> dict[str, Any]:
-    """Porządek po modelu: białe znaki, cudzysłowy, puste punkty, sekcje w kolejności szablonu."""
+def clean_draft(raw: dict[str, Any], scope: str | None = None) -> dict[str, Any]:
+    """Porządek po modelu: białe znaki, cudzysłowy, puste punkty, sekcje w kolejności szablonu.
+    scope='requirements': tylko tytuł i wymagania (nadmiar od modelu obcinamy w kodzie, bez kolejnej rundy)."""
 
     def c(s: Any) -> str:
         return _WS.sub(" ", str(s or "")).strip().strip("\"'„”").strip()
@@ -258,13 +282,15 @@ def clean_draft(raw: dict[str, Any]) -> dict[str, Any]:
         k = sec.get("k")
         if k in SECTIONS and k not in secs:
             secs[k] = [c(x).lstrip("•-–* ").strip() for x in sec.get("items") or [] if c(x)]
-    return {
+    keep = ("requirements",) if scope == REQ_ONLY else SECTIONS
+    out = {
         "title": c(raw.get("title")),
-        "summary": _fit_summary(c(raw.get("summary"))),
+        "summary": "" if scope == REQ_ONLY else _fit_summary(c(raw.get("summary"))),
         # nadmiarowe punkty (model bywa gadatliwy) obcinamy w kodzie zamiast płacić za kolejną rundę;
         # brak punktu nie wprowadza w błąd, a pominięcie stawki i tak wyłapie kontrola
-        "sections": [{"k": k, "items": secs[k][:MAX_ITEMS]} for k in SECTIONS if secs.get(k)],
+        "sections": [{"k": k, "items": secs[k][:MAX_ITEMS]} for k in keep if secs.get(k)],
     }
+    return out | ({"scope": REQ_ONLY} if scope == REQ_ONLY else {})
 
 
 def _fit_summary(text: str) -> str:
@@ -279,14 +305,22 @@ def draft_issues(job: dict[str, Any], draft: dict[str, Any], lang: str = "pl") -
     """Kontrola w kodzie: szablon, język, kontakty, liczby spoza ogłoszenia. Pusta lista = OK."""
     issues: list[str] = []
     title, summary, secs = draft["title"], draft["summary"], draft["sections"]
+    short = draft.get("scope") == REQ_ONLY  # praca specjalistyczna: tylko tytuł i wymagania (D19)
     if len(title) < 3:
         issues.append("title: tytuł pusty")
     issues += [TITLE_MSG[c] for c in title_issues(title)]
-    if not 20 <= len(summary) <= SUMMARY_MAX:
+    if "title_foreign" not in title_issues(title) and untranslated_head(title, job.get("title") or ""):
+        issues.append(TITLE_MSG["title_foreign"])
+    if short:
+        if summary:
+            issues.append("summary: przy pracy specjalistycznej bez „W skrócie” – tylko wymagania")
+        if any(sec["k"] != "requirements" for sec in secs):
+            issues.append("sections: przy pracy specjalistycznej tylko wymagania pracodawcy")
+    elif not 20 <= len(summary) <= SUMMARY_MAX:
         issues.append(f"summary: „W skrócie” musi mieć 20–{SUMMARY_MAX} znaków")
     elif m := _MONEY.search(summary):
         issues.append(f"summary: bez kwot („{m.group(0).strip()}”) – stawka jest na karcie osobno")
-    if not secs:
+    if not secs and not short:  # ogłoszenie bez wymagań: sam tytuł, kontroler sprawdza, czy niczego nie pominięto
         issues.append("sections: brak sekcji z treścią ogłoszenia")
     for sec in secs:
         if len(sec["items"]) > MAX_ITEMS:
@@ -351,24 +385,32 @@ def salary_text(job: dict[str, Any]) -> str:
 
 def draft_batch(client, jobs: list[dict[str, Any]], feedback: dict[str, list[str]], lang: str, usage) -> dict:
     payload = []
+    scopes: dict[str, str | None] = {}
     for j in jobs:
+        jid, scope = str(j["id"]), scope_for(j)
+        scopes[jid] = scope
         item: dict[str, Any] = {
-            "id": str(j["id"]),
+            "id": jid,
             "title": j["title"],
             "country": j.get("country"),
             "text": (j.get("description") or "")[:TEXT_CHARS],
         }
+        if scope:
+            item["scope"] = scope
         if j.get("salary_raw_text"):
             item["salary_field"] = j["salary_raw_text"]
-        if feedback.get(str(j["id"])):
-            item["feedback"] = feedback[str(j["id"])]
+        fb = feedback.get(jid) or []
+        if scope == REQ_ONLY:  # uwagi do sekcji, których w tym trybie nie piszemy, tylko by myliły
+            fb = [x for x in fb if not x.strip().lower().startswith(REQ_ONLY_DROP)]
+        if fb:
+            item["feedback"] = fb
         payload.append(item)
     system = DRAFT_SYSTEM.format(**LANGS[lang])
     items = call_items(
         client, system, payload, DRAFT_SCHEMA, max_tokens=8000, what="Opisy ofert", usage=usage, thinking=False
     )
     ids = {p["id"] for p in payload}
-    return {it["id"]: clean_draft(it) for it in items if it.get("id") in ids}
+    return {it["id"]: clean_draft(it, scopes[it["id"]]) for it in items if it.get("id") in ids}
 
 
 # branże z app.classify – nazwy dla kontrolera (minimum płacy dla ofert bez stawki zależy od branży)
@@ -404,8 +446,9 @@ def check_batch(
             },
             "salary": salary_text(j),
             "country": j.get("country"),
-            "draft": d,
+            "draft": {k: v for k, v in d.items() if k != "scope"},
         }
+        | ({"scope": REQ_ONLY} if d.get("scope") == REQ_ONLY else {})
         | (
             {"category": CATEGORY_NAMES.get(j.get("category") or "", j.get("category"))}
             if j.get("salary_min") is None and j.get("category") and not j.get("occupation")
@@ -484,6 +527,8 @@ def _candidates(cur, lang: str, country: str | None = None) -> list[dict[str, An
             if j["review_manual"] or other or "spot_salary_missing" in prev:
                 continue
         (retry if st == "failed" else new if j["review_status"] == "pending" else old).append(j)
+    for group in (new, old, retry):  # proste prace przed specjalistycznymi (D19), dalej od najnowszych
+        group.sort(key=lambda j: j.get("segment") in REQ_ONLY_SEGMENTS)
     return new + old + retry
 
 
@@ -501,7 +546,7 @@ def sync_titles(cur) -> int:
         if not loc or not (loc.get("check") or {}).get("ok"):
             continue
         t = loc.get("title") or ""
-        if len(t) < 3 or title_issues(t) or t == pl_title(j):
+        if len(t) < 3 or title_issues(t) or untranslated_head(t, j["title"]) or t == pl_title(j):
             continue
         at = (loc.get("check") or {}).get("at")
         tr = {"pl": t, "src": j["title"], "by": f"{MODEL}+check", "at": at}
@@ -542,7 +587,7 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
     res = RecheckResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
-            "select id, title, description, country, category, salary_min, salary_max, salary_currency,"
+            "select id, title, description, country, category, segment, salary_min, salary_max, salary_currency,"
             " salary_period, salary_type, salary_raw_text, content_tr from public.jobs"
             " where review_status = 'approved' and content_tr is not null"
         )
@@ -567,7 +612,7 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
             if code:
                 found[str(j["id"])] = code
             else:
-                to_ai.append((j, {k: loc.get(k) for k in ("title", "summary", "sections")}))
+                to_ai.append((j, {k: loc[k] for k in ("title", "summary", "sections", "scope") if k in loc}))
         for batch in _batches(to_ai, BATCH):
             try:
                 found.update(check_batch(client, batch, lang, res.usage))
@@ -600,6 +645,7 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
 
 
 WORKERS = 4  # równoległe zapytania do API
+CHUNK = 100  # ofert na partię opisów; po każdej partii zapis do bazy
 
 
 def _parallel(fn, batches, res) -> tuple[dict, bool]:
@@ -634,7 +680,6 @@ def localize_jobs(
     conn, client=None, limit: int = 300, apply: bool = True, lang: str = "pl", country: str | None = None
 ) -> LocalizeResult:
     import psycopg
-    from psycopg.types.json import Jsonb
 
     res = LocalizeResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
@@ -649,84 +694,97 @@ def localize_jobs(
             return res
         conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
 
-        drafts: dict[str, dict[str, Any]] = {}
-        issues: dict[str, list[str]] = {}
-        rounds: dict[str, int] = {}
-        attempts: dict[str, int] = {}
-        for j in todo:  # ponowna próba: zaczynamy od uwag z poprzedniej
-            prev = (content_for(j, lang) or {}).get("check") or {}
-            attempts[str(j["id"])] = int(prev.get("attempts", 1 if prev else 0)) + 1
-            if prev.get("issues"):
-                issues[str(j["id"])] = list(prev["issues"])
-        left = list(todo)
-        api_down = False
-        for rnd in range(1, MAX_ROUNDS + 1):
-            if not left or api_down:
+        # partiami z zapisem po każdej: przerwany przebieg (limit czasu GitHuba 6 h) nie traci gotowych opisów
+        parts = _batches(todo, CHUNK)
+        for i, part in enumerate(parts):
+            if _localize_part(conn, cur, client, part, lang, res):
+                res.skipped += sum(len(x) for x in parts[i + 1 :])  # API nie odpowiada – reszta w następnym przebiegu
                 break
-            res.rounds = rnd
-            feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
-            got, down = _parallel(
-                lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res
+    return res
+
+
+def _localize_part(conn, cur, client, todo: list[dict[str, Any]], lang: str, res: LocalizeResult) -> bool:
+    """Opisy i kontrola jednej partii ofert z zapisem na końcu; zwraca True, gdy API przestało odpowiadać."""
+    from psycopg.types.json import Jsonb
+
+    drafts: dict[str, dict[str, Any]] = {}
+    issues: dict[str, list[str]] = {}
+    rounds: dict[str, int] = {}
+    attempts: dict[str, int] = {}
+    for j in todo:  # ponowna próba: zaczynamy od uwag z poprzedniej
+        loc = content_for(j, lang) or {}
+        # poprzedni opis w innym trybie (pełny opis pracy specjalistycznej) – nowy tryb liczy próby od zera
+        prev = (loc.get("check") or {}) if loc.get("scope") == scope_for(j) else {}
+        attempts[str(j["id"])] = int(prev.get("attempts", 1 if prev else 0)) + 1
+        if prev.get("issues"):
+            issues[str(j["id"])] = list(prev["issues"])
+    left = list(todo)
+    api_down = False
+    for rnd in range(1, MAX_ROUNDS + 1):
+        if not left or api_down:
+            break
+        res.rounds = max(res.rounds, rnd)
+        feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
+        got, down = _parallel(lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res)
+        api_down = api_down or down
+        to_check = []
+        for j in left:
+            jid = str(j["id"])
+            if jid not in got:
+                continue
+            rounds[jid] = rnd
+            drafts[jid] = got[jid]
+            issues[jid] = draft_issues(j, got[jid], lang)
+            if not issues[jid]:
+                to_check.append((j, got[jid]))
+        # dwie niezależne kontrole AI: druga tylko dla opisów, które przeszły pierwszą
+        for second in (False, True):
+            if api_down or not to_check:
+                break
+            checked, down = _parallel(
+                lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
+                _batches(to_check, BATCH),
+                res,
             )
             api_down = api_down or down
-            to_check = []
-            for j in left:
-                jid = str(j["id"])
-                if jid not in got:
-                    continue
-                rounds[jid] = rnd
-                drafts[jid] = got[jid]
-                issues[jid] = draft_issues(j, got[jid], lang)
-                if not issues[jid]:
-                    to_check.append((j, got[jid]))
-            # dwie niezależne kontrole AI: druga tylko dla opisów, które przeszły pierwszą
-            for second in (False, True):
-                if api_down or not to_check:
-                    break
-                checked, down = _parallel(
-                    lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
-                    _batches(to_check, BATCH),
-                    res,
-                )
-                api_down = api_down or down
-                for j, _ in to_check:
-                    issues[str(j["id"])] = checked.get(str(j["id"]), [NO_ANSWER])
-                to_check = [(j, d) for j, d in to_check if not issues[str(j["id"])]]
-            left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
+            for j, _ in to_check:
+                issues[str(j["id"])] = checked.get(str(j["id"]), [NO_ANSWER])
+            to_check = [(j, d) for j, d in to_check if not issues[str(j["id"])]]
+        left = [j for j in left if str(j["id"]) in drafts and issues.get(str(j["id"]))]
 
-        at = datetime.now(UTC).isoformat(timespec="seconds")
-        for j in todo:
-            jid = str(j["id"])
-            if jid not in drafts or issues.get(jid) == [NO_ANSWER]:
-                res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
-                continue
-            ok = not issues.get(jid)
-            # błąd po naszej stronie (zła branża, stawka w ogłoszeniu, której system nie odczytał) –
-            # nowy opis tego nie naprawi, więc bez kolejnych prób (wraca, gdy zmieni się ogłoszenie)
-            system = not ok and any(system_issue(j, x) for x in issues.get(jid, []))
-            check = {
-                "ok": ok,
-                "issues": issues.get(jid, []),
-                "rounds": rounds[jid],
-                "attempts": MAX_ATTEMPTS if system else attempts[jid],
-                "checks": 2 if ok else None,
-                "by": MODEL,
-                "at": at,
-            }
-            loc = {**drafts[jid], "check": check}
-            h = src_hash(j)
-            old = j.get("content_tr") or {}
-            tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
-            cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
-            if ok and lang == "pl" and loc["title"] != pl_title(j):
-                # tytuł na stronie = nazwa stanowiska z opisu, który przeszedł kontrolę (też dla polskich ogłoszeń)
-                title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
-                cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
-            if ok:
-                res.passed += 1
-            else:
-                res.failed += 1
-                if len(res.items) < 40:
-                    res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": check["issues"]})
-        conn.commit()
-    return res
+    at = datetime.now(UTC).isoformat(timespec="seconds")
+    for j in todo:
+        jid = str(j["id"])
+        if jid not in drafts or issues.get(jid) == [NO_ANSWER]:
+            res.skipped += 1  # brak odpowiedzi – bez zapisu, następny przebieg spróbuje znowu
+            continue
+        ok = not issues.get(jid)
+        # błąd po naszej stronie (zła branża, stawka w ogłoszeniu, której system nie odczytał) –
+        # nowy opis tego nie naprawi, więc bez kolejnych prób (wraca, gdy zmieni się ogłoszenie)
+        system = not ok and any(system_issue(j, x) for x in issues.get(jid, []))
+        check = {
+            "ok": ok,
+            "issues": issues.get(jid, []),
+            "rounds": rounds[jid],
+            "attempts": MAX_ATTEMPTS if system else attempts[jid],
+            "checks": 2 if ok else None,
+            "by": MODEL,
+            "at": at,
+        }
+        loc = {**drafts[jid], "check": check}
+        h = src_hash(j)
+        old = j.get("content_tr") or {}
+        tr = {**(old if old.get("src") == h else {}), "src": h, lang: loc}
+        cur.execute("update public.jobs set content_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+        if ok and lang == "pl" and loc["title"] != pl_title(j):
+            # tytuł na stronie = nazwa stanowiska z opisu, który przeszedł kontrolę (też dla polskich ogłoszeń)
+            title_tr = {"pl": loc["title"], "src": j["title"], "by": f"{MODEL}+check", "at": at}
+            cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(title_tr), j["id"]))
+        if ok:
+            res.passed += 1
+        else:
+            res.failed += 1
+            if len(res.items) < 40:
+                res.items.append({"id": jid, "title": (j["title"] or "")[:120], "issues": check["issues"]})
+    conn.commit()
+    return api_down

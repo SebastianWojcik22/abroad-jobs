@@ -13,7 +13,15 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.classify import classify_full, place
+from app.classify import (
+    GENERIC_PL,
+    SENIOR_YEARS,
+    classify_full,
+    place,
+    required_experience,
+    required_qualification,
+    required_years,
+)
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 from app.verify import salary_quote
@@ -108,10 +116,46 @@ def quality_score(job: dict[str, Any]) -> Decimal:
     return min(Decimal(1), s).quantize(Decimal("0.001"))
 
 
+def verified_pl(j: dict) -> bool:
+    """Czy oferta ma polski opis, który przeszedł kontrolę AI (content_tr.pl.check.ok)."""
+    loc = (j.get("content_tr") or {}).get("pl") or {}
+    return bool((loc.get("check") or {}).get("ok"))
+
+
+def verified_requirements(j: dict) -> list[str]:
+    """Wymagania z polskiego opisu, który przeszedł kontrolę (content_tr.pl)."""
+    if not verified_pl(j):
+        return []
+    loc = j["content_tr"]["pl"]
+    return [i for s in loc.get("sections") or [] if s.get("k") == "requirements" for i in s.get("items") or []]
+
+
 def reclassify(j: dict) -> tuple[str, str, list[str]]:
     """Klasyfikacja aktywnej oferty z bazy. Źródła z własnym kodem zawodu (Le Forem/DIMECO) zachowują swoją
     kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist)."""
-    level, cat, reqs = classify_full(j["title"], j.get("description"), {"categoryList": j.get("styrk") or []})
+    tr = j.get("title_tr") or {}
+    title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+    level, cat, reqs = classify_full(
+        j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
+    )
+    verified = verified_requirements(j)
+    if (
+        level == "specialist"
+        and title_pl
+        and GENERIC_PL.search(title_pl.strip())
+        and verified_pl(j)
+        and not required_qualification(verified)
+        and required_years(verified) < SENIOR_YEARS
+    ):
+        # ogólny tytuł („Pracownik produkcji…”) bez uprawnień i bez 5+ lat w sprawdzonych wymaganiach to prosta
+        # praca, nawet gdy obcy tytuł brzmi zawodowo („Elektromonteur”, „Zimmerer”) – audyt 14.12
+        level = "some" if required_experience(verified) else "none"
+    if level != "specialist" and verified_pl(j):
+        # sprawdzony polski opis rozstrzyga: „mile widziane doświadczenie” w obcym tekście dawało
+        # „Z doświadczeniem” 169 ofertom (audyt 14.12), a „3 lata na stanowisku” bywało „Bez doświadczenia”
+        level = "some" if required_experience(verified) else "none"
+    if level != "specialist" and required_years(verified) >= SENIOR_YEARS:
+        level = "specialist"  # „co najmniej 7 lat doświadczenia” to praca dla fachowca (audyt 14.12)
     if j.get("dimeco") and j.get("experience_level"):
         keep = "specialist" if level == "specialist" and reqs else j["experience_level"]
         return keep, j.get("category") or cat, reqs
@@ -171,7 +215,9 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             hpw = hours.get(j["country"], Decimal(40))
             val = monthly_value(j, rate, hpw, th) if rate else None
             level, cat, reqs = reclassify(j)
-            segment, level, cat, sub = place(j["title"], level, cat)
+            tr = j.get("title_tr") or {}
+            title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+            segment, level, cat, sub = place(j["title"], level, cat, j.get("occupation"), title_pl)
             cur.execute(
                 "update public.jobs set pay_score = %s, quality_score = %s, experience_level = %s, category = %s,"
                 " requirements = %s, segment = %s, subcategory = %s, monthly_pln = %s, facts = %s,"

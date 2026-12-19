@@ -21,6 +21,7 @@ Obce tytuły są tłumaczone na nazwę stanowiska po polsku. Hasło albo pytanie
 
 ## 4. Polski opis + 2 kontrole (`app localize`, Claude Haiku)
 Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunki (pkt 5). Nie płacimy za opisy ofert bez stawki.
+Opisy są zapisywane partiami po 100 ofert, więc przerwany przebieg (np. limit czasu) nie traci gotowych opisów. Gdy API przestaje odpowiadać, przebieg kończy się po bieżącej partii, a reszta czeka na następny.
 
 1. **Szkic (AI).** AI przygotowuje:
    - tytuł, czyli nazwę stanowiska;
@@ -28,6 +29,8 @@ Opis dostają tylko oferty, które poza opisem spełniają już wszystkie warunk
    - punkty w sekcjach: zadania, wymagania, co oferuje pracodawca, ważne informacje.
 
    Opis firmy, ogólniki i dane osób są pomijane.
+
+   **Prace specjalistyczne („Dla fachowców”, D19, od 17.12.2026):** AI przygotowuje tylko tytuł i sekcję „Wymagania” (bez „W skrócie” i innych sekcji). Kontrola w kodzie i obie kontrole AI działają tak samo; kontroler nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie. Nocny przebieg opisuje najpierw proste prace, potem specjalistyczne.
 2. **Kontrola w kodzie** (sztywne reguły, bez AI):
    - tytuł:
      - jest nazwą stanowiska, a nie hasłem ani pytaniem;
@@ -59,15 +62,18 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 
 | # | Warunek | Kod w panelu |
 |---|---|---|
-| 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju (lub kantonu) i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) **albo** szacunek z oficjalnej statystyki płac dla zgodnie ustalonej grupy zawodu (tabela `wage_estimates`: CH – BFS, NO – SSB, SE – SCB, NL – CBS) | `no_salary` |
+| 1 | Stawka jest w ogłoszeniu **albo** jest oficjalne minimum dla kraju (lub kantonu) i branży (tabela „Minimalne stawki”, z linkiem do ustawy lub umowy zbiorowej) **albo** szacunek z oficjalnej statystyki płac dla zgodnie ustalonej grupy zawodu (tabela `wage_estimates`: CH – BFS, NO – SSB, SE – SCB, NL – CBS, DE – Entgeltatlas BA) | `no_salary` |
 | 2 | Kwota stoi w tekście ogłoszenia | `amount_mismatch` |
 | 3 | Stawka w tytule zgadza się z opisem | `title_vs_text` |
 | 3a | Kwota stawki nie jest w ogłoszeniu tylko dietą albo dodatkiem (np. „25 € diety za dzień”, „20 000 kr dodatku rekrutacyjnego”) | `salary_is_benefit` |
 | 4 | Kwota pasuje do okresu (np. nie 2600 €/h, nie 1 €/mies.); widełki od ≤ do | `implausible` |
 | 5 | Widełki najwyżej 2,5× | `range_wide` |
 | 6 | Nie powyżej progu „podejrzanie wysoko” dla kraju (Ustawienia) | `pay_too_high` |
+| 6a | Nie poniżej progu „min.” dla kraju (Ustawienia). Taka oferta nie jest odrzucana, tylko czeka na Twoją ocenę w panelu (DECISIONS D20) | `pay_low` |
 | 7 | Nie poniżej minimum w branży (dla kwot brutto) | `below_min_wage` |
 | 8 | Waluta = waluta kraju albo EUR (np. nie PLN w Holandii) | `currency_odd` |
+| 8a | Kraj pracy jest wśród obsługiwanych krajów (Ustawienia). NAV podaje kraj pracy w ogłoszeniu – oferta z pracą na Cyprze nie jest „Norwegią” | `country_unsupported` |
+| 8b | Tytuł nie wskazuje innego kraju niż kraj oferty (np. „… \| Cyprus” przy Norwegii, „na Islandii” przy Norwegii) | `country_mismatch` |
 | 9 | Da się przeliczyć na złotówki | `no_pln` |
 | 10 | Jest tytuł | `no_title` |
 | 11 | Tytuł po polsku | `no_pl_title` |
@@ -76,13 +82,34 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 14 | Tytuł bez WIELKICH LITER, stawki, (m/k), najwyżej 80 znaków | `title_style` |
 | 15 | Jest link do ogłoszenia | `no_link` |
 | 16 | Termin zgłoszeń nie minął | `expired` |
-| 17 | To nie duplikat oferty, która już jest na stronie | `duplicate` |
+| 16a | Ogłoszenie nie jest starsze niż rok | `stale` |
+| 16b | To nie praca tylko za prowizję ani „od drzwi do drzwi” (kwota w takim ogłoszeniu to możliwy zarobek, nie pensja) | `commission_pay` |
+| 17 | To nie duplikat oferty, która już jest na stronie (ten sam tytuł bez „Kopia/Kopier –”, pracodawca, kraj i miasto) | `duplicate` |
 | 18 | Jest polski opis… | `no_pl_content` |
 | 19 | …który przeszedł obie kontrole z pkt 4 | `pl_content_failed` |
 | 20 | Nocny przegląd nie zgłosił problemu (pkt 6) | `spot_salary_missing` |
 
 - Oferta, która już jest na stronie, a przestała spełniać warunki, **wraca do przejrzenia**. Nie ma wyjątków: bez sprawdzonego opisu nie ma oferty na stronie (decyzja właściciela, 12.2026).
 - Ofert ustawionych ręcznie w panelu automat nie zmienia.
+
+## 5b. Sekcja i branża oferty (bez AI)
+- Sekcję („Proste prace” / „Specjaliści”), poziom i branżę ustala kod (`engine/app/classify.py`, funkcje `classify_full` i `place`).
+- **Najpierw polski tytuł**, potem oryginalny. Polskie nazwy są jednolite, więc obce tytuły nie trafiają do złych branż.
+- Prosta praca po polskim tytule (sprzątacz, magazynier, pracownik produkcji, zmywacz, kasjer…) = „Proste prace”, nawet gdy ogłoszenie ma wymagania.
+- Nazwany zawód (malarz, piekarz, szlifierz, kierowca autobusu, monter wind…) = „Specjaliści / Fachowcy”. „Pomocnik …” (np. „pomocnik rzeźnika”) zostaje w prostych pracach.
+- Lekarz, nauczyciel, konsultant, prawnik, kierownik, koordynator zespołu… = „Specjaliści” z własną kategorią.
+- **Poziom doświadczenia sprawdzany z polskimi wymaganiami** (po kontroli AI): gdy wymagania żądają doświadczenia albo uprawnień (nie jako „atut”, „mile widziane”, „przeszkolimy”), oferta nie jest „Bez doświadczenia”.
+- **Nieprzetłumaczony tytuł** (pierwsze słowo polskiego tytułu przepisane z obcego oryginału, np. „Butikschef”, „Overlege w onkologii”) = `title_foreign`: oferta schodzi ze strony, a nocny opis tłumaczy tytuł od nowa.
+- Ogólne „specjalista”/„HR” w obcym tytule nie robi z prostej pracy (zbieracz zamówień) ani z zawodu (tapeciarz) stanowiska biurowego.
+- Zgłoszenie „na zapas” („Otwarta aplikacja”, „spontaniczna aplikacja”) to nie oferta pracy = `title_not_job`.
+- Branża z polskiego tytułu: służby więzienne i policja = „inne”, leśnictwo = „rolnictwo i zbiory”, wentylacja = budowa; samo słowo „transport” w nazwie (np. „skrzynie transportowe”) nie robi z oferty transportu.
+- Ogólne stanowisko („Pracownik …”, „Osoba …”, „Młodszy …”, „Recepcjonista”) z wymaganym prawem jazdy albo certyfikatem zostaje w prostych pracach; „Dla fachowców” tylko nazwany zawód. Fachowiec bez branży w tytule dostaje podkategorię „inne” (nie zgadujemy jej z obowiązków).
+- Obróbka (CNC, frezer, tokarz, CAD/CAM) to fachowcy/produkcja, nie IT – nawet gdy w tytule jest „programista”. Norweskie/szwedzkie „Servitor”, „Tekniker”, „Utvikler” w polskim tytule = nieprzetłumaczony tytuł (title_foreign).
+- Wymagane lata doświadczenia (z polskich wymagań po kontroli AI, nie „mile widziane”): od 5 lat oferta idzie do „Dla fachowców” (`required_years`, `SENIOR_YEARS`).
+- Proste prace mają dwa poziomy (DECISIONS D18): „Z doświadczeniem”, gdy ogłoszenie albo sprawdzone polskie wymagania żądają doświadczenia (nie „mile widziane”), inaczej „Bez doświadczenia”. Uprawnienia nie są doświadczeniem.
+- Gdy oferta ma polski opis po kontroli AI, poziom liczy się tylko z jego wymagań („mile widziane”, „atut”, „plusem”, „niewymagane”, „nie trzeba”, „nauczymy”, „najlepiej z doświadczeniem”, „lub chęć nauki”, „brak doświadczenia nie wyklucza” = nie wymóg; „wymagane X; Y mile widziane” = wymóg). Obcy tekst decyduje tylko bez sprawdzonego opisu (audyt 14.12: 169 ofert z „mile widzianym” doświadczeniem miało etykietę „Z doświadczeniem”).
+- Ogólny polski tytuł („Pracownik …”) jest „Dla fachowców” tylko wtedy, gdy sprawdzone wymagania żądają uprawnień, dyplomu albo certyfikatu, albo 5+ lat doświadczenia. Słowo zawodu w środku tytułu („…testów elektrycznych”) ani zawodowo brzmiący obcy tytuł tego nie zmienia (audyt 14.12).
+- **Audyt wszystkich ofert ze strony** (`app audit`, co tydzień w niedzielę): każde przesunięcie sekcji lub branży jest sprawdzane. Każdy znaleziony błąd = nowa reguła i test w `engine/tests/`, nie ręczna poprawka.
 
 ## 5a. Oferty bez stawki w ogłoszeniu (decyzja właściciela, 12.2026)
 - Gdy ogłoszenie nie podaje stawki, a dla kraju i branży oferty jest oficjalne minimum (ustawa albo ogólnie obowiązująca umowa zbiorowa), oferta może trafić na stronę.
@@ -91,9 +118,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 - Branżę przypisuje kod według reguł (bez AI). Obie kontrole AI dostają tę branżę i zgłaszają błąd, gdy stanowisko do niej nie pasuje albo gdy ogłoszenie jednak podaje kwotę, której nasz system nie odczytał. Wtedy oferta nie trafia na stronę.
 - Brak minimum dla kraju i branży = oferta czeka, jak dotąd. Minima edytujesz w panelu (Ustawienia).
 - **Minima regionalne (Szwajcaria, kantony GE, BS, NE, JU, TI)**: kontrola ustala kanton z miasta w ogłoszeniu (oficjalny wykaz gmin BFS, `engine/app/regions.py`) i zapisuje go w `jobs.region`. Minimum kantonu ma pierwszeństwo przed ogólnokrajowym. Nie dotyczy branż z ogólnokrajową umową zbiorową (budowa, sprzątanie, hotele), bo tam obowiązuje umowa. Miasto niejednoznaczne (np. „Gossau” w dwóch kantonach) albo brak miasta = bez kantonu, czyli tylko minimum ogólnokrajowe.
-- **Szacunek z urzędu statystycznego (Szwajcaria, BFS LSE 2024)**: tylko gdy nie ma oficjalnego minimum. Krok `occupation` (codziennie, przed opisem): Claude dwa razy, niezależnie, przypisuje ofertę do grupy zawodów z zamkniętej listy BFS. Grupa zostaje tylko przy zgodzie obu klasyfikacji, inaczej oferta czeka. Kwota pochodzi wyłącznie z tabeli BFS (25. centyl – mediana, kanton → duży region BFS, inaczej cała Szwajcaria). Kontrola opisu dostaje nazwę grupy i zgłasza `occupation:`, gdy nie pasuje do stanowiska. Wtedy oferta nie trafia na stronę. Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y zł” i dopisek o szacunku BFS.
-- **Szacunek dla Norwegii (SSB 2025) i Szwecji (SCB 2025)**: te same zasady, ale tylko dane dla całego kraju. Norwegia: grupy STYRK-08 (2 cyfry), Szwecja: SSYK 2012 (3 cyfry). Klasyfikacja dostaje listę grup kraju oferty. Dopisek na karcie podaje źródło: „wg urzędu statystycznego Norwegii (SSB, 2025)” / „Szwecji (SCB, 2025)”.
-- **Szacunek dla Holandii (CBS 2025)**: stawka godzinowa (25. centyl – mediana), grupy BRC 2014 (3 cyfry), cały kraj. Bez grup, w których 25. centyl jest niższy od ustawowej płacy minimalnej (dane CBS obejmują młodocianych).
+- **Szacunek z urzędu statystycznego (Szwajcaria – BFS LSE 2024; Norwegia – SSB 2025; Szwecja – SCB 2025)**: tylko gdy nie ma oficjalnego minimum. Krok `occupation` (codziennie, przed opisem): Claude dwa razy, niezależnie, przypisuje ofertę do grupy zawodów z zamkniętej listy BFS. Grupa zostaje tylko przy zgodzie obu klasyfikacji, inaczej oferta czeka. Kwota pochodzi wyłącznie z tabeli BFS (25. centyl – mediana, kanton → duży region BFS, inaczej cała Szwajcaria). Kontrola opisu dostaje nazwę grupy i zgłasza `occupation:`, gdy nie pasuje do stanowiska. Wtedy oferta nie trafia na stronę. Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y zł” i dopisek o szacunku ze źródłem kraju (`wage_estimates.source_label`). Norwegia i Szwecja: tylko cały kraj (urzędy nie podają centyli według regionu i zawodu razem). Holandia (CBS 2025, stawka godzinowa, BRC 2014) i Niemcy (Entgeltatlas BA 2025, KldB 2010 grupa × poziom wymagań, np. „513-1” = magazyn, pomocnik): też cały kraj, bez grup z 25. centylem poniżej płacy minimalnej. Irlandia bez szacunku (brak centyli według zawodu w CSO).
 
 ## 6. Nocny przegląd (`app spotcheck`)
 Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
@@ -104,7 +129,12 @@ Co noc 30 losowych ofert ze strony jest sprawdzanych na stronie źródła:
 1. Odczyt stawki przy pobraniu (kod).
 2. Kontrola opisu w kodzie przy każdym podejściu, a potem codziennie dla każdej oferty na stronie.
 3. Dwie niezależne kontrole AI przy każdym podejściu (najwyżej 2 podejścia; uwaga o branży, grupie zawodu albo o naszym odczycie stawki nie wywołuje ponownego pisania – to błąd danych, oferta czeka w panelu), a potem ponownie co kilkanaście dni (100 opisów dziennie).
-4. 20 warunków publikacji: **codziennie, także dla ofert już na stronie**.
+4. Warunki publikacji (tabela w pkt 5): **codziennie, także dla ofert już na stronie**.
 5. Losowy nocny przegląd na stronie źródła.
 
 Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Holandii, hasło zamiast tytułu, AI zmieniające stawkę, opis po niemiecku, e-mail w opisie, duplikaty), są w `engine/tests/test_absurd.py`.
+
+- **Sekcja (proste prace / specjaliści)**: o „Specjalistach” decyduje tytuł (oryginał, potem polski tytuł) albo grupa zawodu z kroku `occupation`: pierwsza cyfra 1–3 (kierownik, specjalista, technik) = Specjaliści, nawet gdy tytuł w obcym języku nie pasuje do listy słów. Liczone przy każdym `score`.
+- **Kraj pracy (od 19.12.2026)**: import NAV bierze kraj z pola „miejsce pracy” w ogłoszeniu, a nie zakłada Norwegii. Kraj spoza listy obsługiwanych = `country_unsupported`. Kontrola sprawdza też tytuł (oryginalny i polski): nazwa innego kraju („Cyprus”, „Spain”, „på Island”, „w Hiszpanii”) = `country_mismatch`. Przymiotniki języka („Norwegian-speaking”), części kraju („Nord-Norge”) i tytuły z kilkoma krajami, w tym naszym („UK/Ireland”), nie są błędem. Testy: `engine/tests/test_country.py`.
+- **Niska stawka (od 19.12.2026, D20)**: miesięcznie w zł poniżej progu „min.” kraju z Ustawień = `pay_low`. Oferta nie jest odrzucana, czeka w panelu na Twoją decyzję. Zatwierdzona ręcznie zostaje na stronie.
+- **Część etatu**: oferta na część etatu (harmonogram „part” w faktach) nie dostaje szacunku z urzędu statystycznego, bo ten jest dla pełnego etatu. Bez stawki i bez minimum = `no_salary`, oferta schodzi ze strony.

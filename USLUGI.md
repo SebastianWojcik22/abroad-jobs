@@ -128,6 +128,13 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 | Użycie | „Zadania dzienne”, model Claude Haiku 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
 | Koszt | ok. 0,001 $ za ofertę (opis + kontrola); na start (ok. 1 400 ofert) ok. 1–2 $, potem ok. 1–3 $/mies. Zużycie tokenów: log kroku („usage”) |
 
+## 7b. Dane płacowe do szacunków (bez kont)
+
+| Źródło | Dostęp |
+|---|---|
+| BFS (CH), SSB (NO), SCB (SE), CBS (NL) | publiczne API PxWeb/OData bez klucza; dane wpisane migracją (`wage_estimates`), nie pobierane na żywo |
+| Entgeltatlas BA (DE) | `rest.arbeitsagentur.de/infosysbub/entgeltatlas`, publiczny klucz strony Entgeltatlas w nagłówku `X-API-Key` (nie sekret, nigdzie nie zapisany); jednorazowy odczyt 19.12.2026 za zgodą właściciela |
+
 ## 8. Panel właściciela
 
 | Co | Wartość |

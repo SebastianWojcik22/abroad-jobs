@@ -6,9 +6,10 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from app.classify import place
 from app.scoring import reclassify
 
-LEVEL_PL = {"none": "bez doświadczenia", "some": "z przyuczeniem", "specialist": "fachowiec"}
+LEVEL_PL = {"none": "bez doświadczenia", "some": "z doświadczeniem", "specialist": "fachowiec"}
 
 
 def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
@@ -17,7 +18,8 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
             "select j.id, j.title, j.description, j.review_status, j.experience_level, j.category, j.country,"
-            " j.salary_min, s.slug, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
+            " j.salary_min, s.slug, j.title_tr, j.occupation, j.segment, j.subcategory,"
+            " r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
             " from public.jobs j join public.sources s on s.id = j.primary_source_id"
             " left join public.raw_jobs r on r.id = j.raw_job_id"
             " where j.review_status in ('pending', 'approved')"
@@ -29,8 +31,18 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
     by_source: dict[str, Counter[str]] = {}
     examples: list[dict[str, Any]] = []
     approved_blocked: list[dict[str, Any]] = []
+    moved: list[str] = []  # każda zatwierdzona oferta, która zmienia sekcję lub branżę – pełna lista do przeglądu
     for j in rows:
         level, cat, reqs = reclassify(j)
+        tr = j.get("title_tr") or {}
+        title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+        seg, level, cat, _sub = place(j["title"], level, cat, j.get("occupation"), title_pl)
+        if j["review_status"] == "approved" and (seg != j.get("segment") or cat != j["category"]):
+            stats[f"approved:segment {j.get('segment')}->{seg}"] += seg != j.get("segment")
+            moved.append(
+                f"{j.get('segment')}/{j['experience_level']}/{j['category']} -> {seg}/{level}/{cat} | "
+                f"{(title_pl or j['title'] or '')[:70]}"
+            )
         st = j["review_status"]
         stats[f"{st}:total"] += 1
         src = by_source.setdefault(j["slug"], Counter())
@@ -62,4 +74,5 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
         "by_source": {k: dict(v) for k, v in sorted(by_source.items())},
         "approved_was_simple_now_specialist": approved_blocked,
         "examples": examples,
+        "approved_moved": sorted(moved),
     }

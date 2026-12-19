@@ -14,6 +14,10 @@ from app.sources.nav import BASE, NavSource, is_simple_job
 FIX = Path(__file__).parent / "fixtures"
 PAGE = json.loads((FIX / "nav_feedpage.json").read_text())
 ENTRY = json.loads((FIX / "nav_feedentry.json").read_text())  # policjant (STYRK 3355) -> nie prosta praca
+# termin w nagranym ogłoszeniu (13.12.2026) już minął – test nie może zależeć od dzisiejszej daty
+_DUE = (date.today() + timedelta(days=30)).isoformat()
+ENTRY["ad_content"]["expires"] = f"{_DUE}T00:00:00+01:00"
+ENTRY["ad_content"]["applicationDue"] = f"{_DUE}T00:00:00"
 
 
 def simple_entry(uuid: str):
@@ -23,8 +27,6 @@ def simple_entry(uuid: str):
     e["ad_content"]["title"] = "Renholder hotell"
     e["ad_content"]["categoryList"] = [{"categoryType": "STYRK08", "code": "9112", "name": "Renholdere"}]
     e["ad_content"]["description"] = "<p>Lønn 210 kr per time. Gratis bolig. Ingen erfaring nødvendig.</p>"
-    # termin zawsze w przyszłości: z datą z nagrania (2026-12-13) oferta wygasała przy imporcie
-    e["ad_content"]["applicationDue"] = (date.today() + timedelta(days=30)).isoformat() + "T00:00:00"
     return e
 
 

@@ -89,13 +89,15 @@ _FOREIGN_JOB = re.compile(
     r"\b(order\s*picker|picker|picking|packer|medewerker\w*|mitarbeiter\w*|hausmeister|kfz|helfer\w*|"
     r"fahrer\w*|worker|helper|cleaner|driver|warehouse|forklift|assistant|engineer|developer|manager|"
     r"chauffeur|schoonmaker|reach\s*truck|heftruck|lagerist\w*|medarbeider\w*|sjåfør|renholder|arbeider|"
-    r"montør|snickare|städare|koch|köchin|servicekraft|handwerker|elektriker|maler|vacature|stelle)\b",
+    r"montør|servitor|servitør|tekniker|utvikler|snickare|städare|koch|köchin|servicekraft|handwerker|elektriker|maler"
+    r"|vacature|stelle)\b",
     re.IGNORECASE,
 )
 # hasło, pytanie albo zachęta zamiast nazwy stanowiska („Chcesz budować relacje z klientami…?”)
 _SLOGAN = re.compile(
     r"[?!]|\b(chcesz|szukasz|jesteś|masz|możesz|lubisz|marzysz|dołącz\w*|zostań|tw(?:ój|oj\w*)|ciebie|"
-    r"szukamy|poszukujemy|potrzebujemy|zatrudnimy|kopier|kopia)\b",
+    r"szukamy|poszukujemy|potrzebujemy|zatrudnimy|kopier|kopia|otwarta\s+aplikacj\w*|spontaniczn\w*\s+aplikacj\w*"
+    r"|aplikacj\w*\s+spontaniczn\w*|initiativbewerbung|open\s+application|spontaneous\s+application)\b",
     re.IGNORECASE,
 )
 _GENDER = re.compile(r"\(\s*(?:[mkwdfhn]\s*/\s*)+[mkwdfhn]\s*\)|\ball genders\b", re.IGNORECASE)
@@ -112,6 +114,29 @@ def foreign_words(text: str, skip_parens: bool = False) -> list[str]:
     found = [w for w in _WORD.findall(t) if w.lower() in _FOREIGN_FN]
     found += [m.group(0) for m in _FOREIGN_JOB.finditer(t)]
     return list(dict.fromkeys(found))
+
+
+# polskie nazwy zawodów, które brzmią tak samo jak w innych językach („Operator CNC”, „Barista”)
+_SAME_IN_PL = frozenset(
+    "operator barista barman architekt konsultant technik monter mechanik elektryk dyspozytor instruktor trener "
+    "koordynator specjalista analityk kontroler asystent agent broker steward kelner magazynier projektant "
+    "programista administrator inspektor fizjoterapeuta logistyk kierownik dyrektor".split()
+)
+
+
+def untranslated_head(pl_title_text: str, original: str) -> str | None:
+    """Pierwsze słowo „polskiego” tytułu przepisane z obcego oryginału („Butikschef”, „Sykepleier w …”).
+
+    Audyt 14.12.2026: lista obcych słów nie łapie każdego zawodu; to łapie każde nieprzetłumaczone stanowisko.
+    """
+    words = _WORD.findall(pl_title_text or "")
+    if not words or title_is_polish(original or "", None):
+        return None
+    head = words[0]
+    if len(head) < 5 or head.lower() in _SAME_IN_PL or _PL_LETTERS.search(head):
+        return None
+    orig = {w.lower() for w in _WORD.findall(original or "")}
+    return head if head.lower() in orig else None
 
 
 def title_issues(title: str) -> list[str]:

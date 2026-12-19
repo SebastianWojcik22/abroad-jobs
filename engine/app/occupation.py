@@ -1,10 +1,9 @@
 """Grupa zawodów oferty bez stawki – do szacunku z oficjalnej statystyki płac (python -m app occupation).
 
 Dotyczy ofert bez kwoty w ogłoszeniu i bez oficjalnego minimum, w krajach z tabelą public.wage_estimates
-(Szwajcaria: BFS LSE 2024, grupy CH-ISCO-19; Norwegia: SSB, STYRK-08; Szwecja: SCB, SSYK 2012 – 3 cyfry;
-Holandia: CBS, BRC 2014 – 3 cyfry, stawka godzinowa).
-Każdy kraj ma własną listę grup. Claude wybiera tylko grupę zawodu z zamkniętej listy – nigdy kwotę.
-Kwota pochodzi wyłącznie z tabeli urzędu statystycznego.
+(CH: BFS LSE 2024, CH-ISCO-19; NO: SSB 2025, STYRK-08; SE: SCB 2025, SSYK 2012 3-cyfrowy; NL: CBS 2025, BRC 2014;
+DE: Entgeltatlas BA 2025, KldB 2010 grupa × poziom wymagań). Claude wybiera tylko
+grupę zawodu z zamkniętej listy kraju oferty – nigdy kwotę. Kwota pochodzi wyłącznie z tabeli urzędu statystycznego.
 
 Kontrola: dwie niezależne klasyfikacje tej samej oferty (druga z innym poleceniem i odwrotną kolejnością listy).
 Grupa zostaje zapisana tylko, gdy obie się zgadzają; inaczej oferta nie dostaje szacunku (czeka jak dotąd).
@@ -28,12 +27,17 @@ MAX_ATTEMPTS = 2
 NONE = "none"
 
 SYSTEM = (
-    "Przypisujesz ogłoszenie o pracę do jednej grupy zawodów z podanej listy (krajowa klasyfikacja zawodów).\n"
+    "Przypisujesz ogłoszenie o pracę do jednej grupy zawodów z podanej listy (kod z listy, oficjalna klasyfikacja\n"
+    "zawodów kraju oferty).\n"
     "Zasady:\n"
     "- Wybierz grupę, która opisuje to stanowisko (co ta osoba będzie robić), nie branżę firmy.\n"
-    "- Poziom stanowiska ma znaczenie: kierownik / szef / Leiter / Manager → grupa kierowników; specjalista\n"
-    "  z dyplomem → grupa specjalistów; technik, fachowiec → grupa fachowców; praca prosta, pomocnik,\n"
-    "  sprzątanie → grupa prac prostych. Nie wybieraj grupy kierowników dla zwykłego pracownika.\n"
+    "- Listy ISCO (kody liczbowe 2–3 cyfry, np. 25, 932), pierwsza cyfra: kierownik / szef / Leiter / Manager /\n"
+    "  chef / leder = 1; specjalista z dyplomem = 2; technik, fachowiec biurowy = 3; praca fizyczna z zawodem = 7;\n"
+    "  operator maszyn, kierowca = 8; praca prosta, pomocnik, sprzątanie = 9.\n"
+    "- Lista niemiecka (kod „grupa-poziom”, np. 513-1): poziom 1 Helfer = praca prosta bez wykształcenia,\n"
+    "  2 Fachkraft = wykształcenie zawodowe, 3 Spezialist = mistrz/technik/licencjat, 4 Experte = magister,\n"
+    "  praca złożona. Kierownik działu to zwykle 3 albo 4 w grupie swojej dziedziny.\n"
+    "- Inne listy (np. holenderska BRC): kieruj się nazwą i opisem grupy.\n"
     "- Gdy nie da się tego jednoznacznie ustalić z tytułu i opisu (np. kilka różnych stanowisk, staż, praktyka,\n"
     "  praca dla studentów, ogłoszenie ogólne), wpisz „none”.\n"
     "- Zwróć dla każdej oferty: id i code (kod z listy albo „none”). Nic poza tym."
@@ -121,7 +125,7 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str 
     from app.localize import CONTENT_FAILS
     from app.regions import region_for
     from app.review import JOB_COLS, load_context
-    from app.verify import check_job, min_wage_for
+    from app.verify import check_job, min_wage_for, part_time
 
     ctx = load_context(cur)
     cur.execute(
@@ -134,7 +138,7 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str 
     for j in cur.fetchall():
         j["region"] = j.get("region") or region_for(j)  # kanton liczy też kontrola; tu przed jej zapisem
         chk = j.get("occupation_check") or {}
-        if chk.get("attempts", 0) >= MAX_ATTEMPTS or j["review_manual"] or min_wage_for(j, ctx):
+        if chk.get("attempts", 0) >= MAX_ATTEMPTS or j["review_manual"] or min_wage_for(j, ctx) or part_time(j):
             continue
         other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS and f != "no_salary"]
         if not other:

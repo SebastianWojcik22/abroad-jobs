@@ -1,72 +1,66 @@
--- Szacunek stawki (D17) także dla Norwegii i Szwecji: tam jest najwięcej ofert bez stawki w ogłoszeniu.
--- Te same zasady co dla CH: tylko oficjalna statystyka płac, 25. centyl – mediana, miesięcznie brutto,
--- w przeliczeniu na pełny etat; grupy zawodów z krajowej wersji ISCO-08. Brak danych regionalnych → region ''.
---
--- Norwegia: SSB, tabela 11418 „Månedslønn … etter yrke”, rok 2025, wszystkie sektory, obie płcie, „I alt”
--- (pełny i niepełny etat, przeliczone na pełny etat), Median i Nedre kvartil. Grupy STYRK-08, 2 cyfry
--- (te same kody co CH-ISCO-19). Pominięte 00 (nieznany zawód) i 01–03 (wojsko). Odczyt API 2026-12-14.
--- Szwecja: SCB, tabela AM0110B/LoneSpridSektorYrkAN „Genomsnittlig månadslön och lönespridning … yrkesgrupp
--- (SSYK 2012)”, rok 2025, samtliga sektorer, totalt, Medianlön i 25:e percentilen. SCB nie publikuje
--- percentyli dla grup 2-cyfrowych, więc grupy SSYK 2012 są 3-cyfrowe. Pominięte grupy bez danych („..”)
--- i wojsko (011–031). Odczyt API 2026-12-14.
+-- Szacunki płac z oficjalnej statystyki także dla Norwegii i Szwecji (wzór jak CH, decyzja D17).
+-- Norwegia: SSB, tabela 11418 „Månedslønn”, 2025, mediana i dolny kwartyl, wszystkie sektory, obie płcie, pełny etat,
+-- grupy STYRK-08 (2 cyfry). Odczyt API 2026-12-14. Bez wojska (0x).
+-- Szwecja: SCB, tabela AM0110B/LoneSpridSektorYrkAN „Månadslön”, 2025, mediana i 25. centyl, wszystkie sektory, obie płcie,
+-- przeliczone na pełny etat, grupy SSYK 2012 (3 cyfry – SCB nie podaje centyli dla 2 cyfr). Odczyt API 2026-12-14.
+-- Bez wojska (0xx) i grup bez danych SCB (111, 149, 323, 622, 742, 952).
+-- Region '' = cały kraj (SSB i SCB nie podają centyli według regionu i zawodu razem).
 
--- Źródło szacunku pokazywane na karcie oferty („wg …”), osobno dla każdego kraju.
-alter table public.wage_estimates add column if not exists source_name text;
-update public.wage_estimates set source_name = 'urzędu statystycznego Szwajcarii (BFS, 2024)'
-where country = 'CH' and source_name is null;
+-- Źródło do dopisku na karcie („wg …”), edytowalne w bazie.
+alter table public.wage_estimates add column source_label text not null default '';
+update public.wage_estimates set source_label = 'urzędu statystycznego Szwajcarii (BFS, 2024), w regionie oferty'
+  where country = 'CH';
 
-insert into public.wage_estimates
-  (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_name)
-select 'NO', '', v.occupation, v.label, v.p25, v.median, 'NOK', 'month', 2025,
-  'https://www.ssb.no/statbank/table/11418/', 'urzędu statystycznego Norwegii (SSB, 2025)'
+insert into public.wage_estimates (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_label)
+select 'NO', '', v.occupation, v.label, v.p25, v.median, 'NOK', 'month', 2025, 'https://www.ssb.no/statbank/table/11418/',
+       'urzędu statystycznego Norwegii (SSB, 2025), cały kraj'
 from (values
-  ('11', '11 Politikere og toppledere', 62500, 84370),
-  ('12', '12 Administrative og merkantile ledere', 70830, 86720),
-  ('13', '13 Ledere av enheter for vareproduksjon og tjenesteyting', 66740, 79130),
-  ('14', '14 Ledere i hotell, restaurant, varehandel mv.', 46470, 55360),
-  ('21', '21 Realister, sivilingeniører mv.', 64630, 77940),
-  ('22', '22 Medisinske yrker', 54350, 60930),
-  ('23', '23 Undervisningsyrker', 52910, 57860),
-  ('24', '24 Rådgivere innen økonomi, administrasjon og salg', 55570, 65000),
-  ('25', '25 IKT-rådgivere', 62500, 75410),
-  ('26', '26 Juridiske, samfunnsvitenskapelige og humanistiske yrker', 54610, 62290),
-  ('31', '31 Ingeniører mv.', 59230, 70380),
-  ('32', '32 Helserelaterte yrker', 46540, 54170),
-  ('33', '33 Medarbeidere innen økonomi, administrasjon og salg', 52080, 62080),
-  ('34', '34 Yrker innen kultur, idrett mv.', 44980, 51540),
-  ('35', '35 IKT-teknikere', 51450, 62260),
-  ('41', '41 Kontormedarbeidere', 44480, 49530),
-  ('42', '42 Kundeserviceyrker', 39150, 45000),
-  ('43', '43 Økonomi- og logistikkmedarbeidere', 45260, 51700),
-  ('44', '44 Postbud, arkiv- og personalkontormedarbeidere', 43580, 45340),
-  ('51', '51 Yrker innen personlig tjenesteyting', 36860, 42640),
-  ('52', '52 Salgsyrker', 34460, 42050),
-  ('53', '53 Pleie- og omsorgsarbeidere', 39760, 44860),
-  ('54', '54 Sikkerhetsarbeidere', 41750, 47450),
-  ('61', '61 Jordbrukere', 32740, 40590),
-  ('62', '62 Skogbrukere, fiskere mv.', 46780, 57410),
-  ('71', '71 Byggearbeidere', 44050, 49040),
-  ('72', '72 Metall- og maskinarbeidere', 44420, 50750),
-  ('73', '73 Presisjonsarbeidere, kunsthåndverkere, grafiske arbeidere mv.', 41200, 46930),
-  ('74', '74 Elektrikere, elektronikere mv.', 47270, 55060),
-  ('75', '75 Andre håndverkspregede yrker', 40590, 47740),
-  ('81', '81 Prosess- og maskinoperatører', 42010, 48910),
-  ('82', '82 Montører', 43810, 48950),
-  ('83', '83 Transportarbeidere og operatører av mobile maskiner mv.', 43210, 48220),
-  ('91', '91 Renholdere mv.', 38410, 41150),
-  ('92', '92 Hjelpearbeidere i jordbruk, skogbruk og fiske', 31030, 39280),
-  ('93', '93 Hjelpearbeidere i bergverk, industri, bygg og anlegg og transport', 40940, 46580),
-  ('94', '94 Kjøkkenassistenter', 34550, 38140),
-  ('95', '95 Reklamedistributører mv.', 39700, 44040),
-  ('96', '96 Renovasjons- og gjenvinningsarbeidere mv.', 39060, 44100)
+  ('11', '11 Politikere og toppledere', 65080, 87530),
+  ('12', '12 Administrative og merkantile ledere', 71840, 87500),
+  ('13', '13 Ledere av enheter for vareproduksjon og tjenesteyting', 67480, 79820),
+  ('14', '14 Ledere i hotell, restaurant, varehandel mv.', 47060, 56830),
+  ('21', '21 Realister, sivilingeniører mv.', 65000, 78250),
+  ('22', '22 Medisinske yrker', 54250, 60760),
+  ('23', '23 Undervisningsyrker', 53510, 58180),
+  ('24', '24 Rådgivere innen økonomi, administrasjon og salg', 56200, 65480),
+  ('25', '25 IKT-rådgivere', 62710, 75740),
+  ('26', '26 Juridiske, samfunnsvitenskapelige og humanistiske yrker', 55470, 63100),
+  ('31', '31 Ingeniører mv.', 59570, 70640),
+  ('32', '32 Helserelaterte yrker', 47390, 55440),
+  ('33', '33 Medarbeidere innen økonomi, administrasjon og salg', 52950, 62910),
+  ('34', '34 Yrker innen kultur, idrett mv.', 46920, 52440),
+  ('35', '35 IKT-teknikere', 52240, 62870),
+  ('41', '41 Kontormedarbeidere', 45330, 50500),
+  ('42', '42 Kundeserviceyrker', 41090, 46870),
+  ('43', '43 Økonomi- og logistikkmedarbeidere', 45690, 52310),
+  ('44', '44 Postbud, arkiv- og personalkontormedarbeidere', 43900, 45540),
+  ('51', '51 Yrker innen personlig tjenesteyting', 38440, 44860),
+  ('52', '52 Salgsyrker', 39330, 43760),
+  ('53', '53 Pleie- og omsorgsarbeidere', 39920, 44830),
+  ('54', '54 Sikkerhetsarbeidere', 42800, 50950),
+  ('61', '61 Jordbrukere', 33620, 42060),
+  ('62', '62 Skogbrukere, fiskere mv.', 47960, 58010),
+  ('71', '71 Byggearbeidere', 44120, 49050),
+  ('72', '72 Metall- og maskinarbeidere', 44690, 50920),
+  ('73', '73 Presisjonsarbeidere, kunsthåndverkere, grafiske arbeidere mv.', 42200, 47970),
+  ('74', '74 Elektrikere, elektronikere mv.', 47240, 54980),
+  ('75', '75 Andre håndverkspregede yrker', 41010, 48190),
+  ('81', '81 Prosess- og maskinoperatører', 42370, 49510),
+  ('82', '82 Montører', 43970, 49250),
+  ('83', '83 Transportarbeidere og operatører av mobile maskiner mv.', 43840, 48630),
+  ('91', '91 Renholdere mv.', 39060, 41890),
+  ('92', '92 Hjelpearbeidere i jordbruk, skogbruk og fiske', 32040, 40590),
+  ('93', '93 Hjelpearbeidere i bergverk, industri, bygg og anlegg og transport', 41750, 47090),
+  ('94', '94 Kjøkkenassistenter', 35720, 38840),
+  ('95', '95 Reklamedistributører mv.', 40000, 44170),
+  ('96', '96 Renovasjons- og gjenvinningsarbeidere mv.', 41490, 45570)
 ) as v(occupation, label, p25, median)
 on conflict (country, region, occupation) do nothing;
 
-insert into public.wage_estimates
-  (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_name)
+insert into public.wage_estimates (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_label)
 select 'SE', '', v.occupation, v.label, v.p25, v.median, 'SEK', 'month', 2025,
-  'https://www.statistikdatabasen.scb.se/pxweb/sv/ssd/START__AM__AM0110__AM0110B/LoneSpridSektorYrkAN/',
-  'urzędu statystycznego Szwecji (SCB, 2025)'
+       'https://www.statistikdatabasen.scb.se/pxweb/sv/ssd/START__AM__AM0110__AM0110B/LoneSpridSektorYrkAN/',
+       'urzędu statystycznego Szwecji (SCB, 2025), cały kraj'
 from (values
   ('112', '112 Verkställande direktörer m.fl.', 53600, 68400),
   ('121', '121 Ekonomi- och finanschefer', 54000, 69600),
@@ -210,7 +204,7 @@ from (values
 ) as v(occupation, label, p25, median)
 on conflict (country, region, occupation) do nothing;
 
--- Zajawki: źródło szacunku (min_wage_source) dla dopisku na karcie.
+-- Zajawki: bez stawki – najpierw oficjalne minimum (kanton, potem kraj), potem szacunek z urzędu statystycznego (region, potem kraj) ze źródłem do dopisku.
 drop function if exists public.public_teasers(int);
 create function public.public_teasers(max_rows int default 60)
 returns table (
@@ -233,7 +227,7 @@ as $$
          case when j.salary_min is null then coalesce(w.period, e.period) end,
          case when j.salary_min is null and w.amount is null then e.median end,
          j.salary_min is null and w.amount is null and e.p25 is not null,
-         case when j.salary_min is null and w.amount is null then e.source_name end
+         case when j.salary_min is null and w.amount is null then e.source_label end
   from public.jobs j
   left join lateral (
     select m.amount, m.currency, m.period from public.sector_min_wages m
@@ -243,7 +237,7 @@ as $$
     limit 1
   ) w on true
   left join lateral (
-    select x.p25, x.median, x.currency, x.period, x.source_name from public.wage_estimates x
+    select x.p25, x.median, x.currency, x.period, x.source_label from public.wage_estimates x
     where x.country = j.country and x.occupation = j.occupation and x.is_active
       and x.region in ('', coalesce(j.region, ''))
     order by x.region desc

@@ -6,9 +6,9 @@
 -- nie sugerował stawki niższej niż minimum (pominięte: 033 P25 13.8 < 14.99, 051 brak danych, 055 brak danych, 092 brak danych, 111 P25 14.4 < 14.99, 122 P25 7.2 < 14.99, 131 zawód nieznany).
 -- Odczyt OData API CBS 2026-12-14.
 insert into public.wage_estimates
-  (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_name)
+  (country, region, occupation, occupation_label, p25, median, currency, period, year, source_url, source_label)
 select 'NL', '', v.occupation, v.label, v.p25, v.median, 'EUR', 'hour', 2025,
-  'https://www.cbs.nl/nl-nl/cijfers/detail/86355NED', 'urzędu statystycznego Holandii (CBS, 2025)'
+  'https://www.cbs.nl/nl-nl/cijfers/detail/86355NED', 'urzędu statystycznego Holandii (CBS, 2025), cały kraj'
 from (values
   ('011', '011 Docenten: Dit beroepssegment omvat de leerkrachten basisonderwijs, docenten algemene vakken en docenten beroepsgerichte vakken secundair onderwijs, do', 28.8, 37.6),
   ('012', '012 Sportinstructeurs: Dit beroepssegment omvat de sportbeoefenaren, -trainers en fitnessinstructeurs', 16.6, 19.0),

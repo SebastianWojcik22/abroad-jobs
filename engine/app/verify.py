@@ -17,8 +17,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from app.countries import title_country_mismatch
 from app.fx.convert import to_monthly
-from app.lang import needs_translation, pl_title, title_issues
+from app.lang import needs_translation, pl_title, title_issues, untranslated_head
 from app.localize import content_for, content_status, draft_issues
 from app.sources.text import benefit_context, fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
@@ -38,7 +39,10 @@ CHECKS = (
     "salary_is_benefit",
     "implausible",
     "pay_too_high",
+    "pay_low",
     "below_min_wage",
+    "country_unsupported",
+    "country_mismatch",
     "no_title",
     "title_not_job",
     "title_foreign",
@@ -48,6 +52,8 @@ CHECKS = (
     "range_wide",
     "no_link",
     "expired",
+    "stale",
+    "commission_pay",
     "duplicate",
     "spot_salary_missing",
     "no_pl_title",
@@ -203,12 +209,15 @@ class CheckContext:
     min_wages: dict[tuple[str, str], tuple[Decimal, str, str]] = field(default_factory=dict)  # (kraj, kat.)
     # minima regionalne (CH: kantony) – mają pierwszeństwo przed ogólnokrajowymi; klucz (kraj, kat., region)
     region_min_wages: dict[tuple[str, str, str], tuple[Decimal, str, str]] = field(default_factory=dict)
-    # szacunek z oficjalnej statystyki płac (CH: BFS, NO: SSB, SE: SCB)
-    # (kraj, region, grupa zawodu) -> (p25, mediana, waluta, okres)
+    # szacunek ze statystyki płac (BFS, SSB, SCB): (kraj, region, grupa) -> (p25, mediana, waluta, okres)
     wage_estimates: dict[tuple[str, str, str], tuple[Decimal, Decimal, str, str]] = field(default_factory=dict)
     kr_currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta „kr”
     hours: dict[str, Decimal] = field(default_factory=dict)
     currency: dict[str, str] = field(default_factory=dict)  # kraj -> waluta kraju (dozwolone: ta albo EUR)
+    # kraje obsługiwane przez stronę (country_settings.is_enabled); puste = bez kontroli kraju
+    countries: frozenset[str] = frozenset()
+    # „niska stawka” w zł/mies. (Ustawienia: monthly_pln_min; kraj lub '*') – poniżej oferta czeka na ręczną ocenę
+    min_monthly_pln: dict[str, Decimal] = field(default_factory=dict)
     today: date | None = None  # do kontroli terminu; None = bez kontroli
     require_content: bool = False  # kontrola ofert: opis w języku strony musi przejść kontrolę (app.localize)
 
@@ -223,11 +232,17 @@ def min_wage_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, str, 
     return ctx.min_wages.get(key)
 
 
+def part_time(job: dict[str, Any]) -> bool:
+    """Oferta na część etatu (fakty z ogłoszenia: harmonogram „part”)."""
+    sched = (job.get("facts") or {}).get("schedule") or []
+    return any(isinstance(x, dict) and x.get("k") == "part" for x in sched)
+
+
 def estimate_for(job: dict[str, Any], ctx: CheckContext) -> tuple[Decimal, Decimal, str, str] | None:
     """Szacunek dla oferty z ustaloną grupą zawodu (app.occupation): region oferty, potem cały kraj."""
     occ = job.get("occupation")
-    if not occ:
-        return None
+    if not occ or part_time(job):
+        return None  # szacunek jest dla pełnego etatu – przy części etatu zawyżałby zarobki
     country = job.get("country") or ""
     return ctx.wage_estimates.get((country, job.get("region") or "", occ)) or ctx.wage_estimates.get((country, "", occ))
 
@@ -262,6 +277,23 @@ def _expired(job: dict[str, Any], today: date) -> bool:
     return any(d is not None and d < today for d in days)
 
 
+# sprzedaż za prowizję / od drzwi do drzwi: kwota w ogłoszeniu to „możliwe zarobki”, nie pensja (audyt 14.12.2026:
+# ABMARKETING, NO, „42 000 kr”)
+COMMISSION = re.compile(
+    r"provisjons?basert|basert\s+på\s+provisjon|kun\s+provisjon|provisionsbaser|endast\s+provision|provisionsbasis"
+    r"|provisjons(modell|lønn)|provisions(modell|lön|lohn)|commissiemodel|dør(team|salg)|dörrförsälj|haustürverkauf"
+    r"|nur\s+(auf|gegen)\s+provision|auf\s+provisionsbasis|commission[\s-]+(only|based|basis)|on\s+commission"
+    r"|op\s+provisiebasis|provisiebasis|prowizyjn|dør[\s-]+til[\s-]+dør|dörr[\s-]+till[\s-]+dörr|door[\s-]+to[\s-]+door"
+    r"|von\s+tür\s+zu\s+tür|haustürgeschäft|porte[\s-]+à[\s-]+porte|deur[\s-]+aan[\s-]+deur",
+    re.I,
+)
+STALE_DAYS = 365  # ogłoszenie opublikowane ponad rok temu – „wieczne” ogłoszenie agencji, nie aktualny wakat
+
+
+def commission_pay(job: dict[str, Any]) -> bool:
+    return bool(COMMISSION.search(f"{job.get('title') or ''}\n{job.get('description') or ''}"))
+
+
 def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     """Powody blokujące automatyczne zatwierdzenie (puste = OK)."""
     fails: list[str] = []
@@ -272,11 +304,24 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("no_pl_title")
     elif title:  # tytuł, który zobaczy klient: nazwa stanowiska, po polsku, bez krzyku i stawki
         fails += title_issues(pl_title(job) or title)
+        if pl_title(job) and untranslated_head(pl_title(job), title) and "title_foreign" not in fails:
+            fails.append("title_foreign")  # „Butikschef”, „Overlege w onkologii” – stanowisko nieprzetłumaczone
     if "job_url" in job or "apply_url" in job:
         if not (job.get("apply_url") or job.get("job_url")):
             fails.append("no_link")
     if ctx.today is not None and _expired(job, ctx.today):
         fails.append("expired")
+    pub = _day(job.get("published_at"))
+    if ctx.today is not None and pub is not None and (ctx.today - pub).days > STALE_DAYS:
+        fails.append("stale")
+    if commission_pay(job):
+        fails.append("commission_pay")
+    # kraj pracy (19.12.2026: „Norwegia, 6 000 zł”, a praca na Cyprze)
+    country = job.get("country") or ""
+    if ctx.countries and country not in ctx.countries:
+        fails.append("country_unsupported")
+    if title_country_mismatch(title, country) or title_country_mismatch(pl_title(job), country):
+        fails.append("country_mismatch")
     if ctx.require_content:
         st = content_status(job)
         if st == "missing":
@@ -322,7 +367,6 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("range_wide")
 
     # stawka musi dać się przeliczyć na złotówki; waluta = waluta kraju albo EUR (PLN za granicą = pomyłka)
-    country = job.get("country") or ""
     if ctx.currency and cur not in {ctx.currency.get(country), "EUR"}:
         fails.append("currency_odd")
     if "monthly_pln" in job and job.get("monthly_pln") is None:
@@ -332,6 +376,11 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     cap = ctx.max_monthly_pln.get(job.get("country") or "") or ctx.max_monthly_pln.get("*")
     if mp is not None and cap is not None and Decimal(str(mp)) > cap:
         fails.append("pay_too_high")
+    # niska stawka jak na kraj (np. 6 000 zł – tyle co w Polsce): nie odrzucamy, oferta czeka na ręczną ocenę
+    # w panelu (może mieć inne zalety); zatwierdzenie ręczne zostaje (review_manual)
+    low = ctx.min_monthly_pln.get(country) or ctx.min_monthly_pln.get("*")
+    if mp is not None and low is not None and Decimal(str(mp)) < low:
+        fails.append("pay_low")
 
     # minimum jest brutto – kwot netto (często po potrąceniu zakwaterowania) z nim nie porównujemy
     mw = min_wage_for(job, ctx)

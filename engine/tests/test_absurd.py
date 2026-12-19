@@ -332,6 +332,8 @@ def test_salary_that_is_a_diet_is_stopped():
     # ta sama kwota raz jako stawka, raz przy dodatku – stawka wygrywa
     both = job(description="Stawka 15,50 € brutto/h. Dodatek 15,50 € za noc.")
     assert "salary_is_benefit" not in check_job(both, CTX)
+    total = job(description="stawka godzinowa: 16,74/h + 13,3% dodatku zmianowego = 15,50€ brutto/h")
+    assert "salary_is_benefit" not in check_job(total, CTX)
 
 
 def test_draft_limits_fixed_in_code_not_by_another_ai_round():
@@ -367,3 +369,32 @@ def test_checker_gets_category_only_when_minimum_comes_from_it():
     # przy grupie zawodu uwaga o branży to nie błąd danych (branża nie decyduje o stawce)
     assert not system_issue(est, "category: sprzedawca to nie rzemiosło")
     assert system_issue(mw, "category: bank to nie magazyn")
+
+
+def test_audit_14_12_commission_stale_and_copies():
+    """Audyt wszystkich ofert 14.12.2026: każdy znaleziony błąd = reguła w kontroli."""
+    from datetime import date
+
+    from app.review import duplicate_ids
+    from app.verify import CheckContext, check_job, commission_pay
+
+    # sprzedaż od drzwi do drzwi za prowizję: kwota to „możliwe zarobki”
+    assert commission_pay({"title": "Tjen godt!", "description": "Lønn er provisjonsbasert, dør til dør."})
+    assert commission_pay({"title": "Sales", "description": "Vergütung auf Provisionsbasis"})
+    # ABMARKETING: „provisjonsmodell med mulighet for garantilønn”, „dørteamet”
+    assert commission_pay({"title": "Bygg karriere", "description": "Vi tilbyr en provisjonsmodell med garantilønn."})
+    assert not commission_pay({"title": "Lagerarbeiter", "description": "Stundenlohn 18 € plus Zulagen"})
+    # ogłoszenie sprzed ponad roku
+    ctx = CheckContext(today=date(2026, 12, 14))
+    old = {"title": "Magazynier", "published_at": "2022-07-02", "salary_min": None}
+    assert "stale" in check_job(old, ctx)
+    assert "stale" not in check_job({**old, "published_at": "2026-11-01"}, ctx)
+    # ta sama oferta pod kilkoma linkami (inna treść / „Kopier - ” w tytule) – zostaje jedna
+    base = {"employer_name": "HANOS", "country": "NL", "city": "Apeldoorn", "review_status": "approved"}
+    jobs = [
+        {**base, "id": 1, "title": "Orderpicker", "description": "a", "published_at": None},
+        {**base, "id": 2, "title": "Orderpicker", "description": "b", "published_at": None},
+        {**base, "id": 3, "title": "Kopier - Orderpicker", "description": "c", "published_at": None},
+        {**base, "id": 4, "title": "Chauffeur", "description": "d", "published_at": None},
+    ]
+    assert len(duplicate_ids(jobs)) == 2

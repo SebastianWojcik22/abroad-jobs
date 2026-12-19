@@ -109,12 +109,31 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 ### D17. Szacunek stawki z oficjalnej statystyki płac i minima kantonalne (12.2026)
 - Właściciel chce jak najwięcej ofert ze Szwajcarii z przewidywaną stawką tam, gdzie ogłoszenie jej nie podaje.
 - **Minima kantonalne** (GE, BS, NE, JU, TI) w `sector_min_wages.region`. Kanton ustala kod z miasta (wykaz gmin BFS). Minimum kantonu ma pierwszeństwo przed krajowym, a branże z ogólnokrajową umową zbiorową zostają przy umowie.
-- **Szacunek**: tabela `wage_estimates` (BFS LSE 2024, grupy zawodów CH-ISCO-19, duży region BFS rozpisany na kantony). Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y” (25. centyl – mediana) i dopisek, że to szacunek urzędu statystycznego, do ustalenia z pracodawcą.
+- **Szacunek**: tabela `wage_estimates` (BFS LSE 2024, grupy zawodów CH-ISCO-19, duży region BFS rozpisany na kantony). Od 14.12 także Norwegia (SSB 2025, tabela 11418, STYRK-08, 2 cyfry) i Szwecja (SCB 2025, AM0110B, SSYK 2012, 3 cyfry – SCB nie podaje centyli dla 2 cyfr), cały kraj, pełny etat; źródło do dopisku w kolumnie `source_label`. Na karcie: „Stawka nie podana w ogłoszeniu”, „zwykle X–Y” (25. centyl – mediana) i dopisek, że to szacunek urzędu statystycznego, do ustalenia z pracodawcą.
+- **Holandia i Niemcy (12.2026)**: NL – CBS 86355NED (2025), stawka godzinowa, grupy BRC 2014 (3 cyfry). DE – Entgeltatlas Bundesagentur für Arbeit (2025, pełny etat), grupy KldB 2010 (3 cyfry) × poziom wymagań (Helfer, Fachkraft, Spezialist, Experte), kod „513-1”; dane pobrane za zgodą właściciela (19.12). W obu krajach bez grup, w których 25. centyl jest niższy od ustawowej płacy minimalnej (dane obejmują młodocianych/staże). **Irlandia** pominięta: CSO podaje dla zawodów tylko medianę dla 9 szerokich grup, bez 25. centyla.
 - Kolejność przy ofercie bez stawki: oficjalne minimum (ustawa, umowa) → szacunek → brak (oferta czeka).
 - **Grupa zawodu**: Claude wybiera ją z zamkniętej listy, nigdy kwoty. Dwie niezależne klasyfikacje muszą się zgodzić (`app.occupation`), a kontrola opisu może grupę odrzucić (`occupation:`). Do sortowania i filtra płacy liczy się dolna granica (25. centyl).
-- **Norwegia i Szwecja (12.2026)**: tam jest najwięcej ofert bez stawki, więc ten sam szacunek dla NO (SSB, tabela 11418, 2025, grupy STYRK-08, 2 cyfry) i SE (SCB, AM0110B, 2025, SSYK 2012, 3 cyfry, bo SCB nie publikuje centyli dla grup 2-cyfrowych). Tylko dane krajowe. Każdy kraj ma własną listę grup do klasyfikacji, a dopisek na karcie podaje źródło z bazy (`wage_estimates.source_name`, „wg urzędu statystycznego Norwegii (SSB, 2025)”).
-- **Holandia (12.2026)**: CBS 86355NED (2025), stawka godzinowa, grupy BRC 2014 (3 cyfry). CBS liczy pracowników od 15 lat, więc grup, w których 25. centyl jest niższy od ustawowej płacy minimalnej dla dorosłych, nie wpisujemy. **Irlandia**: pominięta, bo CSO publikuje dla zawodów tylko medianę dla 9 szerokich grup (bez 25. centyla). **Niemcy**: czekają na dostęp do danych (Destatis GENESIS wymaga konta, Entgeltatlas BA – zgoda na użycie API).
 - **Wrócić, jeśli:** klienci traktują szacunek jak obietnicę płacy albo kontrola często odrzuca grupy zawodów.
+
+### D18. Poziom prostych prac: „Bez doświadczenia” albo „Z doświadczeniem” (14.12.2026)
+- Decyzja właściciela: oferta jest z doświadczeniem albo bez. Etykieta „Z przyuczeniem” znika.
+- „Z doświadczeniem” (`some`): ogłoszenie albo polskie wymagania po kontroli AI żądają doświadczenia jako warunku (np. 2–3 lata). „Mile widziane” się nie liczy.
+- „Bez doświadczenia” (`none`): reszta. Uprawnienia (prawo jazdy, karta wózkowa, VCA) to nie doświadczenie; są w wymaganiach na karcie.
+- Od 5 lat wymaganego doświadczenia albo przy nazwanym zawodzie: „Dla fachowców” (bez zmian).
+
+### D19. Prace specjalistyczne: tylko tytuł i wymagania zamiast pełnego opisu (17.12.2026)
+- Decyzja właściciela („na razie”): oferty „Dla fachowców” (`segment = pro`) dostają od AI tylko polski tytuł i sekcję „Wymagania”. Bez „W skrócie”, zadań, warunków i ważnych informacji. Stawka, zakwaterowanie i miejsce są na karcie z naszych pól.
+- Proste prace (`segment = basic`, z doświadczeniem i bez) dostają pełny opis jak dotąd.
+- Kontrola bez zmian: kod (tytuł, język, liczby tylko z ogłoszenia, brak kontaktów) + dwie niezależne kontrole AI. Kontroler wie, że to same wymagania, więc nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie (`requirements:`) i zły odczyt stawki (`salary:`).
+- Kolejność w nocnym przebiegu: najpierw proste prace, potem specjalistyczne.
+- Pełne opisy prac specjalistycznych, które już przeszły kontrolę, zostają. Pełny opis, który nie przeszedł, powstaje od nowa już tylko z wymaganiami. Prosta praca z samymi wymaganiami (zmiana segmentu) dostaje pełny opis.
+- **Wrócić, jeśli:** właściciel zechce pełnych opisów dla fachowców (zmiana `REQ_ONLY_SEGMENTS` w `engine/app/localize.py`).
+
+### D20. Kraj pracy z ogłoszenia i niska stawka do ręcznej oceny (19.12.2026)
+- Zgłoszenie właściciela: oferta „konsultant wsparcia klienta, Norwegia, 6 000 zł”, a praca jest na Cyprze (NAV publikuje też oferty z pracą za granicą).
+- Kraj pracy bierzemy z ogłoszenia (NAV: `workLocations.country`). Kraj spoza obsługiwanych (`country_settings.is_enabled`) nie trafia na stronę (`country_unsupported`). Tytuł, który wskazuje inny kraj niż oferta, też nie (`country_mismatch`).
+- Niska stawka: decyzja właściciela – „nie odrzucajmy od razu, oznaczajmy do ręcznej weryfikacji”, bo oferta może mieć inne zalety. Próg = „min.” kraju w Ustawieniach (`brand_pay_thresholds.monthly_pln_min`, kraj albo `*`). Poniżej progu oferta czeka w „Do przejrzenia” (`pay_low`). Zatwierdzenie ręczne zostaje (automat nie zmienia statusów ręcznych).
+- **Wrócić, jeśli:** właściciel ustali inną regułę (np. próg osobno dla netto i brutto albo wyjątki za zakwaterowanie).
 
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
