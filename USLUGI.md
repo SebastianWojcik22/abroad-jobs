@@ -61,6 +61,17 @@ Panel: Vercel → **Domains** → `getbetterjob.eu` → **DNS Records**
 
 Po każdej zmianie zmiennych: **Deployments → ⋯ → Redeploy**.
 
+**Statystyki odwiedzin – Vercel Web Analytics** (od 20.12.2026, pakiet `@vercel/analytics`, tylko strona publiczna, bez panelu):
+
+| Co | Wartość |
+|---|---|
+| Włączenie | Vercel → projekt `abroad-jobs` → **Analytics** → **Enable** (jednorazowo, właściciel) |
+| Gdzie oglądać | Vercel → projekt → **Analytics** (odwiedziny, strony, skąd przychodzą, urządzenia) |
+| Koszt | 0 zł: plan Hobby ma 50 000 zdarzeń/mies. Po przekroczeniu zbieranie pauzuje (bez dopłat) |
+| Klucz / zmienne | brak |
+| Cookies | brak; dane zbiorcze i anonimowe (opisane w polityce prywatności) |
+| Ograniczenie Hobby | bez zdarzeń własnych i parametrów UTM: rolki rozróżniamy osobnymi adresami stron, nie UTM |
+
 ## 4. Baza danych i logowanie – Supabase
 
 | Co | Wartość |

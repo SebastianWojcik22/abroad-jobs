@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Privacy() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
   return (
-    <LegalPage title="Polityka prywatności" updated="9 grudnia 2026 r.">
+    <LegalPage title="Polityka prywatności" updated="20 grudnia 2026 r.">
       <section>
         <h2>1. Administrator danych</h2>
         <p>
@@ -41,6 +41,11 @@ export default function Privacy() {
             <b>Dane techniczne</b> (adres IP, logi serwera): do bezpieczeństwa i ochrony przed nadużyciami. Podstawa: uzasadniony interes
             (art. 6 ust. 1 lit. f).
           </li>
+          <li>
+            <b>Statystyki odwiedzin</b> (Vercel Web Analytics): liczymy, ile osób odwiedza stronę, z jakich stron przychodzą i jakiego
+            urządzenia używają. Dane są zbiorcze i anonimowe, bez plików cookies i bez rozpoznawania konkretnej osoby. Podstawa: nasz
+            uzasadniony interes, czyli ulepszanie strony (art. 6 ust. 1 lit. f).
+          </li>
         </ul>
         <p>Nie profilujemy Cię, nie sprzedajemy danych i nie wysyłamy reklam bez Twojej zgody.</p>
       </section>
@@ -59,7 +64,7 @@ export default function Privacy() {
         <ul>
           <li>Stripe (płatności),</li>
           <li>Supabase (baza danych i logowanie, serwery w UE),</li>
-          <li>Vercel (hosting strony),</li>
+          <li>Vercel (hosting strony i anonimowe statystyki odwiedzin),</li>
           <li>Resend (wysyłka maili z kodem logowania, serwery w UE),</li>
           <li>ImprovMX i Google (obsługa skrzynki kontaktowej).</li>
         </ul>

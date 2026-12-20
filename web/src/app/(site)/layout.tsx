@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { Analytics } from '@vercel/analytics/next';
 import { DM_Mono, Urbanist } from 'next/font/google';
 
 /*
@@ -52,6 +53,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <Script type="module" src="/kit/system.js" strategy="afterInteractive" />
       <Script type="module" src="/kit/motion/motion.js" strategy="afterInteractive" />
       <Script type="module" src="/kit/layout/layout.js" strategy="afterInteractive" />
+      {/* Vercel Web Analytics: anonimowe liczenie odwiedzin, bez cookies; tylko strona publiczna, nie panel */}
+      <Analytics />
     </>
   );
 }
