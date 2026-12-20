@@ -1,0 +1,81 @@
+"""Audyt ofert CH 20.12.2026 (2): praktyki, prace dyplomowe, Zivildienst, fachowcy z dyplomem EFZ/CFC, naukowcy."""
+
+import pytest
+
+from app.classify import NOT_ADULT_JOB, ch_qualified, classify_full, place
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Apprendistato nel commercio al dettaglio CFP o AFC",
+        "Découverte professionnelle Région Vaud dans la succursale Crissier",
+        "Master’s thesis on bacterial and archaeal diversity in Swiss lakes",
+        "Zivildienstleistende für unsere Schule",
+        "Mitarbeiter/in mit IV-Rente im Bereich Gastro",
+        "Unterassistentinnen / Unterassistenten",
+        "Studierende/r HF Pflege (Beginn September 2027)",
+    ],
+)
+def test_not_adult_job(title):
+    assert NOT_ADULT_JOB.search(title)
+
+
+@pytest.mark.parametrize("title", ["Verkäufer / Verkäuferin (m/w/d) 60%", "Fachperson IV-Rente 100 %", "Crew"])
+def test_adult_job_untouched(title):
+    assert not NOT_ADULT_JOB.search(title)
+
+
+@pytest.mark.parametrize(
+    "title,expected",
+    [
+        ("Köchin/Koch EFZ", "specialist"),
+        ("Fachfrau / Fachmann Gesundheit EFZ 50 - 100%", "specialist"),
+        ("Assistant.e en soins et santé communautaire CFC à 100%", "specialist"),
+        ("Assistentin / Assistent Gesundheit und Soziales EBA", "some"),
+        ("Hilfsarbeiter / Hilfsarbeiterin Flachdach (Abdichter/in EBA)", "some"),
+        ("Crew", None),
+    ],
+)
+def test_ch_qualified(title, expected):
+    assert ch_qualified(title) == expected
+
+
+@pytest.mark.parametrize(
+    "title,segment",
+    [
+        ("Maurer / Maurerin", "pro"),
+        ("Zimmermann / Zimmerin", "pro"),
+        ("Landschaftsgärtner / Landschaftsgärtnerin", "pro"),
+        ("Elektro-Servicemonteur:in", "pro"),
+        ("Schulbusfahrer (a) – Region Bern", "pro"),
+        ("Scientist (Tenure Track)", "pro"),
+        ("Product Security Lead", "pro"),
+        ("Fachfrau/Fachmann Gesundheit EFZ 40 - 60 %", "pro"),
+        ("Fachperson Gesundheit", "pro"),
+        ("Technicien SAV (f/m) 80 – 100% région", "pro"),
+        ("Vikariat KLP 5. Klasse mit 18 WL", "pro"),
+    ],
+)
+def test_ch_qualified_roles_leave_basic(title, segment):
+    level, cat, _ = classify_full(title, "Wir suchen Verstärkung.")
+    seg, lvl, _, _ = place(title, level, cat)
+    assert seg == segment and lvl == "specialist"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Verkäufer / Verkäuferin (m/w/d) 20-40%",
+        "Mitarbeiter / Mitarbeiterin Reinigung (m/w/d) 20-40%",
+        "Küchenhilfe 50%",
+        "Gärtnerhelfer (m/w)",
+        "Hilfsmonteur Montage",
+        "Pflegehelferin / Pflegehelfer SRK 60-80%",
+        "Abpacker (m/w/d) 40-60%",
+    ],
+)
+def test_simple_jobs_stay_basic(title):
+    level, cat, _ = classify_full(title, "Keine Erfahrung nötig, wir bilden Sie ein.")
+    seg, _, _, _ = place(title, level, cat)
+    assert seg == "basic"

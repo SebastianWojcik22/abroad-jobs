@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.classify import NOT_ADULT_JOB
 from app.lang import TITLE_MAX, foreign_words, pl_title, title_issues, untranslated_head, word_counts
 from app.llm import MODEL, call_items
 
@@ -83,6 +84,8 @@ SIMPLE_SIGNS = re.compile(
 
 def ai_scope(job: dict[str, Any]) -> str:
     """'full' – pełny opis; 'requirements' – tytuł i wymagania; 'none' – bez AI (opis i szacunek płacy)."""
+    if NOT_ADULT_JOB.search(job.get("title") or ""):
+        return NO_AI  # praktyka, nauka zawodu, praca dyplomowa – nie opisujemy, oferta i tak nie wchodzi na stronę
     if not AI_SCOPE:
         return REQ_ONLY if job.get("segment") in REQ_ONLY_SEGMENTS else FULL
     if job.get("segment") not in REQ_ONLY_SEGMENTS:

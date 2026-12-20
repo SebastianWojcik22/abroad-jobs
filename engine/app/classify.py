@@ -30,6 +30,10 @@ SPECIALIST_TITLE = RX(
     r"|\bph\.?\s?d\b|doktorant|doktorand|doctoral|postdoc|post-doc|\bresearcher|badacz|naukowiec|forsker|śledczy|sledczy|detective"
     r"|direkt[øö]r|\bdirector\b|dyrektor|\brektor\b|professor|professur|profesor|prawnik|\bjurist\b|juridisk\s+\w+r\b|\blawyer|attorney|adwokat"
     r"|policjant|funkcjonariusz\w*\s+(patrolu\s+)?policj|polizist|polizeibeamt|politibetjent|politimester|politi(medarbeider|stasjon|patrulje|distrikt)"
+    # audyt CH 20.12.2026 (2): fachowcy z niemieckich/francuskich tytułów (nieprzetłumaczone oferty czekają na stronie)
+    r"|schreiner|gipser|maurer|gärtner|gaertner|zimmermann|zimmerin|installateur|monteur|techniker|technicien|technician"
+    r"|konditor|bäcker|baecker|\bkoch\b|köchin|lackierer|schlosser|metzger|fleischfach|dachdecker|spengler|plattenleger"
+    r"|busfahrer|buschauffeur|chauffeur\s+de\s+bus|lastwagenfahrer|lkw-?fahrer|chauffeur\s+poids|maler(in)?\b"
 )
 # prace proste po polskim tytule: twarde wymagania (np. prawo jazdy kat. B) nie robią z nich fachowca
 SIMPLE_PL = RX(
@@ -328,6 +332,9 @@ def simple_evidence(title: str, title_pl: str | None, code: str | None) -> bool:
 HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
 
 
+HELPER_FOREIGN = re.compile(r"hilfs|helfer|aushilfe|\baide\b|\bohne\s+(erfahrung|ausbildung)", re.I)
+
+
 def _first(rules: list[tuple[str, re.Pattern[str]]], *texts: str) -> str | None:
     for t in texts:
         if t:
@@ -359,6 +366,10 @@ def classify_full(
     codes = _styrk(payload)
     pro_code = bool(codes and codes[0][:1] in "0123")  # kierownicy, specjaliści, technicy, wojsko (audyt 20.12 (2))
     named_trade = bool(SPECIALIST_TITLE.search(title) or (title_pl and SPECIALIST_TITLE.search(title_pl)))
+    if HELPER_FOREIGN.search(title):  # „Gärtnerhelfer”, „Hilfsmonteur” – pomocnik, nie fachowiec
+        named_trade = False
+    if ch_qualified(title) == "specialist":
+        named_trade = True
     if title_pl and HELPER_PL.search(title_pl):  # „pomocnik rzeźnika”, „kamieniarz lub pomocnik” – nie fachowiec
         named_trade = False
     simple_pl = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
@@ -445,6 +456,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|technik\s+medyczn|farmaceut|\bordynator|overlege|\bsykepleier"
             r"|logoped|logopäd|logopeda|unterassistent|jordmor|tannlege|tandläkare|\blegespesialist|spesialsykepleier"
             r"|fysioterapeut|ergoterapeut|audiograf|radiograf|bioingeniør"
+            r"|fachfrau\s+gesundheit|fachmann\s+gesundheit|fachperson\s+gesundheit|\bfage\b|\bassc\b|radiologiefach"
+            r"|pflegefachfrau|pflegefachmann|dipl\.?\s+expert|assistante?\s+en\s+soins\s+et\s+sant"
         ),
     ),
     (
@@ -453,6 +466,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"ingenieur|ingénieur|engineer|ingeniør|ingenjör|konstrukteur|bauingenieur|statiker|architekt|architect"
             r"|projektingenieur|verfahrenstechn|elektroingenieur|maschinenbau|inżynier|inzynier|kosztorysant|planista"
             r"|geotechni|projektant"
+            r"|scientist|wissenschaftl|forscher|research\s+(fellow|associate)|curator|laborant|chemiker|\bbiologe\b|\bbiologin\b|physiker"
         ),
     ),
     (
@@ -481,6 +495,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|konsultant|doradca\s+(ds|administr|ubezpiecz|hr|w\s+dziale)|audytor|referendarz|prawnik|radca|counsel"
             r"|ekonomist|asystent\s+(ds\.|ekonomiczn)|dyspozytor|kontroler\s+(eksploat|pracy)|inspektor"
             r"|consultant|business\s+partner|\bpartner\s+(ds\.|biznesow)|starszy\s+partner"
+            r"|dolmetsch|übersetz|translator|interpreter"
         ),
     ),
     (
@@ -489,6 +504,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"nauczyciel|wykładowc|pedagog|lehrer|lärare|lærer|leraar|enseignant|teacher|lecturer|instruktor|trener\b"
             r"|trainer|kursleiter|lehrperson|lehrkraft|lehrerin|pädagog|sozialpäd|sozialarbeit|sosionom|barnevernspedagog"
             r"|førskolelærer|forskolelärare|rektor|studienrat|dozent|heilpädagog"
+            r"|vikariat|\bvik\b|klassenlehr|professeur|schulleit"
         ),
     ),
     (
@@ -503,6 +519,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             # audyt 20.12 (2): „Vil du lede seksjonen…?”, „Fachverantwortliche Pflege”, „Guest Experience Leader”
             r"|\blede\b|\bleda\b|kierowa[ćc]\s+(zespo|sekcj|dział|oddział|pracą)|zarządza[ćc]|\bleader\b|\bleiten\b"
             r"|fachverantwortlich|fachspezialist|fagdirekt|fagleder|seksjonsleder|\w+direktør|\w+direktor"
+            r"|\bvp\b|vice\s+president|\blead\b|principal|group\s+leader|nachwuchsführung"
         ),
     ),
 ]
@@ -511,6 +528,30 @@ DROP_TITLE = RX(
     r"intern\b|internship|praktik|stagiaire|\bstage\b|apprenti|lehrling|lernende|lehrstelle|\blehre\b|ausbildung|azubi"
     r"|schnupper|berufserkundung|spontanbewerbung|initiativbewerbung|candidature spontan|trainee|werkstudent|student|duales|apprentice|leerling|\bbbl\b|stagiair|freelance|freiberuf|\bmbo[\s-]?stage"
 )
+
+
+# Nie praca dla dorosłego z zagranicy: nauka zawodu, praktyki, praca dyplomowa, służba cywilna (tylko obywatele CH),
+# oferta dla osób z rentą IV. Kontrola `not_adult_job` trzyma je poza stroną, a AI ich nie opisuje (audyt CH 20.12.2026).
+NOT_ADULT_JOB = RX(
+    DROP_TITLE.pattern
+    + r"|apprendistato|apprentissage|d[ée]couverte\s+professionnelle|(master|bachelor|diplom)['’]?s?\s*(thesis|arbeit)"
+    + r"|masterarbeit|bachelorarbeit|zivildienst|zivi\b|civiliste|servizio\s+civile|ausbildungsplatz|unterassistent"
+    + r"|mit\s+iv-rente|avec\s+(une\s+)?rente\s+ai|studierende"
+)
+# kwalifikacje szwajcarskie w tytule: EFZ/CFC/HF/FH = fachowiec; EBA/AFP/CFP (2 lata) albo „Assistent” = z doświadczeniem
+_CH_FULL = re.compile(
+    r"\b(efz|cfc|hf|fh|hfs|dipl\.?)\b|eidg\.?\s*(dipl|fach)|brevet|fachfrau|fachmann|fachperson|spécialiste", re.I
+)
+_CH_LIGHT = re.compile(r"\b(eba|afp|cfp)\b|assistent|\bohne\b|hilfs|helfer|aide\b", re.I)
+
+
+def ch_qualified(title: str) -> str | None:
+    """'specialist' – tytuł wymaga szwajcarskiego dyplomu (EFZ/CFC/HF…); 'some' – tylko EBA/AFP albo asystent."""
+    t = title or ""
+    light = bool(_CH_LIGHT.search(t))
+    if not _CH_FULL.search(t):
+        return "some" if re.search(r"\b(eba|afp|cfp)\b", t, re.I) else None
+    return "some" if light else "specialist"
 
 
 def classify_segment(title: str) -> tuple[str, str | None, str | None]:
@@ -566,6 +607,11 @@ def place(
       a podkategoria = branża (budowa, produkcja, transport…),
     - reszta (bez doświadczenia, z doświadczeniem) -> 'basic'.
     """
+    q = ch_qualified(title)
+    if q == "specialist" and level != "specialist":
+        level = "specialist"  # EFZ/CFC/HF w tytule = fachowiec (audyt CH 20.12.2026)
+    elif q == "some" and level == "none":
+        level = "some"
     occupation = occupation or isco  # kod zawodu z ogłoszenia (STYRK-08) zastępuje grupę z AI (audyt 20.12 (2))
     simple = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     named = bool(title_pl and SPECIALIST_TITLE.search(title_pl))

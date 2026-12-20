@@ -17,6 +17,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from app.classify import NOT_ADULT_JOB
 from app.countries import title_country_mismatch
 from app.fx.convert import to_monthly
 from app.lang import needs_translation, pl_title, title_issues, untranslated_head
@@ -43,6 +44,7 @@ CHECKS = (
     "below_min_wage",
     "country_unsupported",
     "country_mismatch",
+    "not_adult_job",
     "no_title",
     "title_not_job",
     "title_foreign",
@@ -324,6 +326,8 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
     country = job.get("country") or ""
     if ctx.countries and country not in ctx.countries:
         fails.append("country_unsupported")
+    if NOT_ADULT_JOB.search(title) or NOT_ADULT_JOB.search(pl_title(job) or ""):
+        fails.append("not_adult_job")  # praktyki, nauka zawodu, praca dyplomowa, służba cywilna (audyt CH 20.12)
     if title_country_mismatch(title, country) or title_country_mismatch(pl_title(job), country):
         fails.append("country_mismatch")
     # specjalista bez sygnału prostej pracy: bez opisu AI (20.12.2026), karta z naszych pól
