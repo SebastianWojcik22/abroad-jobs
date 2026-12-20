@@ -278,9 +278,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             <p className="s-hero__lead">{lead}</p>
             {big && s && (
               <dl className="s-stats">
-                <div>
-                  <dt>{offersWord}</dt>
-                  <dd>{fmtInt(offers)}</dd>
+                <div className="s-stats__main">
+                  <dd className="s-stats__sub">
+                    {t('site.hero.split', { some: fmtInt(s.basic_some), pro: fmtInt(s.pro), total: fmtInt(offers) })}
+                  </dd>
+                  <dt>{plural(s.no_experience, t('site.hero.noexp'))}</dt>
+                  <dd>{fmtInt(s.no_experience)}</dd>
                 </div>
                 <div>
                   <dt>{plural(s.employers, t('site.num.employers'))}</dt>

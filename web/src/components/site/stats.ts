@@ -10,6 +10,8 @@ export type SiteStats = {
   acc_included: number;
   no_experience: number;
   new_week: number;
+  basic_some: number;
+  pro: number;
 };
 
 export async function getSiteStats(supabase: SupabaseClient): Promise<SiteStats | null> {
@@ -25,6 +27,8 @@ export async function getSiteStats(supabase: SupabaseClient): Promise<SiteStats 
     acc_included: n('acc_included'),
     no_experience: n('no_experience'),
     new_week: n('new_week'),
+    basic_some: n('basic_some'),
+    pro: n('pro'),
   };
 }
 

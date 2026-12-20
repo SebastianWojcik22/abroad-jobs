@@ -357,6 +357,8 @@
   "site.nums.eyebrow": "Baza w liczbach",
   "site.nums.h2": "Tyle ofert czeka na Ciebie dziś",
   "site.nums.note": "Liczby prosto z bazy, odświeżane co 10 minut.",
+  "site.hero.noexp": "oferta bez doświadczenia|oferty bez doświadczenia|ofert bez doświadczenia",
+  "site.hero.split": "+ {some} z doświadczeniem · {pro} specjalistycznych · łącznie {total} ofert",
   "site.nums.offers": "ofert w bazie",
   "site.nums.employers": "pracodawców z nazwą i miastem",
   "site.nums.countries": "krajów, od Szwajcarii po Norwegię",

@@ -153,6 +153,10 @@ main > section { height: auto; min-height: 0; }
 /* ---------- liczby: sprzedaż skalą bazy ---------- */
 .s-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; }
 .s-stats div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 12px 10px; border-radius: 14px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .18); backdrop-filter: blur(8px); }
+.s-stats .s-stats__main { grid-column: 1 / -1; padding: 14px 16px; gap: 4px; }
+.s-stats .s-stats__main dd:not(.s-stats__sub) { font-size: 44px; }
+.s-stats .s-stats__main dt { font-size: 15px; font-weight: 600; }
+.s-stats .s-stats__sub { margin: 0; font: 400 12.5px/1.35 var(--font-body, inherit); color: rgb(255 255 255 / .8); letter-spacing: 0; }
 .s-stats dt { font-size: 13px; line-height: 1.25; color: rgb(255 255 255 / .92); }
 .s-stats dd { margin: 0; font: 700 26px/1 var(--font-display); color: #fff; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .s-best small { margin-top: 4px; font-size: 14px; line-height: 1.4; color: rgb(255 255 255 / .92); }
