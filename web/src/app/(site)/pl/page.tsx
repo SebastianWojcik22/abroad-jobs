@@ -22,7 +22,7 @@ import {
 export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
 function copyFor(s: SiteStats | null) {
-  const offers = s && s.with_salary > 0 ? s.with_salary : 0;
+  const offers = s && s.approved > 0 ? s.approved : 0;
   return { offers, offersWord: plural(offers, t('site.num.offers')) };
 }
 
@@ -33,11 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
     .slice(0, 3)
     .map((c) => countries[c].name_pl)
     .join(', ');
-  const ok = s && s.with_salary >= 20 && names;
-  const title = ok ? t('site.title', { n: fmtInt(s.with_salary) }) : t('site.titleFallback');
+  const ok = s && s.approved >= 20 && names;
+  const title = ok ? t('site.title', { n: fmtInt(s.approved) }) : t('site.titleFallback');
   const description = ok
     ? t('site.description', {
-        n: fmtInt(s.with_salary),
+        n: fmtInt(s.approved),
         c: s.countries,
         names,
         acc: fmtInt(s.acc_included),
@@ -153,7 +153,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
       : t('site.leadFallback');
   const nums: [number, string][] = s
     ? [
-        [s.with_salary, 'offers'],
+        [s.approved, 'offers'],
         [s.employers, 'employers'],
         [s.countries, 'countries'],
         [s.acc_included, 'acc'],
@@ -279,7 +279,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             {big && s && (
               <dl className="s-stats">
                 <div>
-                  <dt>{offersWord} ze stawką w zł</dt>
+                  <dt>{offersWord}</dt>
                   <dd>{fmtInt(offers)}</dd>
                 </div>
                 <div>
