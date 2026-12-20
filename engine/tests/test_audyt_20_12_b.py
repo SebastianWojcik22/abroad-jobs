@@ -102,3 +102,42 @@ def test_jezyk_kraju_przy_pracy_z_klientem():
     assert implied_language("SE", "Butiksbiträde", None, []) == "szwedzki"
     assert implied_language("NO", "Lagerarbeider", "Magazynier", []) is None  # bez klienta – bez wnioskowania
     assert implied_language("CH", "Verkäufer", None, []) is None  # kilka języków urzędowych
+
+
+class _Cur:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, *a):
+        pass
+
+    def fetchall(self):
+        return self.rows
+
+
+class _Conn:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def cursor(self, **kw):
+        return _Cur(self.rows)
+
+
+def test_codzienny_test_sensu_lapie_kierownika_z_etykieta_bez_doswiadczenia():
+    from app.audit import suspect_none
+
+    rows = [
+        {"id": "a" * 8, "title": "Seksjonsleder", "review_status": "approved", "country": "NO", "content_tr": None,
+         "title_tr": None, "styrk": DIGDIR["categoryList"]},
+        {"id": "b" * 8, "title": "Lagerarbeider", "review_status": "approved", "country": "NO", "content_tr": None,
+         "title_tr": None, "styrk": []},
+    ]  # fmt: skip
+    res = suspect_none(_Conn(rows))
+    assert res["none_total"] == 2 and res["suspects"] == 1 and res["suspects_approved"] == 1
+    assert "kod_zawodu_0-3" in res["by_signal"]

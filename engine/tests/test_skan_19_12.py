@@ -64,6 +64,9 @@ def test_review_reclassifies_before_publishing(monkeypatch):
             return {}
 
     monkeypatch.setattr(app.review, "review_jobs", lambda conn, apply: calls.append(f"review:{apply}") or Res())
+    import app.audit
+
+    monkeypatch.setattr(app.audit, "suspect_none", lambda conn: {"suspects": 0, "suspects_approved": 0})
     cmd_review(SimpleNamespace(dry_run=False), None)
     assert calls == ["score", "review:True"]
     calls.clear()

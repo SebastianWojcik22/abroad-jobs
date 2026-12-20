@@ -78,3 +78,57 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
         "examples": examples,
         "approved_moved": sorted(moved),
     }
+
+
+def suspect_none(conn, sample: int = 15) -> dict[str, Any]:
+    """Codzienny, darmowy (bez AI) test sensu: oferty z etykietą „Bez doświadczenia”, które mają niezależny sygnał
+    specjalisty. Po `score` powinno ich być 0. Każda pozycja to luka w regułach klasyfikacji (audyt 20.12.2026 (2):
+    kierownik z kodem STYRK 1330 i nauczyciele miały „Bez doświadczenia”, a kontrola tego nie sprawdzała, bo
+    porównywała tylko stawkę, kraj i opis, a nie sensowność samej etykiety)."""
+    import random
+
+    import psycopg
+
+    from app.classify import classify_segment, required_degree, required_experience, required_years, styrk_code
+    from app.scoring import verified_requirements
+
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        cur.execute(
+            "select j.id, j.title, j.review_status, j.country, j.content_tr, j.title_tr,"
+            " r.payload -> 'categoryList' as styrk"
+            " from public.jobs j left join public.raw_jobs r on r.id = j.raw_job_id"
+            " where j.review_status in ('pending', 'approved') and j.experience_level = 'none'"
+        )
+        rows = cur.fetchall()
+    by_signal: Counter[str] = Counter()
+    found: list[dict[str, Any]] = []
+    for j in rows:
+        verified = verified_requirements(j)
+        tr = j.get("title_tr") or {}
+        title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
+        code = styrk_code({"categoryList": j.get("styrk") or []})
+        signals = []
+        if code and code[0] in "0123":
+            signals.append("kod_zawodu_0-3")
+        if classify_segment(j["title"])[0] == "pro" or (title_pl and classify_segment(title_pl)[0] == "pro"):
+            signals.append("tytul_specjalisty")
+        if required_degree(verified):
+            signals.append("studia_w_wymaganiach")
+        if required_years(verified) >= 2:
+            signals.append("lata_doswiadczenia")
+        if required_experience(verified):
+            signals.append("wymagane_doswiadczenie")
+        for s in signals:
+            by_signal[s] += 1
+        if signals:
+            found.append({"id": str(j["id"])[:8], "st": j["review_status"], "title": (title_pl or j["title"])[:70],
+                          "signals": signals})  # fmt: skip
+    approved = [f for f in found if f["st"] == "approved"]
+    return {
+        "none_total": len(rows),
+        "suspects": len(found),
+        "suspects_approved": len(approved),
+        "by_signal": dict(by_signal),
+        "sample": random.sample(found, min(sample, len(found))),
+        "approved_all": approved[:40],
+    }
