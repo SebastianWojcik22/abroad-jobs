@@ -187,16 +187,60 @@ def discover(conn: psycopg.Connection, settings: Settings, limit: int = 5000, wo
     return found
 
 
+# Stanowiska biurowe/specjalistyczne. Firma, której WSZYSTKIE oferty tak wyglądają, nie ma prostych prac
+# (przegląd 20.12: Cresta, Teneo, Tide, Verve… – same „Manager”, „Engineer”, „Analyst”).
+OFFICE_TITLE = re.compile(
+    r"(?<![a-z])(?:senior|sr\.?|junior|lead|head|chief|director|direktor|manager|managerin|engineer|ingeni\w*|"
+    r"developer|entwickler\w*|utvikler|utvecklare|udvikler|architect|analyst|scientist|consultant|berater\w*|"
+    r"konsult\w*|counsel|lawyer|advokat|jurist|account\s+executive|designer|product|marketing|controller|"
+    r"accountant|recruiter|business\s+development|data|software|devops|cloud|security|finance|legal|"
+    r"researcher|forsker|professor|phd|doktorand|praktik\w*|stag\w*|internship|intern|werkstudent\w*|trainee|"
+    r"specialist|spezialist\w*|spesialist|rådgiver|r[aå]dgivare|officer|partner|coordinator|koordinator\w*)(?![a-z])",
+    re.I,
+)
+# Proste prace (magazyn, kuchnia, sprzątanie, kierowca, sezon…). Firmę dodajemy tylko, gdy ma choć jedną
+# taką ofertę, która nie jest zarazem biurowa – reszta trafiłaby i tak do „specjalistycznych” (D21).
+SIMPLE_TITLE = re.compile(
+    r"(?<![a-zäöüåæø])(?:\w*helfer\w*|\w*hilfe|aushilfe|\w*mitarbeiter\w*|\w*medarbe[ij]der\w*|\w*medarbetare|"
+    r"\w*arbeider\w*|\w*arbetare|\w*fahrer\w*|\w*sjåfør|chauffeur\w*|driver|courier|rider|koch|köchin|kokk|kock|"
+    r"cook|chef\s+de\s+partie|kitchen|küche\w*|kjøkken\w*|kök\w*|cleaner\w*|cleaning|reinigung\w*|renholder\w*|"
+    r"städ\w*|rengøring\w*|schoonma\w*|housekeep\w*|zimmer\w*|picker|packer|pack\w*|kommissionier\w*|lager\w*|"
+    r"warehouse|magazijn\w*|operator\w*|bediener\w*|maschinenf\w*|produktion\w*|production|produksjon\w*|"
+    r"forklift|stapler\w*|truck|montage\w*|monteur\w*|montør\w*|hausmeister|vaktmester|servicekraft|service|"
+    r"servi[cs]e\w*|kellner\w*|waiter|waitress|barista|bartender|server|rezeption\w*|reception\w*|"
+    r"verkäufer\w*|kassierer\w*|butikk\w*|butik\w*|retail|store|crew|team\s*member|assistant|assistent\w*|"
+    r"pfleger\w*|betreuer\w*|omsorg\w*|assistanse|personlig|season\w*|saison\w*|sesong\w*|säsong\w*|student|"
+    r"vikar\w*|ferie\w*|sommer\w*|sommar\w*|summer|bau\w*|tømrer|snickare|elektriker|schweißer|welder|sveiser|"
+    r"maler|painter|gärtner\w*|gartner|landwirt\w*|farm\w*|harvest\w*|ernte\w*|fisk\w*|fish\w*|slakt\w*|"
+    r"restaurant\w*|hotel\w*|camp\w*|hostel\w*|handwerker\w*|technician|mechani\w*|mekaniker|tekniker)(?![a-zäöüåæø])",
+    re.I,
+)
+# Personio (jobs.personio.de) podaje biura bez kraju (np. „Sachsen”): zamiast całej listy – kraje DACH.
+PERSONIO_DEFAULT = ["DE", "AT", "CH"]
+
+
+def has_simple_jobs(titles: list[str]) -> bool:
+    """True, gdy choć jedna oferta wygląda na prostą pracę (i nie jest biurowa)."""
+    return any(SIMPLE_TITLE.search(t) and not OFFICE_TITLE.search(t) for t in titles)
+
+
 def promote(conn: psycopg.Connection, found: list[dict[str, Any]], min_offers: int = 1) -> int:
-    """Dodaje znalezione firmy jako źródła. Pomija istniejące i firmy bez ofert w naszych krajach."""
+    """Dodaje znalezione firmy jako źródła. Pomija istniejące, firmy bez ofert w naszych krajach,
+    firmy z samymi ofertami biurowymi i nieznane ATS (zamiast przerywać cały zapis)."""
     n = 0
     for f in found:
         cs = sorted(set(f["countries"]) & set(TARGET))
         if not cs and f["ats"] != "personio":
             continue
+        if f["ats"] not in LICENSE:
+            log.warning("Pomijam %s: brak licencji dla ATS %s", f["slug"], f["ats"])
+            continue
+        if not has_simple_jobs(f.get("titles") or []):
+            log.info("Pomijam %s (%s): same oferty biurowe/specjalistyczne", f["slug"], f["ats"])
+            continue
         slug = f"{f['ats']}_{re.sub(r'[^a-z0-9]', '', f['slug'])}"
         lic, url = LICENSE[f["ats"]]
-        cfg = {"adapter": f["ats"], "company": f["slug"], "employer": f["name"], "countries": cs or TARGET,
+        cfg = {"adapter": f["ats"], "company": f["slug"], "employer": f["name"], "countries": cs or PERSONIO_DEFAULT,
                "max_jobs": 200, "delay_s": 1, "only_basic": True}  # fmt: skip
         if f["ats"] == "personio" and len(cs) == 1:
             cfg["country"] = cs[0]

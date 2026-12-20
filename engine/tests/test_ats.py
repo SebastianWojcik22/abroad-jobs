@@ -163,3 +163,36 @@ def test_discover_license_for_every_ats():
     from app.ats_discover import ATS_ORDER, LICENSE
 
     assert set(ATS_ORDER) <= set(LICENSE)
+
+
+def test_discover_skips_firms_without_simple_jobs():
+    """20.12.2026: ats-discover dodał Cresta, Teneo, Tide… – same oferty biurowe, zero prostych prac."""
+    from app.ats_discover import has_simple_jobs
+
+    assert not has_simple_jobs(["AI Deployment Manager", "Applied Data Scientist", "Commercial Counsel, EMEA"])
+    assert not has_simple_jobs(["Spesialrevisor innen internkontroll", "Senior Software Engineer"])
+    assert not has_simple_jobs(["Stage Campagne & Promotie", "Product Owner"])
+    assert not has_simple_jobs([])
+    assert has_simple_jobs(["Cleaners - Season 2027", "Forklift Supervisor"])
+    assert has_simple_jobs(["Head of Sales", "Lagerhelfer / Kommissionierer (m/w/d)"])
+    assert has_simple_jobs(["Vi søker Kjøkkenmedarbeider/kokk hos Jordbærpikene"])
+    assert has_simple_jobs(["Restaurantmedarbeider"])
+    assert has_simple_jobs(["Hausmeister (m/w/d)"])
+
+
+def test_promote_skips_unknown_ats_and_office_only():
+    """Nieznany ATS albo firma z samymi ofertami biurowymi nie przerywa zapisu i nie trafia do bazy."""
+    from app.ats_discover import promote
+
+    class Conn:
+        def cursor(self):
+            raise AssertionError("nie powinno zapisywać")
+
+        def commit(self):
+            pass
+
+    found = [
+        {"ats": "workday", "slug": "x", "name": "X", "countries": {"CH"}, "titles": ["Cleaner"]},
+        {"ats": "greenhouse", "slug": "cresta", "name": "Cresta", "countries": {"DE"}, "titles": ["Data Scientist"]},
+    ]
+    assert promote(Conn(), found) == 0
