@@ -30,6 +30,7 @@ from app.classify import (
 from app.facts import deadline_from_text, extract_facts, merge_source_fields
 from app.fx.convert import WEEKS_PER_MONTH, to_monthly
 from app.regions import city_from_text
+from app.requirements import extract
 from app.verify import salary_quote
 
 NO_SALARY_SCORE = Decimal("0.1")
@@ -160,6 +161,10 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
         # sprawdzony polski opis rozstrzyga: „mile widziane doświadczenie” w obcym tekście dawało
         # „Z doświadczeniem” 169 ofertom (audyt 14.12), a „3 lata na stanowisku” bywało „Bez doświadczenia”
         level = "some" if required_experience(verified) else "none"
+    if level == "none" and extract(j["title"], j.get("description")).experience:
+        # polski opis AI pomijał wymóg („Du har tidigare erfarenhet av truckkörning” – próba AI 20.12): twardy,
+        # jawny wymóg w oryginale wygrywa z polskim „brak”; „mile widziane” rozpoznaje extract (też bloki opcjonalne)
+        level = "some"
     if level != "specialist" and required_degree(verified) and not (title_pl and SIMPLE_PL.search(title_pl.strip())):
         level = "specialist"  # „wykształcenie wyższe na poziomie magisterskim” to nie „Bez doświadczenia” (audyt 20.12)
     if level != "specialist" and required_years(verified) >= SENIOR_YEARS:

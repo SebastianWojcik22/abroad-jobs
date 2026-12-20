@@ -126,9 +126,19 @@ YEARS = RX(
 )
 EXPERIENCE = RX(
     r"do[śs]wiadczeni\w* (na (podobnym|tym|ww\.?|w/w)|w (zawodzie|bran[żz]y|pracy jako|spawaniu|budownictwie)|jako|zawodow)"
-    r"|wymagane do[śs]wiadczenie|do[śs]wiadczenie wymagane|relevant erfaring|erfaring (som|fra|med|innen)"
+    r"|wymagane do[śs]wiadczenie|do[śs]wiadczenie wymagane|relevant erfaring|erfaring (som|fra|frå|med|innen)"
     r"|erfarenhet (av|som|fr[åa]n|inom)|berufserfahrung|erfahrung (als|im|in der)|werkervaring|ervaring (als|in|met)"
     r"|proven experience|experience (as|in) a|exp[ée]rience (exig|requise|confirm)"
+)
+# jawne „masz doświadczenie” poza sekcją wymagań (np. we wstępie „Vem söker vi?”) – próba AI 20.12.2026
+EXPERIENCE_HAVE = RX(
+    r"\b(du har|har du|ha|sie haben|sie bringen|you have|you.ve|je hebt|heb je|vous avez|vous disposez|posiadasz|masz|bringst du)\b"
+    r"[^.\n]{0,40}(erfarenhet|erfaring|erfahrung|ervaring|experience|exp[ée]rience|do[śs]wiadczeni)"
+)
+# łagodzące dopiski w tej samej linii: „det viktigaste är att du är arbetsvillig”, „vi lär dig”, „opplæring”
+EXPERIENCE_SOFT = RX(
+    r"viktigaste|viktigste|vi l[äa]r|l[äa]rovillig|l[æa]revillig|oppl[æa]ring|utbildning ges|inl[äa]rning|hjelper|hj[äa]lper"
+    r"|motivatie|belangrijker|inwerk|einarbeit|nicht n[öo]tig|behöver inte|beh[øo]ver ikke|det viktigste|\?"
 )
 NO_EXPERIENCE = RX(
     r"bez\s+do[śs]wiadczeni|nie\s+wymagamy\s+do[śs]wiadczeni|do[śs]wiadczenie\s+nie\s+jest\s+wymagane|brak\s+wymaganego\s+do[śs]wiadczenia"
@@ -168,7 +178,7 @@ def _years(m: re.Match[str]) -> int | None:
 NICE_OR_NOT = RX(
     r"mile widzian|atut|\bplus\b|dodatkow\w* (atut|plus)|nie jest wymagan|niewymagan|nie wymagamy|bez (potrzeby|konieczno)"
     r"|fordel|[øo]nskelig|ikke (et )?krav|meriterande|[äa]r ett plus|inget krav|von vorteil|w[üu]nschenswert|nicht (erforderlich|notwendig)"
-    r"|pre\b|pr[ée]f[ée]r|is een pr|niet vereist|nice to have|is a plus|not required|an advantage|advantageous"
+    r"|pr[ée]\b|pr[ée]f[ée]r|is een pr|niet vereist|nice to have|is a plus|not required|an advantage|advantageous"
     # audyt 20.12 (3): inne sformułowania „nie jest warunkiem” w językach źródeł
     r"|\bgerne?\b|idealerweise|\bideally\b|\bhelst\b|g[äa]rna|bij voorkeur|souhait|id[ée]alement|appr[ée]ci"
     r"|\basset\b|beneficial|desirable|\bpreferred\b|positivt|vorteilhaft|hilfreich|nicht zwingend"
@@ -217,6 +227,28 @@ def _required(rx: re.Pattern[str], text: str) -> bool:
     return any(not NICE_OR_NOT.search(_line(text, m)) for m in rx.finditer(text))
 
 
+def _without_offer(text: str) -> str:
+    """Cały tekst bez sekcji „Oferujemy” (benefity)."""
+    keep, skip = [], False
+    for ln in text.splitlines():
+        if OFFER_START.search(ln):
+            skip = True
+        elif SECTION_END.search(ln) or REQ_START.search(ln):
+            skip = False
+        if not skip:
+            keep.append(ln)
+    return "\n".join(keep)
+
+
+def _have_experience(description: str) -> bool:
+    """Jawne „masz doświadczenie” poza sekcją wymagań, bez „mile widziane”, pytań i łagodzących dopisków."""
+    text = mark_optional_blocks(_without_offer(description))
+    return any(
+        not NICE_OR_NOT.search(ln := _line(text, m)) and not EXPERIENCE_SOFT.search(ln)
+        for m in EXPERIENCE_HAVE.finditer(text)
+    )
+
+
 def extract(title: str, description: str | None) -> Requirements:
     req = mark_optional_blocks(requirements_text(description))
     full = f"{title}\n{req}"
@@ -252,7 +284,12 @@ def extract(title: str, description: str | None) -> Requirements:
         y = max(years)
         add(f"{y} {'rok' if y == 1 else 'lata' if y < 5 else 'lat'} doświadczenia", y >= 2)
         r.experience = True
-    elif _required(EXPERIENCE, req) and not NO_EXPERIENCE.search(req):
+    elif any(
+        not NICE_OR_NOT.search(ln := _line(req, m)) and not EXPERIENCE_SOFT.search(ln) for m in EXPERIENCE.finditer(req)
+    ) and not NO_EXPERIENCE.search(req):
+        add("doświadczenie")
+        r.experience = True
+    elif _have_experience(description or "") and not NO_EXPERIENCE.search(req):
         add("doświadczenie")
         r.experience = True
     for name, pat in LANGS:
