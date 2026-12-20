@@ -8,8 +8,9 @@ insert into review_runs (kind, stats) values ('auto', '{"checked": 1}');
 create function pg_temp.assert(cond boolean, msg text) returns void language plpgsql as $$
 begin if not cond then raise exception 'ASSERT FAILED: %', msg; end if; end $$;
 
-select pg_temp.assert((select count(distinct country) from wage_estimates where country in ('NL', 'DE') and source_label <> '') = 2,
-  'szacunki NL i DE ze źródłem');
+select pg_temp.assert((select count(distinct country) from wage_estimates where country in ('NL', 'DE', 'DK', 'CA') and source_label <> '') = 4,
+  'szacunki NL, DE, DK i CA ze źródłem');
+select pg_temp.assert((select count(*) from country_settings where not is_europe) = 3, 'AU, NZ, CA poza Europą');
 
 set role authenticated;
 set request.jwt.claims = '{"email":"stranger@example.com"}';

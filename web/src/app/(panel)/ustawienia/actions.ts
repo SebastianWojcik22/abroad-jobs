@@ -29,6 +29,7 @@ export async function saveCountry(f: FormData) {
         hours_per_week: num(f, 'hours', 10, 70),
         showcase_rank: String(f.get('showcase') ?? '').trim() ? Math.round(num(f, 'showcase', 1, 99)) : null,
         ...(color ? { color } : {}),
+        is_europe: f.get('is_europe') === 'on',
       })
       .eq('country', country);
     if (error) throw new Error(error.message);

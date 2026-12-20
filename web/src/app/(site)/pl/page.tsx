@@ -6,6 +6,7 @@ import { DEFAULT_HOURS, getCountries, getFx, type CountrySetting } from '@/lib/j
 import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
 import { BASIC_LEVELS, parseLevel } from '@/lib/filters';
+import { AREAS, areaOf, parseArea, type Area } from '@/lib/area';
 import { displayTitle } from '@/lib/title';
 import { CountryTag, countryStyle } from '@/components/site/CountryTag';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
@@ -14,6 +15,7 @@ import {
   fmtInt,
   getCategoryCounts,
   getCountryOrder,
+  getAreaCounts,
   getSiteStats,
   priceNumber,
   type SiteStats,
@@ -86,8 +88,14 @@ const GAIN_ICON: Record<string, IconName> = {
   daily: 'bell',
 };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
-  const level = parseLevel((await searchParams).level);
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ level?: string; obszar?: string }>;
+}) {
+  const sp = await searchParams;
+  const level = parseLevel(sp.level);
+  const area = parseArea(sp.obszar);
   const supabase = await createClient();
   const [{ data: teaserData }, s, fx, countries, cats, { data: proData }] = await Promise.all([
     supabase.rpc('public_teasers', { max_rows: 200 }),
@@ -101,7 +109,44 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
     (n, r) => n + Number(r.offers || 0),
     0,
   );
-  const teasers = (teaserData as Teaser[] | null) ?? [];
+  const areas = await getAreaCounts(supabase, countries);
+  const teasers = ((teaserData as Teaser[] | null) ?? []).filter((j) => !area || areaOf(j.country, countries) === area);
+  const homeHref = (p: { level?: string | null; obszar?: Area | null }) => {
+    const q = new URLSearchParams();
+    if (p.level) q.set('level', p.level);
+    if (p.obszar) q.set('obszar', p.obszar);
+    const qs = q.toString();
+    return `/pl${qs ? `?${qs}` : ''}#oferty`;
+  };
+  const areaTabs = (dark: boolean) => (
+    <div className={`s-tabs s-tabs--wrap s-areas${dark ? ' s-areas--dark' : ''}`} role="list" aria-label={t('site.area.label')}>
+      {([null, ...AREAS] as (Area | null)[]).map((a) => {
+        const n = a ? areas[a] : areas.eu + areas.swiat;
+        const cls = `s-tab${area === a ? ' is-on' : ''}${!n ? ' is-zero' : ''}`;
+        const body = (
+          <>
+            {t(`site.area.${a ?? 'all'}`)}
+            <span>{n ? fmtInt(n) : t('site.area.soon')}</span>
+          </>
+        );
+        return n ? (
+          <a
+            key={a ?? 'all'}
+            role="listitem"
+            href={homeHref({ level, obszar: a })}
+            aria-current={area === a ? 'page' : undefined}
+            className={cls}
+          >
+            {body}
+          </a>
+        ) : (
+          <span key={a ?? 'all'} role="listitem" className={cls}>
+            {body}
+          </span>
+        );
+      })}
+    </div>
+  );
   const total = s?.approved ?? teasers.length;
   const { offers, offersWord } = copyFor(s);
   // liczby pokazujemy dopiero, gdy robią wrażenie; inaczej teksty bez liczb
@@ -275,6 +320,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                   : t('site.pillDaily')}
             </p>
             <h1 id="hero-h">{h1}</h1>
+            {big && areaTabs(true)}
             <p className="s-hero__lead">{lead}</p>
             {big && s && (
               <dl className="s-stats">
@@ -321,6 +367,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             <p className="s-eyebrow">{t('site.offers.eyebrow')}</p>
             <h2 id="oferty-h">{t('site.offers.h2')}</h2>
             <p className="s-sub">{t('site.offers.sub')}</p>
+            {big && areaTabs(false)}
             {counted && teasers.length > 0 && (
               <div className="s-tabs s-tabs--wrap" role="list">
                 {[null, ...BASIC_LEVELS]
@@ -329,7 +376,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                     <a
                       key={lv ?? 'all'}
                       role="listitem"
-                      href={lv ? `/pl?level=${lv}#oferty` : '/pl#oferty'}
+                      href={homeHref({ level: lv, obszar: area })}
                       aria-current={level === lv ? 'page' : undefined}
                       className={`s-tab${level === lv ? ' is-on' : ''}`}
                     >
@@ -523,6 +570,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <p className="s-eyebrow">{t('site.nums.eyebrow')}</p>
               <h2 id="liczby-h">{t('site.nums.h2')}</h2>
               <ul className="s-nums">
+                {AREAS.map((a) => (
+                  <li key={a} className="s-nums__area">
+                    <b>{areas[a] ? fmtInt(areas[a]) : t('site.area.soon')}</b>
+                    <span>{t(`site.nums.area.${a}`)}</span>
+                  </li>
+                ))}
                 {nums
                   .filter(([n]) => n > 0)
                   .map(([n, k]) => (

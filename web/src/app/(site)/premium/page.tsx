@@ -23,6 +23,7 @@ import {
   parsePay,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
+import { AREAS, areaOf, parseArea, type Area } from "@/lib/area";
 import {
   benefitsText,
   contractText,
@@ -63,6 +64,7 @@ type SP = {
   sort?: string;
   zestawka?: string;
   kraj?: string;
+  obszar?: string;
   poziom?: string;
   branza?: string;
   zakw?: string;
@@ -259,14 +261,16 @@ export default async function PremiumPage({
     sort,
   );
   const kraj = sp.kraj && countries[sp.kraj] ? sp.kraj : null;
+  const area = parseArea(sp.obszar);
   const zakw = sp.zakw === "1";
   const bezwym = sp.bezwym === "1";
   const isHardFree = (r: string[] | null) =>
     !(r ?? []).some((x) => HARD.test(x));
   const match = (
     j: (typeof all)[number],
-    skip?: "kraj" | "poziom" | "branza" | "placa",
+    skip?: "kraj" | "poziom" | "branza" | "placa" | "obszar",
   ) =>
+    (skip === "obszar" || !area || areaOf(j.country, countries) === area) &&
     (skip === "kraj" || !kraj || j.country === kraj) &&
     (skip === "poziom" || !level || j.experience_level === level) &&
     (skip === "branza" || !cat || j.category === cat) &&
@@ -318,6 +322,7 @@ export default async function PremiumPage({
     sort: sort === "pay" ? undefined : sort,
     zestawka: withSalary ? "1" : undefined,
     kraj: kraj ?? undefined,
+    obszar: area ?? undefined,
     poziom: level ?? undefined,
     branza: cat ?? undefined,
     zakw: zakw ? "1" : undefined,
@@ -341,7 +346,13 @@ export default async function PremiumPage({
     ).length;
 
   const catLabel = (c: string) => stripEmoji(t(`cat.${c}`));
-  const countryList = tally("country");
+  const countryList = tally("country").filter(
+    (c) => !area || areaOf(c, countries) === area,
+  );
+  const areaCount = (a: Area | null) =>
+    all.filter(
+      (j) => match(j, "obszar") && (!a || areaOf(j.country, countries) === a),
+    ).length;
   const catList = pro
     ? PRO_CATS.filter((c) => tally("category").includes(c))
     : tally("category").filter((c) => c !== "other");
@@ -388,6 +399,27 @@ export default async function PremiumPage({
             id="oferty"
             aria-label={t("premium.f.label")}
           >
+            <div
+              className="s-tabs"
+              role="list"
+              aria-label={t("site.area.label")}
+            >
+              {([null, ...AREAS] as (Area | null)[]).map((a) => {
+                const n = areaCount(a);
+                return (
+                  <a
+                    key={a ?? "all"}
+                    role="listitem"
+                    href={href({ obszar: a ?? undefined, kraj: undefined })}
+                    aria-current={area === a ? "true" : undefined}
+                    className={`s-tab${area === a ? " is-on" : ""}${!n ? " is-zero" : ""}`}
+                  >
+                    {stripEmoji(t(`site.area.${a ?? "all"}`))}
+                    <span>{n ? n : t("site.area.soon")}</span>
+                  </a>
+                );
+              })}
+            </div>
             {!pro && (
               <div
                 className="s-tabs"

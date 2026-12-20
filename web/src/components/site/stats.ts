@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PRICE_LABEL } from '@/lib/billing';
+import { areaCounts, type Area } from '@/lib/area';
 
 /** Liczby na stronę sprzedażową – wyłącznie agregaty zatwierdzonych ofert z bazy. */
 export type SiteStats = {
@@ -70,4 +71,13 @@ export async function getCategoryCounts(supabase: SupabaseClient): Promise<Categ
       no_experience: Number(r.no_experience) || 0,
     }))
     .sort((a, b) => b.offers - a.offers);
+}
+
+/** Zatwierdzone oferty w Europie i poza nią (z public_country_counts + country_settings.is_europe). */
+export async function getAreaCounts(
+  supabase: SupabaseClient,
+  known: Record<string, { is_europe?: boolean | null }>,
+): Promise<Record<Area, number>> {
+  const { data } = await supabase.rpc('public_country_counts');
+  return areaCounts((data as { country: string; offers: number | string }[] | null) ?? [], known);
 }

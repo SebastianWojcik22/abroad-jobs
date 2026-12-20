@@ -10,7 +10,7 @@ const inp = 'h-11 w-full rounded-lg border border-border bg-bg px-2 text-base te
 export default async function SettingsPage() {
   const { supabase, user, role } = await getSessionWithRole();
   const [{ data: countries }, { data: brand }] = await Promise.all([
-    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank, color').order('name_pl'),
+    supabase.from('country_settings').select('country, name_pl, flag, currency, hours_per_week, hours_assumption_note, showcase_rank, color, is_europe').order('name_pl'),
     supabase
       .from('brands')
       .select('id, slug, brand_pay_thresholds(country, monthly_pln_min, monthly_pln_target, monthly_pln_max, accommodation_bonus, meals_bonus)')
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const canEdit = role === 'owner' || role === 'editor';
   const rows = [
     ...(countries ?? []).map((c) => ({ ...c, key: c.country, label: `${c.flag} ${c.name_pl}` })),
-    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '', showcase_rank: null, color: null },
+    { key: '*', country: '*', label: t('settings.default'), hours_per_week: null, hours_assumption_note: null, currency: '', showcase_rank: null, color: null, is_europe: true },
   ];
   const def = th['*'];
 
@@ -101,6 +101,12 @@ export default async function SettingsPage() {
                         disabled={!canEdit}
                         className="h-11 w-16 cursor-pointer rounded-lg border border-border bg-bg p-1"
                       />
+                    </label>
+                  )}
+                  {c.key !== '*' && (
+                    <label className="flex items-center justify-between gap-3 text-xs text-muted">
+                      {t('settings.isEurope')}
+                      <input type="checkbox" name="is_europe" defaultChecked={c.is_europe !== false} disabled={!canEdit} className="h-6 w-6" />
                     </label>
                   )}
                   {c.hours_assumption_note && <p className="text-xs text-muted">{c.hours_assumption_note}</p>}

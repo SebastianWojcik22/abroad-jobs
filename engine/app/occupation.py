@@ -2,7 +2,8 @@
 
 Dotyczy ofert bez kwoty w ogłoszeniu i bez oficjalnego minimum, w krajach z tabelą public.wage_estimates
 (CH: BFS LSE 2024, CH-ISCO-19; NO: SSB 2025, STYRK-08; SE: SCB 2025, SSYK 2012 3-cyfrowy; NL: CBS 2025, BRC 2014;
-DE: Entgeltatlas BA 2025, KldB 2010 grupa × poziom wymagań). Claude wybiera tylko
+DE: Entgeltatlas BA 2025, KldB 2010 grupa × poziom wymagań; DK: Danmarks Statistik 2025, DISCO-08 3-cyfrowy;
+CA: Job Bank 2024–2025, NOC 2021 5-cyfrowy). Claude wybiera tylko
 grupę zawodu z zamkniętej listy kraju oferty – nigdy kwotę. Kwota pochodzi wyłącznie z tabeli urzędu statystycznego.
 
 Kontrola: dwie niezależne klasyfikacje tej samej oferty (druga z innym poleceniem i odwrotną kolejnością listy).
@@ -37,6 +38,8 @@ SYSTEM = (
     "- Lista niemiecka (kod „grupa-poziom”, np. 513-1): poziom 1 Helfer = praca prosta bez wykształcenia,\n"
     "  2 Fachkraft = wykształcenie zawodowe, 3 Spezialist = mistrz/technik/licencjat, 4 Experte = magister,\n"
     "  praca złożona. Kierownik działu to zwykle 3 albo 4 w grupie swojej dziedziny.\n"
+    "- Lista kanadyjska NOC 2021 (kod 5 cyfr, np. 65310): druga cyfra to TEER – 0 kierownik, 1 dyplom\n"
+    "  uczelni, 2–3 zawód/technik po szkole lub praktyce, 4–5 praca prosta lub krótkie przyuczenie.\n"
     "- Inne listy (np. holenderska BRC): kieruj się nazwą i opisem grupy.\n"
     "- Gdy nie da się tego jednoznacznie ustalić z tytułu i opisu (np. kilka różnych stanowisk, staż, praktyka,\n"
     "  praca dla studentów, ogłoszenie ogólne), wpisz „none”.\n"
