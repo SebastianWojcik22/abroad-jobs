@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from app.classify import place
+from app.classify import place, styrk_code
 from app.scoring import reclassify
 
 LEVEL_PL = {"none": "bez doświadczenia", "some": "z doświadczeniem", "specialist": "fachowiec"}
@@ -36,7 +36,9 @@ def audit_jobs(conn, limit_examples: int = 40) -> dict[str, Any]:
         level, cat, reqs = reclassify(j)
         tr = j.get("title_tr") or {}
         title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
-        seg, level, cat, _sub = place(j["title"], level, cat, j.get("occupation"), title_pl)
+        seg, level, cat, _sub = place(
+            j["title"], level, cat, j.get("occupation"), title_pl, styrk_code({"categoryList": j.get("styrk") or []})
+        )
         if j["review_status"] == "approved" and (seg != j.get("segment") or cat != j["category"]):
             stats[f"approved:segment {j.get('segment')}->{seg}"] += seg != j.get("segment")
             moved.append(
