@@ -89,7 +89,15 @@ def suspect_none(conn, sample: int = 15) -> dict[str, Any]:
 
     import psycopg
 
-    from app.classify import classify_segment, required_degree, required_experience, required_years, styrk_code
+    from app.classify import (
+        GENERIC_PL,
+        SIMPLE_PL,
+        classify_segment,
+        required_degree,
+        required_experience,
+        required_years,
+        styrk_code,
+    )
     from app.scoring import verified_requirements
 
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
@@ -108,9 +116,14 @@ def suspect_none(conn, sample: int = 15) -> dict[str, Any]:
         title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
         code = styrk_code({"categoryList": j.get("styrk") or []})
         signals = []
-        if code and code[0] in "0123":
+        # polski tytuł prostej pracy („Sprzątacz w administracji”, „Pracownik produkcji”) wygrywa z kodem i słowami
+        # w tytule – tak samo jak w `place` i `reclassify`, więc nie jest to luka reguł
+        plain = bool(title_pl and (SIMPLE_PL.search(title_pl.strip()) or GENERIC_PL.search(title_pl.strip())))
+        if not plain and code and code[0] in "0123":
             signals.append("kod_zawodu_0-3")
-        if classify_segment(j["title"])[0] == "pro" or (title_pl and classify_segment(title_pl)[0] == "pro"):
+        if not plain and (
+            classify_segment(j["title"])[0] == "pro" or (title_pl and classify_segment(title_pl)[0] == "pro")
+        ):
             signals.append("tytul_specjalisty")
         if required_degree(verified):
             signals.append("studia_w_wymaganiach")
