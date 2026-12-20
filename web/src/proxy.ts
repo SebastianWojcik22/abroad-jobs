@@ -35,5 +35,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|icons/|kit/|img/|site\.css|robots\.txt|sitemap\.xml).*)'],
+  // _vercel/: skrypt i zdarzenia Vercel Web Analytics (bez tego przekierowanie na /login blokuje statystyki)
+  matcher: ['/((?!_vercel/|_next/static|_next/image|favicon.ico|icon|apple-icon|icons/|kit/|img/|site\.css|robots\.txt|sitemap\.xml).*)'],
 };
