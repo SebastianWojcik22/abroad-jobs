@@ -15,6 +15,11 @@ from app.classify import classify
         ("Renholder hotell", "", {"categoryList": [{"categoryType": "STYRK08", "code": "9112"}]}, ("none", "cleaning")),
         ("Tømrer", "", {"categoryList": [{"categoryType": "STYRK08", "code": "7115"}]}, ("specialist", "construction")),
         ("Pracownik przetwórstwa rybnego", "Przeszkolimy na miejscu", None, ("none", "fish")),
+        # audyt 20.12: doktorant i policjant nie są „Bez doświadczenia”
+        ("PhD Candidate Distributed Value-stacking Flexibility", "", None, ("specialist", "other")),
+        ("Doktorand/-in Bodenchemie (w/m/d)", "", None, ("specialist", "other")),
+        ("Postdoc position in Polymer Chemistry", "", None, ("specialist", "other")),
+        ("Grunnstillinger patruljeseksjonen Bodø politistasjon", "", None, ("specialist", "other")),
         ("Kelner/kelnerka – hotel w Alpach", "", None, ("none", "hospitality")),
         ("ZBIERACZ ZAMÓWIEŃ Z EPT (M/K) – DZIAŁ AGF – LIDL", "", None, ("none", "warehouse")),
         ("Zbieracz zamówień (M/K) – Centrum dystrybucji znanych marek", "", None, ("none", "warehouse")),
