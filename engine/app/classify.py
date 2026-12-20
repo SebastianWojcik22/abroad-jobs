@@ -27,7 +27,7 @@ SPECIALIST_TITLE = RX(
     r"|monter\s+(instalacji|wind|okien|ścian|wentylac|klimatyz|maszyn|silnik|kadłub|szaf|urządzeń\s+chłodn|płytek)"
     r"|operator\s+(koparek|cnc|lasera|robota\s+spawal|pras\w*\s+krawędz|wiertnicy)|stolarz|elektromonter"
     # audyt 20.12.2026: doktoranci, naukowcy i policjanci miały „Bez doświadczenia” (wymagają dyplomu / akademii policyjnej)
-    r"|\bph\.?\s?d\b|doktorant|doktorand|doctoral|postdoc|post-doc|\bresearcher|badacz|naukowiec|\bforsker"
+    r"|\bph\.?\s?d\b|doktorant|doktorand|doctoral|postdoc|post-doc|\bresearcher|badacz|naukowiec|forsker|śledczy|sledczy|detective"
     r"|direkt[øö]r|\bdirector\b|dyrektor|\brektor\b|professor|professur|profesor|prawnik|\bjurist\b|juridisk\s+\w+r\b|\blawyer|attorney|adwokat"
     r"|policjant|funkcjonariusz\w*\s+(patrolu\s+)?policj|polizist|polizeibeamt|politibetjent|politimester|politi(medarbeider|stasjon|patrulje|distrikt)"
 )
