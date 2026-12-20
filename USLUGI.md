@@ -173,3 +173,4 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 - [x] Testowa subskrypcja TEST101 anulowana (webhook na nowej domenie działa).
 
 - Bundesagentur Jobsuche API (rest.arbeitsagentur.de): bez konta, publiczny klucz z dokumentacji API (nie jest sekretem). Źródło `bundesagentur_jobsuche`.
+- Adzuna API (developer.adzuna.com): konto deweloperskie (okres próbny tylko do oceny danych, bez publikacji). Sekrety Actions `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`. Krok `adzuna-probe` w daily.yml = raport bez zapisu. Wniosek partnerski wysłany 20.12.2026 (kontakt@).

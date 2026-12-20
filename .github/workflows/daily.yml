@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, ats-discover, ats-discover-apply, audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, ats-discover, ats-discover-apply, adzuna-probe, audit]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers i localize-country jeden kod'
@@ -84,6 +84,9 @@ jobs:
       - name: Skan stron firm z katalogu (zakładka z ofertami pracy)
         if: inputs.step == 'careers'
         run: python -m app careers --country ${{ inputs.country }} --limit 20000 --workers 10
+      - name: Próba danych Adzuna (raport w logu, nic nie zapisuje)
+        if: inputs.step == 'adzuna-probe'
+        run: python -m app adzuna-probe
       - name: Szukanie firm w publicznych ATS (tylko raport)
         if: inputs.step == 'ats-discover'
         run: python -m app ats-discover --limit 20000 --workers 10

@@ -216,6 +216,20 @@ def cmd_ats_discover(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_adzuna_probe(args: argparse.Namespace, settings: Settings) -> int:
+    from app.adzuna_probe import probe
+    from app.sources.base import SourceNotConfigured
+
+    try:
+        rows = probe(settings)
+    except SourceNotConfigured as e:
+        log.warning("%s", e)
+        return 0
+    for r in rows:
+        print(json.dumps(r, ensure_ascii=False))
+    return 0
+
+
 def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
     from app.agencies.kraz import fetch_abroad_agencies, save_agencies
     from app.sources.base import SourceNotConfigured
@@ -300,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--country", default=None, help="np. CH")
     p.add_argument("--workers", type=int, default=8)
     p.set_defaults(func=cmd_careers)
+
+    p = sub.add_parser("adzuna-probe", help="Próba danych Adzuna (raport, bez zapisu)")
+    p.set_defaults(func=cmd_adzuna_probe)
 
     p = sub.add_parser("ats-discover", help="Szuka firm w Recruitee/Greenhouse/Personio, dodaje źródła")
     p.add_argument("--limit", type=int, default=5000)
