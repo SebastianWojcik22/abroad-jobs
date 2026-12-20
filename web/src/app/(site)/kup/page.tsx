@@ -25,8 +25,8 @@ export default async function BuyPage({ searchParams }: { searchParams: Promise<
   const ready = stripeConfigured();
   const [amount, per] = PRICE_LABEL.split('/');
   const s = await getSiteStats(supabase);
-  const big = s !== null && s.with_salary >= 20;
-  const offers = big ? { n: fmtInt(s.with_salary), offers: plural(s.with_salary, t('site.num.offers')) } : null;
+  const big = s !== null && s.approved >= 20;
+  const offers = big ? { n: fmtInt(s.approved), offers: plural(s.approved, t('site.num.offers')) } : null;
   const daily = dailyBelow();
   const feature = (n: number) =>
     offers && n === 1

@@ -22,7 +22,7 @@ import {
 export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
 function copyFor(s: SiteStats | null) {
-  const offers = s && s.with_salary > 0 ? s.with_salary : 0;
+  const offers = s && s.approved > 0 ? s.approved : 0;
   return { offers, offersWord: plural(offers, t('site.num.offers')) };
 }
 
@@ -33,11 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
     .slice(0, 3)
     .map((c) => countries[c].name_pl)
     .join(', ');
-  const ok = s && s.with_salary >= 20 && names;
-  const title = ok ? t('site.title', { n: fmtInt(s.with_salary) }) : t('site.titleFallback');
+  const ok = s && s.approved >= 20 && names;
+  const title = ok ? t('site.title', { n: fmtInt(s.approved) }) : t('site.titleFallback');
   const description = ok
     ? t('site.description', {
-        n: fmtInt(s.with_salary),
+        n: fmtInt(s.approved),
         c: s.countries,
         names,
         acc: fmtInt(s.acc_included),
@@ -153,8 +153,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
       : t('site.leadFallback');
   const nums: [number, string][] = s
     ? [
-        [s.approved, 'total'],
-        [s.with_salary, 'offers'],
+        [s.approved, 'offers'],
         [s.employers, 'employers'],
         [s.countries, 'countries'],
         [s.acc_included, 'acc'],
@@ -279,9 +278,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             <p className="s-hero__lead">{lead}</p>
             {big && s && (
               <dl className="s-stats">
-                <div>
-                  <dt>{offersWord}</dt>
-                  <dd>{fmtInt(offers)}</dd>
+                <div className="s-stats__main">
+                  <dd className="s-stats__sub">
+                    {t('site.hero.split', { some: fmtInt(s.basic_some), pro: fmtInt(s.pro), total: fmtInt(offers) })}
+                  </dd>
+                  <dt>{plural(s.no_experience, t('site.hero.noexp'))}</dt>
+                  <dd>{fmtInt(s.no_experience)}</dd>
                 </div>
                 <div>
                   <dt>{plural(s.employers, t('site.num.employers'))}</dt>
