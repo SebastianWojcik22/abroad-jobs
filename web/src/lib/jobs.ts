@@ -12,6 +12,8 @@ export interface CountrySetting {
   showcase_rank?: number | null;
   /** kolor znacznika kraju na stronie (#rrggbb, z panelu) */
   color?: string | null;
+  /** obszar dla filtra „Europa / poza Europą” (z panelu) */
+  is_europe?: boolean | null;
 }
 
 export interface FxSnapshot {
@@ -38,7 +40,7 @@ export async function getCountries(
 ): Promise<Record<string, CountrySetting>> {
   const { data } = await supabase
     .from("country_settings")
-    .select("country, name_pl, flag, hours_per_week, showcase_rank, color");
+    .select("country, name_pl, flag, hours_per_week, showcase_rank, color, is_europe");
   return Object.fromEntries(
     (data ?? []).map((c) => [
       c.country,
