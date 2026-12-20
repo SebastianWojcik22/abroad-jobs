@@ -83,16 +83,16 @@ jobs:
         run: python -m app enrich --limit 200
       - name: Skan stron firm z katalogu (zakładka z ofertami pracy)
         if: inputs.step == 'careers'
-        run: python -m app careers --country ${{ inputs.country }} --limit 20000 --workers 10
+        run: python -m app careers --country ${{ inputs.country }} --limit 20000 --workers 4
       - name: Próba danych Adzuna (raport w logu, nic nie zapisuje)
         if: inputs.step == 'adzuna-probe'
         run: python -m app adzuna-probe
       - name: Szukanie firm w publicznych ATS (tylko raport)
         if: inputs.step == 'ats-discover'
-        run: python -m app ats-discover --limit 20000 --workers 10
+        run: python -m app ats-discover --limit 20000 --workers 4
       - name: Szukanie firm w publicznych ATS i dodanie jako źródła
         if: inputs.step == 'ats-discover-apply'
-        run: python -m app ats-discover --limit 20000 --workers 10 --apply
+        run: python -m app ats-discover --limit 20000 --workers 4 --apply
       - name: Katalog pracodawców z OpenStreetMap
         if: inputs.step == 'osm'
         run: |

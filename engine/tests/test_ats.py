@@ -156,3 +156,10 @@ def test_country_from_text_outside_europe():
     assert country_from_text("Sydney NSW") == "AU"
     assert country_from_text("Banff, Alberta") == "CA"
     assert country_from_text("Zürich") == "CH"
+
+
+def test_discover_license_for_every_ats():
+    """20.12.2026: zapis źródeł padł na KeyError 'teamtailor' po 80 min sondowania."""
+    from app.ats_discover import ATS_ORDER, LICENSE
+
+    assert set(ATS_ORDER) <= set(LICENSE)

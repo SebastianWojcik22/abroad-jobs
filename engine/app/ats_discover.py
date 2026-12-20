@@ -41,6 +41,10 @@ LICENSE = {
         "Publiczne ogłoszenia pracodawcy (Personio XML)",
         "https://developer.personio.de/docs/retrieving-open-job-positions",
     ),
+    "teamtailor": (
+        "Publiczne ogłoszenia pracodawcy (Teamtailor RSS stron kariery)",
+        "https://www.teamtailor.com",
+    ),
 }
 
 
