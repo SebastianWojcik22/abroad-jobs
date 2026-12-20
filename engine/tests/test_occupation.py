@@ -331,3 +331,19 @@ def test_audit_14_12_generic_title_with_trade_sounding_original_is_basic():
     assert reclassify(j)[0] == "some"
     j = job("Elektromonteur Montage und Prüfung", "Pracownik montażu i testów elektrycznych", ["Uprawnienia SEP"])
     assert reclassify(j)[0] == "specialist"
+
+
+def test_classify_accepts_german_group_level_codes():
+    """Lista DE (Entgeltatlas BA): kody „grupa-poziom” KldB 2010, np. 513-1 = Lagerwirtschaft, Helfer."""
+
+    class DeClaude(FakeClaude):
+        def create(self, **kw):
+            ids = [p["id"] for p in json.loads(kw["messages"][0]["content"])]
+            items = [{"id": i, "code": {"a": "513-1", "b": "513-9", "c": "434-4"}[i]} for i in ids]
+            block = SimpleNamespace(type="text", text=json.dumps({"items": items}))
+            return SimpleNamespace(content=[block], stop_reason="end_turn", _request_id="r", usage=None)
+
+    groups = {"513-1": "Lagerwirtschaft – Helfer", "434-4": "Softwareentwicklung – Experte"}
+    jobs = [{"id": x, "title": "t", "description": "d"} for x in "abc"]
+    out = classify(DeClaude(), jobs, groups, {}, second=False)
+    assert out == {"a": "513-1", "c": "434-4"}  # 513-9 spoza listy odrzucony

@@ -1,7 +1,8 @@
 """Grupa zawodów oferty bez stawki – do szacunku z oficjalnej statystyki płac (python -m app occupation).
 
 Dotyczy ofert bez kwoty w ogłoszeniu i bez oficjalnego minimum, w krajach z tabelą public.wage_estimates
-(CH: BFS LSE 2024, CH-ISCO-19; NO: SSB 2025, STYRK-08; SE: SCB 2025, SSYK 2012 3-cyfrowy). Claude wybiera tylko
+(CH: BFS LSE 2024, CH-ISCO-19; NO: SSB 2025, STYRK-08; SE: SCB 2025, SSYK 2012 3-cyfrowy; NL: CBS 2025, BRC 2014;
+DE: Entgeltatlas BA 2025, KldB 2010 grupa × poziom wymagań). Claude wybiera tylko
 grupę zawodu z zamkniętej listy kraju oferty – nigdy kwotę. Kwota pochodzi wyłącznie z tabeli urzędu statystycznego.
 
 Kontrola: dwie niezależne klasyfikacje tej samej oferty (druga z innym poleceniem i odwrotną kolejnością listy).
@@ -30,9 +31,13 @@ SYSTEM = (
     "zawodów kraju oferty).\n"
     "Zasady:\n"
     "- Wybierz grupę, która opisuje to stanowisko (co ta osoba będzie robić), nie branżę firmy.\n"
-    "- Pierwsza cyfra kodu: kierownik / szef / Leiter / Manager / chef / leder = 1; specjalista z dyplomem = 2;\n"
-    "  technik, fachowiec biurowy = 3; praca fizyczna z zawodem = 7; operator maszyn, kierowca = 8;\n"
-    "  praca prosta, pomocnik, sprzątanie = 9.\n"
+    "- Listy ISCO (kody liczbowe 2–3 cyfry, np. 25, 932), pierwsza cyfra: kierownik / szef / Leiter / Manager /\n"
+    "  chef / leder = 1; specjalista z dyplomem = 2; technik, fachowiec biurowy = 3; praca fizyczna z zawodem = 7;\n"
+    "  operator maszyn, kierowca = 8; praca prosta, pomocnik, sprzątanie = 9.\n"
+    "- Lista niemiecka (kod „grupa-poziom”, np. 513-1): poziom 1 Helfer = praca prosta bez wykształcenia,\n"
+    "  2 Fachkraft = wykształcenie zawodowe, 3 Spezialist = mistrz/technik/licencjat, 4 Experte = magister,\n"
+    "  praca złożona. Kierownik działu to zwykle 3 albo 4 w grupie swojej dziedziny.\n"
+    "- Inne listy (np. holenderska BRC): kieruj się nazwą i opisem grupy.\n"
     "- Gdy nie da się tego jednoznacznie ustalić z tytułu i opisu (np. kilka różnych stanowisk, staż, praktyka,\n"
     "  praca dla studentów, ogłoszenie ogólne), wpisz „none”.\n"
     "- Zwróć dla każdej oferty: id i code (kod z listy albo „none”). Nic poza tym."
