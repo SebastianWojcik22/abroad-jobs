@@ -169,7 +169,38 @@ NICE_OR_NOT = RX(
     r"mile widzian|atut|\bplus\b|dodatkow\w* (atut|plus)|nie jest wymagan|niewymagan|nie wymagamy|bez (potrzeby|konieczno)"
     r"|fordel|[øo]nskelig|ikke (et )?krav|meriterande|[äa]r ett plus|inget krav|von vorteil|w[üu]nschenswert|nicht (erforderlich|notwendig)"
     r"|pre\b|pr[ée]f[ée]r|is een pr|niet vereist|nice to have|is a plus|not required|an advantage|advantageous"
+    # audyt 20.12 (3): inne sformułowania „nie jest warunkiem” w językach źródeł
+    r"|\bgerne?\b|idealerweise|\bideally\b|\bhelst\b|g[äa]rna|bij voorkeur|souhait|id[ée]alement|appr[ée]ci"
+    r"|\basset\b|beneficial|desirable|\bpreferred\b|positivt|vorteilhaft|hilfreich|nicht zwingend"
+    r"|kein muss|ikke n[øo]dvendig|ikke p[åa]krevd|ingen krav|inte n[öo]dv[äa]ndig|beh[öo]vs inte|not necessary"
+    r"|is niet nodig|niet noodzakelijk|pas n[ée]cessaire|pas exig|pluspunkt"
 )
+# Nagłówek bloku „to nie wymóg”: wszystkie linie pod nim są opcjonalne (audyt 20.12 (3): „Meriterande:” + lista)
+OPTIONAL_HEAD = RX(
+    r"^\W*(meriterande|[øo]nskelig|[øo]nsket|dine fordeler|fordel|von vorteil|w[üu]nschenswert|nice to have|bonus"
+    r"|pluspunkte|idealerweise|gerne gesehen|mile widziane|atuty|pr[ée]f[ée]r|souhait|bij voorkeur"
+    r"|is a plus|a plus|preferred|desirable|beneficial|it is an advantage|ett plus|f[öo]rdel|[öo]nskv[äa]rt)"
+)
+
+
+def mark_optional_blocks(text: str) -> str:
+    """Linie pod nagłówkiem typu „Meriterande:” / „Von Vorteil:” dostają znacznik „mile widziane”,
+    żeby nie liczyły się jako wymóg."""
+    out: list[str] = []
+    optional = False
+    for ln in text.splitlines():
+        stripped = ln.strip()
+        is_head = bool(stripped) and len(stripped) <= 70 and (stripped.endswith(":") or not stripped.endswith("."))
+        if is_head and OPTIONAL_HEAD.search(stripped) and len(stripped.split()) <= 8:
+            optional = True
+            out.append(ln)
+            continue
+        if not stripped or REQ_START.search(ln) or SECTION_END.search(ln):
+            optional = False
+        out.append(f"{ln} (mile widziane)" if optional and stripped else ln)
+    return "\n".join(out)
+
+
 AGE = RX(
     r"(alder|[åa]lder|alter|wiek|age|fylt|fyllt|ukończon)\w*[^\n]{0,25}$|\b(år gammel|år och|jahre alt|lat\b.{0,10}wiek)"
 )
@@ -187,7 +218,7 @@ def _required(rx: re.Pattern[str], text: str) -> bool:
 
 
 def extract(title: str, description: str | None) -> Requirements:
-    req = requirements_text(description)
+    req = mark_optional_blocks(requirements_text(description))
     full = f"{title}\n{req}"
     r = Requirements(no_experience=bool(NO_EXPERIENCE.search(f"{title}\n{description or ''}")))
 

@@ -344,6 +344,14 @@ def _first(rules: list[tuple[str, re.Pattern[str]]], *texts: str) -> str | None:
     return None
 
 
+# tytuł sam mówi, że szukają doświadczonej osoby („Erfaren städare”, „Servitør med erfaring”, „Experienced movers”)
+EXPERIENCED_TITLE = re.compile(
+    r"\b(erfaren|erfahren\w*|experienced|ervaren|exp[ée]riment[ée]\w*|confirm[ée]\w*|doświadczon\w*"
+    r"|(med|mit)\s+(erfaring|erfarenhet|erfahrung)|avec\s+exp[ée]rience|met\s+ervaring)\b",
+    re.I,
+)
+
+
 def classify_full(
     title: str, description: str | None, payload: dict[str, Any] | None = None, title_pl: str | None = None
 ) -> tuple[str, str, list[str]]:
@@ -400,6 +408,8 @@ def classify_full(
             STRONG_NO_EXP.search(description or "") or simple_evidence(title, title_pl, codes[0] if codes else None)
         )
         level = "none" if (proven and not req.experience) else "some"
+    if level == "none" and EXPERIENCED_TITLE.search(title):
+        level = "some"  # „Erfaren hemstädare” to oferta z doświadczeniem, nawet gdy opis mówi o przyuczeniu
     if level == "specialist" and not by_title:
         cat = "other"  # fachowiec: branża z obowiązków bywa przypadkowa („Stolarz” -> opieka); audyt 14.12
     return level, cat, req.labels
