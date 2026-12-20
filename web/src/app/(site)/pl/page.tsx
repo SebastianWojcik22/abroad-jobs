@@ -279,7 +279,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
             {big && s && (
               <dl className="s-stats">
                 <div>
-                  <dt>{offersWord}</dt>
+                  <dt>{offersWord} ze stawką w zł</dt>
                   <dd>{fmtInt(offers)}</dd>
                 </div>
                 <div>
