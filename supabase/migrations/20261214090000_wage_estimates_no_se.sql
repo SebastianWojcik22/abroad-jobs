@@ -7,7 +7,7 @@
 -- Region '' = cały kraj (SSB i SCB nie podają centyli według regionu i zawodu razem).
 
 -- Źródło do dopisku na karcie („wg …”), edytowalne w bazie.
-alter table public.wage_estimates add column source_label text not null default '';
+alter table public.wage_estimates add column if not exists source_label text not null default '';
 update public.wage_estimates set source_label = 'urzędu statystycznego Szwajcarii (BFS, 2024), w regionie oferty'
   where country = 'CH';
 
