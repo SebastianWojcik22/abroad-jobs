@@ -20,7 +20,7 @@ from typing import Any
 from app.countries import title_country_mismatch
 from app.fx.convert import to_monthly
 from app.lang import needs_translation, pl_title, title_issues, untranslated_head
-from app.localize import content_for, content_status, draft_issues
+from app.localize import NO_AI, ai_scope, content_for, content_status, draft_issues
 from app.sources.text import benefit_context, fix_broken_numbers, parse_salary, plausible_salary, scrub_contacts
 
 QUOTE_MAX = 220
@@ -326,7 +326,8 @@ def check_job(job: dict[str, Any], ctx: CheckContext) -> list[str]:
         fails.append("country_unsupported")
     if title_country_mismatch(title, country) or title_country_mismatch(pl_title(job), country):
         fails.append("country_mismatch")
-    if ctx.require_content:
+    # specjalista bez sygnału prostej pracy: bez opisu AI (20.12.2026), karta z naszych pól
+    if ctx.require_content and ai_scope(job) != NO_AI:
         st = content_status(job)
         if st == "missing":
             fails.append("no_pl_content")

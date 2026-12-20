@@ -136,6 +136,12 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Niska stawka: decyzja właściciela – „nie odrzucajmy od razu, oznaczajmy do ręcznej weryfikacji”, bo oferta może mieć inne zalety. Próg = „min.” kraju w Ustawieniach (`brand_pay_thresholds.monthly_pln_min`, kraj albo `*`). Poniżej progu oferta czeka w „Do przejrzenia” (`pay_low`). Zatwierdzenie ręczne zostaje (automat nie zmienia statusów ręcznych).
 - **Wrócić, jeśli:** właściciel ustali inną regułę (np. próg osobno dla netto i brutto albo wyjątki za zakwaterowanie).
 
+### D21. AI tylko dla ofert zgodnych z celem strony (20.12.2026)
+- Decyzja właściciela: pieniądze na AI wydajemy tylko na oferty dla zwykłej osoby bez doświadczenia albo z minimalnymi umiejętnościami. Specjalistyczne mogą być na stronie w zakładce „Specjalistyczne”, ale bez rozbudowanych opisów.
+- Zakres AI (`localize.ai_scope`): pełny opis = prosta praca bez doświadczenia; same wymagania = prosta praca z doświadczeniem, specjalista w fachu (kategoria `trades`: sprzedawca, kierowca, kucharz, elektryk) albo specjalista z sygnałem prostej pracy w treści (`SIMPLE_SIGNS`: „bez doświadczenia”, „keine Erfahrung”, „Quereinsteiger”, „sesong”, „Helfer”, „packhouse”…); pozostali specjaliści (lekarz, pielęgniarka, inżynier, kierownik, IT, biuro) – bez opisu i bez szacunku płacy (`occupation`), karta z naszych pól. Nic nie jest usuwane.
+- Symulacja na 7 dniach (5 183 oferty): pełny opis 1 072, same wymagania 1 723, bez AI 2 388. Próbka 80 ofert „bez AI”: same zawody specjalistyczne i kierownicze. Koszt opisów i szacunków niższy o ok. 45%.
+- Powrót: `AI_SCOPE = False` w `app/localize.py`.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

@@ -114,7 +114,6 @@ Start People
 Yacht
 Brunel
 Autobahn Tank
-Aramark
 Compass Group
 Sodexo
 Eurest
@@ -664,3 +663,16 @@ Elkem Iceland
 Alcoa Fjarðaál
 Rio Tinto Iceland
 Norðurál
+# --- AU / NZ / CA (20.12.2026, firmy z najw. liczbą prostych ofert; większość ma Workday/PageUp – jeszcze nieobsługiwane)
+Costa Group
+Zespri
+Silver Fern Farms
+Fulton Hogan
+Downer Group
+Tourism Holdings
+Maple Leaf Foods
+Village Farms International
+Sandman Hotel Group
+COBS Bread
+Farm Boy
+Bison Transport
