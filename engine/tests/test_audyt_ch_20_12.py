@@ -79,3 +79,35 @@ def test_simple_jobs_stay_basic(title):
     level, cat, _ = classify_full(title, "Keine Erfahrung nötig, wir bilden Sie ein.")
     seg, _, _, _ = place(title, level, cat)
     assert seg == "basic"
+
+
+def test_optional_block_headings_are_not_requirements():
+    from app.requirements import extract
+
+    desc = (
+        "Krav:\n- Du er over 18 år\n\nMeriterande:\n- Erfarenhet av städning\n- Truckkort\n\nVi erbjuder:\n- Fast lön"
+    )
+    assert not extract("Städare", desc).experience
+    assert extract("Städare", "Krav:\n- Erfarenhet av städning\n").experience
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Erfahrung in der Gastronomie ist gerne gesehen",
+        "Idealerweise Erfahrung als Kassierer",
+        "Helst erfaring fra renhold",
+        "Bij voorkeur ervaring in de horeca",
+        "Ervaring als schoonmaker is niet nodig",
+    ],
+)
+def test_other_optional_phrasings(line):
+    from app.requirements import extract
+
+    assert not extract("Mitarbeiter", f"Anforderungen:\n{line}\n").experience
+
+
+@pytest.mark.parametrize("title", ["Erfaren hemstädare", "Servitør med erfaring", "Experienced movers wanted!"])
+def test_experienced_title_is_not_none(title):
+    level, _, _ = classify_full(title, "Ingen tidigare erfarenhet krävs, vi lär upp dig.")
+    assert level != "none"
