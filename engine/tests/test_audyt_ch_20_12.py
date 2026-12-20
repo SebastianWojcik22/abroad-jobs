@@ -111,3 +111,42 @@ def test_other_optional_phrasings(line):
 def test_experienced_title_is_not_none(title):
     level, _, _ = classify_full(title, "Ingen tidigare erfarenhet krävs, vi lär upp dig.")
     assert level != "none"
+
+
+def _job(desc, pl_requirements):
+    return {
+        "title": "Truckförare | Heltid",
+        "description": desc,
+        "styrk": [],
+        "title_tr": {"pl": "Kierowca wózka widłowego", "src": "Truckförare | Heltid"},
+        "content_tr": {"pl": {"check": {"ok": True}, "sections": [{"k": "requirements", "items": pl_requirements}]}},
+    }
+
+
+def test_foreign_required_experience_beats_polish_summary_that_dropped_it():
+    from app.scoring import reclassify
+
+    desc = "Vem söker vi?\nDu har tidigare erfarenhet av truckkörning och känner dig trygg.\nKrav:\nTruckkort A1-A4\n"
+    assert reclassify(_job(desc, ["Uprawnienia na wózek A1-A4"]))[0] == "some"
+
+
+def test_foreign_optional_experience_stays_none():
+    from app.scoring import reclassify
+
+    desc = "Krav:\nTruckkort A1-A4\nMeriterande:\n- Erfarenhet av truckkörning\n"
+    assert reclassify(_job(desc, ["Uprawnienia na wózek A1-A4"]))[0] == "none"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Je hebt, bij voorkeur, al enige ervaring met SAP-processen",
+        "Du behöver inte ha tidigare erfarenhet, det viktigaste är att du är arbetsvillig",
+        "Har du tidigare erfarenhet av hemstädning? Har du passion?",
+        "Har du erfaring innen renhold eller er lærevillig ta kontakt",
+    ],
+)
+def test_have_experience_false_positives(line):
+    from app.requirements import extract
+
+    assert not extract("Städare", f"Vem söker vi?\n{line}\n").experience
