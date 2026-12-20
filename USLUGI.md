@@ -171,3 +171,5 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 - [x] Stripe: potwierdzenia udanych płatności i zwrotów włączone.
 - [x] Test zakupu kuponem 100% (zakup bez logowania → automatyczne odblokowanie) – działa.
 - [x] Testowa subskrypcja TEST101 anulowana (webhook na nowej domenie działa).
+
+- Bundesagentur Jobsuche API (rest.arbeitsagentur.de): bez konta, publiczny klucz z dokumentacji API (nie jest sekretem). Źródło `bundesagentur_jobsuche`.
