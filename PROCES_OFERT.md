@@ -74,6 +74,7 @@ Oferta trafia na stronę tylko wtedy, gdy **wszystkie** warunki są spełnione:
 | 8 | Waluta = waluta kraju albo EUR (np. nie PLN w Holandii) | `currency_odd` |
 | 8a | Kraj pracy jest wśród obsługiwanych krajów (Ustawienia). NAV podaje kraj pracy w ogłoszeniu – oferta z pracą na Cyprze nie jest „Norwegią” | `country_unsupported` |
 | 8b | Tytuł nie wskazuje innego kraju niż kraj oferty (np. „… \| Cyprus” przy Norwegii, „na Islandii” przy Norwegii) | `country_mismatch` |
+| 8c | To nie praktyka, nauka zawodu (Lehrstelle, apprendistato), praca dyplomowa, służba cywilna (Zivildienst) ani oferta tylko dla osób z rentą IV; AI takich ofert nie opisuje | `not_adult_job` |
 | 9 | Da się przeliczyć na złotówki | `no_pln` |
 | 10 | Jest tytuł | `no_title` |
 | 11 | Tytuł po polsku | `no_pl_title` |
@@ -159,3 +160,4 @@ Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Ho
 
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
+- **Audyt CH (20.12.2026, drugi)**: na „Bez doświadczenia” w CH trafiały: praktyki i nauka zawodu (Lidl, QUALIPET), prace magisterskie (Eawag), Zivildienst i oferty dla osób z rentą IV (nie dla cudzoziemców), fachowcy z dyplomem (murarz, stolarz, FaGe, kucharz EFZ/CFC/HF), naukowcy i kadra („Scientist”, „VP of Design”, „Lead”), nauczyciele zastępczy. Reguły: kod `not_adult_job` (oferta zostaje w „oczekuje”, bez opisu AI), `ch_qualified` (EFZ/CFC/HF/FH/Fachperson = fachowiec; EBA/AFP/asystent = z doświadczeniem), niemieckie i francuskie nazwy fachowców w `SPECIALIST_TITLE` (z wyjątkiem pomocników: Hilfs-, -helfer, aide), nowe słowa w sekcji „Specjaliści” (nauka, zdrowie, kierownicy, tłumacze). Testy: `engine/tests/test_audyt_ch_20_12.py`.
