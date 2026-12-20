@@ -27,7 +27,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.classify import DROP_TITLE
+from app.classify import DROP_TITLE, classify_segment
 from app.config import Settings
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.http import PoliteClient
@@ -186,6 +186,8 @@ class AtsSource(Source):
         if self.countries and country not in self.countries:
             return False
         if EXCLUDE_TITLE.search(title):
+            return False
+        if self.config.get("only_basic") and classify_segment(title)[0] == "pro":
             return False
         return not (self._extra_exclude and self._extra_exclude.search(title))
 

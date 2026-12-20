@@ -106,3 +106,12 @@ def test_salary_must_belong_to_job_country():
     assert salary_for_country("Praca z Polski do Holandii, stawka 15 EUR/h brutto", "NL").min == 15
     assert not title_fits_country("People Technology Analyst | Spain", "DE")
     assert title_fits_country("Kellner (m/w/d) Zürich", "CH")
+
+
+def test_discover_slug_guesses_and_same_company():
+    from app.ats_discover import same_company, slug_guesses
+
+    assert slug_guesses("Leonardo Hotels GmbH", "https://www.leonardo-hotels.com/x")[0] == "leonardo-hotels"
+    assert "leonardohotels" in slug_guesses("Leonardo Hotels GmbH")
+    assert same_company("Leonardo Hotels", {"Leonardo Hotels NL"})
+    assert not same_company("Obi", {"Oxygen Business Intelligence"})
