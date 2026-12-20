@@ -306,6 +306,8 @@ STRONG_NO_EXP = re.compile(
 # polskie tytuły agencji prostych prac, których SIMPLE_TITLE (obce słowa) nie zna
 SIMPLE_PL_EXTRA = RX(
     r"w[óo]zk\w*\s+(widłow|wysokiego|magazyn)|komisjon|ogrodze|kamienioł|osoba\s+do\s+prac|prac\w*\s+na\s+(chłodni|hali)"
+    r"|^pomoc\s+(w|przy)\b|\bhost(essa)?\b|^personel\b|barman|sadzarz|składacz"
+    r"|opiekun\w*\s+(zwierz|cieląt|świń|trzody|koni|krów|owiec)"
 )
 
 
