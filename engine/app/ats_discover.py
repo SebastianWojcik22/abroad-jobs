@@ -23,6 +23,7 @@ from app.sources.ats import country_from_text
 
 log = logging.getLogger(__name__)
 SEED = Path(__file__).parent / "data" / "ats_seed_names.txt"
+ATS_ORDER = ("recruitee", "greenhouse", "personio", "teamtailor")
 TARGET = ["CH", "DE", "AT", "NL", "BE", "NO", "SE", "DK", "FI", "IS", "IE", "LU"]
 LEGAL = re.compile(
     r"\b(gmbh|ag|sa|sarl|ltd|bv|b\.v\.|as|ab|aps|oy|ehf|inc|co|kg|ug|se|nv|srl|sagl|group|gruppe)\b", re.I
@@ -82,6 +83,17 @@ def _probe(client: httpx.Client, ats: str, slug: str) -> dict[str, Any] | None:
             cs = {c for j in jobs if (c := country_from_text((j.get("location") or {}).get("name")))}
             names = {j.get("company_name") or "" for j in jobs}
             return {"count": len(jobs), "countries": cs, "titles": [j.get("title") or "" for j in jobs], "names": names}
+        if ats == "teamtailor":
+            r = client.get(f"https://{slug}.teamtailor.com/jobs.rss")
+            if r.status_code != 200 or not r.text.lstrip().startswith("<"):
+                return None
+            root = ET.fromstring(r.text)
+            items = list(root.iter("item"))
+            ns = "{https://teamtailor.com/locations}"
+            cs = {c for i in items for loc in i.iter(f"{ns}country") if (c := country_from_text(loc.text))}
+            title = root.findtext("channel/title") or ""
+            return {"count": len(items), "countries": cs, "titles": [i.findtext("title") or "" for i in items],
+                    "names": {title}}  # fmt: skip
         r = client.get(f"https://{slug}.jobs.personio.de/xml")
         if r.status_code != 200 or not r.text.lstrip().startswith("<"):
             return None
@@ -116,13 +128,31 @@ def candidate_names(conn: psycopg.Connection, limit: int) -> list[tuple[str | No
             (limit,),
         )
         out += list(cur.fetchall())
+        # slugi z linków w ofertach, które już mamy (np. NAV/JobTech kierują na strony kariery w Teamtailor)
+        cur.execute(
+            r"""select distinct ats || ':' || slug from (
+                  select 'teamtailor' ats, (regexp_matches(t, '([a-z0-9-]+)\.teamtailor\.com', 'g'))[1] slug from j
+                  union all select 'recruitee', (regexp_matches(t, '([a-z0-9-]+)\.recruitee\.com', 'g'))[1] from j
+                  union all select 'personio', (regexp_matches(t, '([a-z0-9-]+)\.jobs\.personio\.de', 'g'))[1] from j
+                  union all select 'greenhouse', (regexp_matches(t, 'greenhouse\.io/([a-z0-9-]+)', 'g'))[1] from j
+               ) x where slug not in ('www', 'app', 'career', 'boards', 'job-boards', 'embed')""".replace(
+                "from j",
+                "from (select coalesce(apply_url,'')||' '||coalesce(job_url,'')||' '||coalesce(description,'') t"
+                " from public.jobs) j",
+            )
+        )
+        out += [(r[0], None) for r in cur.fetchall()]
     return out
 
 
 def discover(conn: psycopg.Connection, settings: Settings, limit: int = 5000, workers: int = 8) -> list[dict[str, Any]]:
     seen: set[str] = set()
     cands: list[tuple[str, str]] = []
+    explicit: list[tuple[str, str]] = []
     for name, site in candidate_names(conn, limit):
+        if name and re.fullmatch(r"(recruitee|greenhouse|personio|teamtailor):[a-z0-9-]+", name):
+            explicit.append(tuple(name.split(":", 1)))  # type: ignore[arg-type]
+            continue
         for g in slug_guesses(name, site):
             if g not in seen:
                 seen.add(g)
@@ -132,13 +162,19 @@ def discover(conn: psycopg.Connection, settings: Settings, limit: int = 5000, wo
         slug, name = item
         res = []
         with httpx.Client(timeout=12, headers={"User-Agent": settings.user_agent}, follow_redirects=True) as c:
-            for ats in ("recruitee", "greenhouse", "personio"):
+            for ats in ATS_ORDER:
                 p = _probe(c, ats, slug)
                 if p and p["count"] and same_company(name, p.pop("names", set())):
                     res.append({"ats": ats, "slug": slug, "name": name, **p})
         return res
 
     found: list[dict[str, Any]] = []
+    with httpx.Client(timeout=12, headers={"User-Agent": settings.user_agent}, follow_redirects=True) as c:
+        for ats, slug in explicit:  # slug podany wprost (np. z linków w ofertach) – bez sprawdzania nazwy
+            p = _probe(c, ats, slug)
+            if p and p["count"]:
+                p.pop("names", None)
+                found.append({"ats": ats, "slug": slug, "name": slug, **p})
     with ThreadPoolExecutor(workers) as ex:
         for i, res in enumerate(ex.map(work, cands), 1):
             found += res

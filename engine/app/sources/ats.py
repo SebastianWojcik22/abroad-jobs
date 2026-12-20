@@ -405,3 +405,66 @@ class PersonioSource(AtsSource):
             published=d.get("createdAt"),
             contract=f"{d.get('employmentType') or ''} {d.get('schedule') or ''}",
         )
+
+
+TT_NS = "{https://teamtailor.com/locations}"
+
+
+@register
+class TeamtailorSource(AtsSource):
+    """Teamtailor (popularny w Skandynawii i Beneluksie): publiczny kanał RSS strony kariery `/jobs.rss`.
+
+    robots.txt stron Teamtailor zakazuje tylko `/app/` (sprawdzone 2026-12-20). Kraj z `tt:country`.
+    """
+
+    kind = "teamtailor"
+
+    def fetch(self) -> list[RawJob]:
+        host = self.config.get("host") or f"{self.company}.teamtailor.com"
+        root = ET.fromstring(self._http().get(f"https://{host}/jobs.rss").text)
+        out = []
+        for it in root.iter("item"):
+            locs = [
+                {"city": (loc.findtext(f"{TT_NS}city") or "").strip(), "country": loc.findtext(f"{TT_NS}country") or ""}
+                for loc in it.iter(f"{TT_NS}location")
+            ]
+            country = next((c for loc in locs if (c := country_from_text(loc["country"]))), None)
+            country = country or (self.config.get("country") or "").upper() or None
+            title = (it.findtext("title") or "").strip()
+            if not self.wanted(title, country):
+                continue
+            d = {
+                "guid": it.findtext("guid"),
+                "title": title,
+                "description": it.findtext("description") or "",
+                "link": it.findtext("link"),
+                "pubDate": it.findtext("pubDate"),
+                "city": next((loc["city"] for loc in locs if loc["city"]), None),
+                "_country": country,
+            }
+            out.append(RawJob(source_slug=self.slug, external_id=d["guid"] or d["link"], url=d["link"], payload=d,
+                              hash_fields=["guid", "title", "description"]))  # fmt: skip
+        out = out[: int(self.config.get("max_jobs", 400))]
+        log.info("Teamtailor %s: %d ofert", self.company, len(out))
+        return out
+
+    def normalize(self, raw: RawJob) -> NormalizedJob | None:
+        d = raw.payload
+        pub = None
+        try:
+            from email.utils import parsedate_to_datetime
+
+            pub = parsedate_to_datetime(d["pubDate"]).isoformat() if d.get("pubDate") else None
+        except (TypeError, ValueError):
+            pub = None
+        return self.build(
+            raw,
+            title=d.get("title") or "",
+            description_html=d.get("description"),
+            employer=self.config.get("employer"),
+            country=d.get("_country") or "",
+            city=d.get("city"),
+            url=d.get("link") or "",
+            published=pub,
+            deadline=None,
+        )
