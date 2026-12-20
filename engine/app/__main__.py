@@ -72,6 +72,7 @@ def cmd_audit(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
+    from app.audit import suspect_none
     from app.db import connect
     from app.review import review_jobs
     from app.scoring import score_jobs
@@ -83,8 +84,16 @@ def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
             # klasyfikacją (skan 19.12.2026: kierownik i dyrektor w „Bez doświadczenia”)
             log.info("Przeliczono klasyfikację %d ofert przed kontrolą", score_jobs(conn))
         res = review_jobs(conn, apply=not args.dry_run)
-    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:40]},
-                     ensure_ascii=False, indent=1))  # fmt: skip
+        # stały test sensu etykiety „Bez doświadczenia” (bez AI): po przeliczeniu powinno być 0 podejrzanych
+        suspects = suspect_none(conn)
+    if suspects["suspects"]:
+        log.warning(
+            "Podejrzane „Bez doświadczenia”: %d (w tym na stronie: %d)",
+            suspects["suspects"],
+            suspects["suspects_approved"],
+        )
+    print(json.dumps({"dry_run": args.dry_run, **res.stats(), "demoted_examples": res.items[:40],
+                      "suspect_none": suspects}, ensure_ascii=False, indent=1))  # fmt: skip
     return 0
 
 

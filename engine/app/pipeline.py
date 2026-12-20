@@ -13,7 +13,7 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.classify import classify_full, place
+from app.classify import classify_full, place, styrk_code
 from app.sources import registry
 from app.sources.base import NormalizedJob, RawJob, Source, make_dedup_hash
 from app.sources.text import clean_description, scrub_contacts
@@ -100,7 +100,7 @@ def upsert_job(cur: psycopg.Cursor, source_id: str, raw_id: str, raw: RawJob, jo
     data["requirements"] = data.get("requirements") or reqs
     # specjaliści (IT, biuro…) i fachowcy (spawacz, elektryk…) -> zakładka „Specjalistyczne”
     data["segment"], data["experience_level"], data["category"], data["subcategory"] = place(
-        job.title, data["experience_level"], data["category"]
+        job.title, data["experience_level"], data["category"], isco=styrk_code(raw.payload)
     )
     values = [Jsonb(data[c]) if c == "languages_required" and data[c] is not None else data[c] for c in JOB_COLUMNS]
     cols = ", ".join(JOB_COLUMNS)

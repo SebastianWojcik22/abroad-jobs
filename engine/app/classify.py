@@ -55,6 +55,13 @@ SIMPLE_TITLE = RX(
     r"|aide[\s-]+(de\s+)?cuisine|servicemitarbeit|mitarbeiter\w*\s+(im\s+)?(service|küche|reinigung|lager|logistik|produktion)"
     r"|food\s+runner|dishwasher|kitchen\s+porter|frühstück|breakfast|verpackung|emballage|logistiekmedewerker"
     r"|magazijnmedewerker|inpakker|heftruck"
+    # audyt 20.12 (2): proste prace w sklepie, gastronomii, turystyce i sezonie, których brakowało na liście
+    r"|verkäufer|verkaeufer|butiksbiträd|butikkmedarbeid|selger\b|kassamedarb|kassier|kassamitarb|servitør|servitris|kelner"
+    r"|waiter|waitress|barista|bezorger|\bcrew\b|pizza\s*baker|köksbiträd|kjøkkenhjelp|heisvert|skiliftvert|lift\s+operator"
+    r"|vaktmester|bakerassistent|sommarjobb|sommerjobb|sommervikar|ferievikar|sommarvikarie|vikar\b|ringevikar"
+    r"|service\s+crew|zusteller|paketzusteller|kurier|courier|delivery\s+driver|erntehelfer|saisonarbeit|saisonnier"
+    r"|dyrepasser|stallmedarbeid|stalljente|folder\b|assistent\s+(i|på)\s+(butikk|barnehage)|barnehageassistent"
+    r"|recepcjonist|receptionist|rezeptionist"
 )
 
 CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
@@ -105,6 +112,12 @@ def _styrk(payload: dict[str, Any] | None) -> list[str]:
     return [
         str(c.get("code")) for c in cats if isinstance(c, dict) and c.get("categoryType") == "STYRK08" and c.get("code")
     ]
+
+
+def styrk_code(payload: dict[str, Any] | None) -> str | None:
+    """Pierwszy kod zawodu STYRK-08/ISCO z ogłoszenia (NAV, JobTech) – oficjalny sygnał, czym jest praca."""
+    codes = _styrk(payload)
+    return codes[0] if codes else None
 
 
 # Zawody rozpoznawane po tytule PRZED ogólnymi kategoriami (np. "Monter wind towarowych" to nie magazyn).
@@ -221,6 +234,52 @@ def required_years(requirements: list[str] | None) -> float:
     return best
 
 
+_DEGREE_PL = RX(
+    r"wykształceni\w*\s+wyższ|studia\s+(wyższe|magister|licencjack|inżynierski)|wyższe\s+(wykształcenie|studia)"
+    r"|\bmagister|\blicencjat|tytuł\s+(magistra|inżyniera)|dyplom\w*\s+(ukończenia\s+studiów|uczelni|uniwersytet)|\bmba\b"
+)
+
+
+def required_degree(requirements: list[str] | None) -> bool:
+    """Czy sprawdzone polskie wymagania żądają studiów wyższych jako warunku (audyt 20.12 (2))."""
+    return any(_DEGREE_PL.search(r) and not _OPTIONAL.search(r) for r in (requirements or []))
+
+
+# Praca z klientem w kraju z własnym językiem: ogłoszenia urzędów rzadko piszą o języku, bo to oczywiste.
+LOCAL_LANG = {
+    "NO": "norweski",
+    "SE": "szwedzki",
+    "DK": "duński",
+    "DE": "niemiecki",
+    "AT": "niemiecki",
+    "NL": "niderlandzki",
+    "IS": "islandzki",
+}
+CLIENT_FACING = re.compile(
+    r"kelner|kelnerk|waiter|waitress|servit|servere|servitør|servitris|kasjer|kasserer|kassamedarb|kassier|kassa\b|sprzedawc|sprzedaż"
+    r"|selger|butikk|butiks|verkäufer|verkauf|verkoop|recepcj|receptionist|reception|rezeption|obsług\w*\s+klient"
+    r"|kundeservice|kundtjänst|kundendienst|klantenservice|kundebehandl|baristą|barista|bartender|barmedarb|bar\b"
+    r"|opiekun|opiekunk|pielęgni|helsefag|omsorg|pleie|pflege|vård|undersköterska|zorg|care\s+(worker|assistant)"
+    r"|telefon|call\s*center|callcenter|order\s+taker|przyjmowani\w*\s+zamówień|nauczyciel|asystent\s+uczni|barnehage|förskol"
+    r"|taxi|taksówk|kurier\w*\s+rowerow|hotel\w*\s+(recepc|pracownik)|gjest|guest|concierge|sjåfør\s+(buss|drosje)|bussjåfør",
+    re.I,
+)
+
+
+def implied_language(country: str | None, title: str, title_pl: str | None, langs: list[str]) -> str | None:
+    """Język kraju, którego ogłoszenie nie wymienia, a praca z klientem go wymaga (kelner w Oslo, opiekun w Szwecji).
+
+    Wynik to wnioskowanie z rodzaju pracy i kraju, nie cytat z ogłoszenia – na karcie oznaczamy go jako „prawdopodobnie”.
+    CH i BE pomijamy: kilka języków urzędowych, region w danych nie wystarcza do pewnego wyboru.
+    """
+    lang = LOCAL_LANG.get((country or "").upper())
+    if not lang or lang in langs:
+        return None
+    if not CLIENT_FACING.search(f"{title_pl or ''} {title or ''}"):
+        return None
+    return lang
+
+
 SENIOR_YEARS = 5  # od tylu lat wymaganego doświadczenia oferta jest dla fachowców (audyt 14.12)
 
 
@@ -232,6 +291,39 @@ GENERIC_PL = re.compile(
 
 
 MACHINING_PL = re.compile(r"\bcnc\b|frez|tokar|cad/cam|obróbk", re.I)
+
+# silne „bez doświadczenia” (audyt 20.12 (2)): samo „mile widziane”/„Quereinsteiger” nie wystarcza, by oznaczyć ofertę
+# jako „Bez doświadczenia”, gdy tytuł nie wygląda na prostą pracę
+STRONG_NO_EXP = re.compile(
+    r"bez\s+do[śs]wiadczeni|nie\s+wymagamy\s+do[śs]wiadczeni|do[śs]wiadczenie\s+nie\s+jest\s+wymagane"
+    r"|brak\s+wymaganego\s+do[śs]wiadczenia|przeszkolimy|przyuczymy|szkolenie\s+na\s+miejscu"
+    r"|no\s+experience|experience\s+not\s+required|training\s+provided|ingen\s+erfaring|erfaring\s+er\s+ikke\s+n[øo]dvendig"
+    r"|oppl[æa]ring\s+gis|ingen\s+erfarenhet|vi\s+l[äa]r\s+upp|keine\s+erfahrung|geen\s+ervaring|sans\s+exp[ée]rience",
+    re.I,
+)
+
+
+# polskie tytuły agencji prostych prac, których SIMPLE_TITLE (obce słowa) nie zna
+SIMPLE_PL_EXTRA = RX(
+    r"w[óo]zk\w*\s+(widłow|wysokiego|magazyn)|komisjon|ogrodze|kamienioł|osoba\s+do\s+prac|prac\w*\s+na\s+(chłodni|hali)"
+    r"|^pomoc\s+(w|przy)\b|\bhost(essa)?\b|^personel\b|barman|sadzarz|składacz"
+    r"|opiekun\w*\s+(zwierz|cieląt|świń|trzody|koni|krów|owiec)"
+)
+
+
+def simple_evidence(title: str, title_pl: str | None, code: str | None) -> bool:
+    """Czy jest dodatni dowód, że to prosta praca: słowa w tytule albo kod zawodu 4–9 (biuro, usługi, rolnik,
+    robotnik). Bez dowodu oferta nie dostaje etykiety „Bez doświadczenia”."""
+    if title_pl and (
+        SIMPLE_PL.search(title_pl.strip()) or SIMPLE_TITLE.search(title_pl) or GENERIC_PL.search(title_pl.strip())
+    ):
+        return True
+    if SIMPLE_PL_EXTRA.search(f"{title_pl or ''} {title or ''}") or SIMPLE_PL.search((title or "").strip()):
+        return True
+    if SIMPLE_TITLE.search(title or ""):
+        return True
+    return bool(code and code[:1] in "56789")
+
 
 HELPER_PL = re.compile(r"(^|/|,|\blub)\s*pomoc(nik\w*)?\b", re.I)
 
@@ -265,18 +357,21 @@ def classify_full(
     )
     cat = by_title or next((name for name, rx in CATEGORIES if rx.search(duties)), "other")
     codes = _styrk(payload)
+    pro_code = bool(codes and codes[0][:1] in "0123")  # kierownicy, specjaliści, technicy, wojsko (audyt 20.12 (2))
     named_trade = bool(SPECIALIST_TITLE.search(title) or (title_pl and SPECIALIST_TITLE.search(title_pl)))
     if title_pl and HELPER_PL.search(title_pl):  # „pomocnik rzeźnika”, „kamieniarz lub pomocnik” – nie fachowiec
         named_trade = False
     simple_pl = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     if simple_pl and not named_trade:
         level = "some" if (req.experience or req.hard) else ("none" if req.no_experience else "some")
-    elif named_trade or (req.hard and not (title_pl and GENERIC_PL.search(title_pl.strip()))):
+    elif pro_code or named_trade or (req.hard and not (title_pl and GENERIC_PL.search(title_pl.strip()))):
         level = "specialist"  # „Pracownik płyty lotniska” z prawem jazdy to nadal prosta praca (audyt 14.12)
     elif req.hard:
         level = "some"
     elif req.no_experience and not req.experience:
-        level = "none"
+        level = (
+            "none" if (STRONG_NO_EXP.search(description or "") or simple_evidence(title, title_pl, None)) else "some"
+        )
     elif codes and any(c.startswith("9") for c in codes):  # ISCO 9: prace proste
         level = "some" if req.experience else "none"
     elif codes and any(c.startswith(("7", "81", "82")) for c in codes):
@@ -288,7 +383,12 @@ def classify_full(
     if level != "specialist":
         # proste prace: tylko „Bez doświadczenia” albo „Z doświadczeniem” (decyzja właściciela 14.12);
         # uprawnienia (prawo jazdy, karta wózkowa) to nie doświadczenie – są w wymaganiach na karcie
-        level = "some" if req.experience else "none"
+        # „Bez doświadczenia” tylko z dodatnim dowodem (audyt 20.12 (2)): brak wzmianki o doświadczeniu w obcym
+        # tekście to nie to samo co „nie wymaga”; kod zawodu 5–9, prosty tytuł albo wprost „bez doświadczenia”
+        proven = bool(
+            STRONG_NO_EXP.search(description or "") or simple_evidence(title, title_pl, codes[0] if codes else None)
+        )
+        level = "none" if (proven and not req.experience) else "some"
     if level == "specialist" and not by_title:
         cat = "other"  # fachowiec: branża z obowiązków bywa przypadkowa („Stolarz” -> opieka); audyt 14.12
     return level, cat, req.labels
@@ -343,6 +443,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|sjuksköterska|verpleegkundig|therap|apothe|pharmac|physio|zahnarzt|dentist|hebamme|midwife|psycholog"
             r"|lekarz|piel[ęe]gniar|położn|ratownik\s+medyczn|fizjoterapeut|stomatolog|weteryn|podolog|psychiatr|terapeut"
             r"|technik\s+medyczn|farmaceut|\bordynator|overlege|\bsykepleier"
+            r"|logoped|logopäd|logopeda|unterassistent|jordmor|tannlege|tandläkare|\blegespesialist|spesialsykepleier"
+            r"|fysioterapeut|ergoterapeut|audiograf|radiograf|bioingeniør"
         ),
     ),
     (
@@ -385,7 +487,8 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
         "education",
         RX(
             r"nauczyciel|wykładowc|pedagog|lehrer|lärare|lærer|leraar|enseignant|teacher|lecturer|instruktor|trener\b"
-            r"|trainer|kursleiter"
+            r"|trainer|kursleiter|lehrperson|lehrkraft|lehrerin|pädagog|sozialpäd|sozialarbeit|sosionom|barnevernspedagog"
+            r"|førskolelærer|forskolelärare|rektor|studienrat|dozent|heilpädagog"
         ),
     ),
     (
@@ -397,6 +500,9 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"|avdelingsleder|chef\s+de\s+service|chef\s+d'équipe|gérant|prosjektleder|projektledare|projektleiter"
             r"|\w+(?<!vei)leder\b|\w*sjef\b|butikschef|enhetschef|avdelningschef|verksamhetschef|platschef|gruppchef"
             r"|dyrektor|menedżer|kierowniczk|zastępca\s+kierownika|koordynator\s+zespołu|lider\s+zespołu|\blider\b"
+            # audyt 20.12 (2): „Vil du lede seksjonen…?”, „Fachverantwortliche Pflege”, „Guest Experience Leader”
+            r"|\blede\b|\bleda\b|kierowa[ćc]\s+(zespo|sekcj|dział|oddział|pracą)|zarządza[ćc]|\bleader\b|\bleiten\b"
+            r"|fachverantwortlich|fachspezialist|fagdirekt|fagleder|seksjonsleder|\w+direktør|\w+direktor"
         ),
     ),
 ]
@@ -450,6 +556,7 @@ def place(
     category: str | None,
     occupation: str | None = None,
     title_pl: str | None = None,
+    isco: str | None = None,
 ) -> tuple[str, str | None, str | None, str | None]:
     """Ostateczna sekcja oferty: (sekcja, poziom, kategoria, podkategoria).
 
@@ -459,6 +566,7 @@ def place(
       a podkategoria = branża (budowa, produkcja, transport…),
     - reszta (bez doświadczenia, z doświadczeniem) -> 'basic'.
     """
+    occupation = occupation or isco  # kod zawodu z ogłoszenia (STYRK-08) zastępuje grupę z AI (audyt 20.12 (2))
     simple = bool(title_pl and SIMPLE_PL.search(title_pl.strip()))
     named = bool(title_pl and SPECIALIST_TITLE.search(title_pl))
     _, pro_cat, sub = (None, None, None) if simple else classify_segment(title)
