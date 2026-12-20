@@ -135,6 +135,17 @@ EXPERIENCE_HAVE = RX(
     r"\b(du har|har du|ha|sie haben|sie bringen|you have|you.ve|je hebt|heb je|vous avez|vous disposez|posiadasz|masz|bringst du)\b"
     r"[^.\n]{0,40}(erfarenhet|erfaring|erfahrung|ervaring|experience|exp[ée]rience|do[śs]wiadczeni)"
 )
+# „Du har arbetat i produktionsmiljö”, „je hebt gewerkt in”: doświadczenie opisane czasownikiem (próba AI 20.12, noc)
+EXPERIENCE_WORKED = RX(
+    r"\b(du har|har du|ha)\s+(tidigare\s+|redan\s+)?(arbetat|jobbat|arbeidet|jobbet)\b"
+    r"|\b(du hast|sie haben)\b[^.\n]{0,30}\b(gearbeitet|erfahrung)"
+    r"|\bje hebt\b[^.\n]{0,30}\bgewerkt\b|\byou('ve| have)\s+(previously\s+)?worked\b|\bvous avez\s+(d[ée]j[àa]\s+)?travaill[ée]"
+)
+# wymóg lat doświadczenia poza sekcją wymagań musi mieć znacznik wymogu („je”, „you”, „vereist”, „min.”)
+YEARS_REQ_MARK = RX(
+    r"\b(je|u|jij|you|du|sie|vous|dein|ihre?|vereist|gevraagd|required|kr[äa]vs|kreves|krav|wymagan\w*|minimum|min\.|mindestens"
+    r"|minst|minimaal|minimum van)\b"
+)
 # łagodzące dopiski w tej samej linii: „det viktigaste är att du är arbetsvillig”, „vi lär dig”, „opplæring”
 EXPERIENCE_SOFT = RX(
     r"viktigaste|viktigste|vi l[äa]r|l[äa]rovillig|l[æa]revillig|oppl[æa]ring|utbildning ges|inl[äa]rning|hjelper|hj[äa]lper"
@@ -245,7 +256,8 @@ def _have_experience(description: str) -> bool:
     text = mark_optional_blocks(_without_offer(description))
     return any(
         not NICE_OR_NOT.search(ln := _line(text, m)) and not EXPERIENCE_SOFT.search(ln)
-        for m in EXPERIENCE_HAVE.finditer(text)
+        for rx in (EXPERIENCE_HAVE, EXPERIENCE_WORKED)
+        for m in rx.finditer(text)
     )
 
 
@@ -280,6 +292,16 @@ def extract(title: str, description: str | None) -> Requirements:
         for m in YEARS.finditer(req)
         if (y := _years(m)) and 0 < y <= 15 and not NICE_OR_NOT.search(ln := _line(req, m)) and not AGE.search(ln)
     ]
+    if not years:  # „1 tot 3 jaar werkervaring” poza sekcją wymagań
+        body = _without_offer(description or "")
+        years = [
+            y
+            for m in YEARS.finditer(body)
+            if (y := _years(m)) and 0 < y <= 10
+            and not NICE_OR_NOT.search(ln := _line(body, m))
+            and not AGE.search(ln)
+            and YEARS_REQ_MARK.search(ln)
+        ]  # fmt: skip
     if years:
         y = max(years)
         add(f"{y} {'rok' if y == 1 else 'lata' if y < 5 else 'lat'} doświadczenia", y >= 2)
