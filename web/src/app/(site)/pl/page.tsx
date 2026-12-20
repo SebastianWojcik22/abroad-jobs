@@ -142,8 +142,10 @@ export default async function Home({
     countries[c] ?? { flag: '🌍', name_pl: c, color: null };
 
   const priced = teasers.map((j) => ({ j, pay: teaserPay(j, fx.rates, hoursOf(j.country)) }));
+  // „najlepiej płatna” = tylko prosta praca bez doświadczenia (kategoria „other” to m.in. naukowcy i policja)
+  const simple = (j: Teaser) => j.experience_level === 'none' && !!j.category && j.category !== 'other';
   const best = priced
-    .filter((p) => p.pay.kind === 'offer' && p.pay.monthly)
+    .filter((p) => p.pay.kind === 'offer' && p.pay.monthly && simple(p.j))
     .sort((a, b) => b.pay.monthly! - a.pay.monthly!)[0];
   const counted = teasers.length < 200;
   const levelCount = (lv: string) => teasers.filter((j) => j.experience_level === lv).length;
@@ -169,7 +171,7 @@ export default async function Home({
         pay.kind === 'offer' &&
         pay.monthly !== null &&
         pay.monthly >= HERO_PAY_MIN &&
-        j.experience_level === 'none' &&
+        simple(j) &&
         j.accommodation === 'included' &&
         (j.salary_type === 'gross' || j.salary_type === 'net'),
     )
