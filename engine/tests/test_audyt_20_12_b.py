@@ -141,3 +141,8 @@ def test_codzienny_test_sensu_lapie_kierownika_z_etykieta_bez_doswiadczenia():
     res = suspect_none(_Conn(rows))
     assert res["none_total"] == 2 and res["suspects"] == 1 and res["suspects_approved"] == 1
     assert "kod_zawodu_0-3" in res["by_signal"]
+
+
+def test_polskie_proste_prace_agencji_maja_dowod():
+    for t in ["Pomoc w restauracji", "Host / Hostessa w McDonald's", "Opiekun świń", "Barman", "Personel obsługi sali"]:
+        assert simple_evidence(t, t, None), t
