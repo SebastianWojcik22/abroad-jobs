@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { plural, t } from '@/lib/i18n';
 import { BASIC_LEVELS, parseLevel } from '@/lib/filters';
 import { AREAS, areaOf, parseArea, type Area } from '@/lib/area';
+import { floorTo } from '@/lib/round';
 import { displayTitle } from '@/lib/title';
 import { CountryTag, countryStyle } from '@/components/site/CountryTag';
 import { PRICE_LABEL, siteUrl } from '@/lib/billing';
@@ -16,36 +17,16 @@ import {
   getCategoryCounts,
   getCountryOrder,
   getAreaCounts,
+  getEmployersSeen,
   getSiteStats,
   priceNumber,
-  type SiteStats,
 } from '@/components/site/stats';
 
 export const revalidate = 600; // strona sprzedażowa odświeżana co 10 min (filtr ?level renderuje dynamicznie)
 
-function copyFor(s: SiteStats | null) {
-  const offers = s && s.approved > 0 ? s.approved : 0;
-  return { offers, offersWord: plural(offers, t('site.num.offers')) };
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-  const supabase = await createClient();
-  const [s, countries] = await Promise.all([getSiteStats(supabase), getCountries(supabase)]);
-  const names = (await getCountryOrder(supabase, countries))
-    .slice(0, 3)
-    .map((c) => countries[c].name_pl)
-    .join(', ');
-  const ok = s && s.approved >= 20 && names;
-  const title = ok ? t('site.title', { n: fmtInt(s.approved) }) : t('site.titleFallback');
-  const description = ok
-    ? t('site.description', {
-        n: fmtInt(s.approved),
-        c: s.countries,
-        names,
-        acc: fmtInt(s.acc_included),
-        noexp: fmtInt(s.no_experience),
-      })
-    : t('site.descriptionFallback');
+  const title = t('site.titleFallback');
+  const description = t('site.descriptionFallback');
   return {
     metadataBase: new URL(siteUrl()),
     title: { absolute: title },
@@ -70,6 +51,9 @@ const CARDS = 6;
 const GAINS = ['employer', 'apply', 'pln', 'acc', 'noexp', 'daily'] as const;
 const FAQ = [1, 7, 2, 3, 4, 5, 6] as const;
 const CATS = 6;
+const HERO_PAY_MIN = 18000; // zł/mies. (kwota z oferty, brutto lub netto); próg do zmiany tutaj
+const PROOF_MIN_EMPLOYERS = 1000;
+const PROOF_MIN_WEEK = 100;
 
 const Arrow = () => (
   <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -97,13 +81,14 @@ export default async function Home({
   const level = parseLevel(sp.level);
   const area = parseArea(sp.obszar);
   const supabase = await createClient();
-  const [{ data: teaserData }, s, fx, countries, cats, { data: proData }] = await Promise.all([
+  const [{ data: teaserData }, s, fx, countries, cats, { data: proData }, employersSeen] = await Promise.all([
     supabase.rpc('public_teasers', { max_rows: 200 }),
     getSiteStats(supabase),
     getFx(supabase),
     getCountries(supabase),
     getCategoryCounts(supabase),
     supabase.rpc('public_pro_counts'),
+    getEmployersSeen(supabase),
   ]);
   const proTotal = ((proData as { offers: number | string }[] | null) ?? []).reduce(
     (n, r) => n + Number(r.offers || 0),
@@ -148,12 +133,10 @@ export default async function Home({
     </div>
   );
   const total = s?.approved ?? teasers.length;
-  const { offers, offersWord } = copyFor(s);
+  const offers = s && s.approved > 0 ? s.approved : 0;
   // liczby pokazujemy dopiero, gdy robią wrażenie; inaczej teksty bez liczb
   const big = s !== null && offers >= 20;
-  const unlock = big
-    ? t('site.unlockN', { n: fmtInt(offers), offers: plural(offers, t('site.stat.offers')) })
-    : t('site.unlock');
+  const unlock = t('site.unlock');
   const hoursOf = (c: string) => countries[c]?.hours_per_week ?? DEFAULT_HOURS;
   const country = (c: string): Pick<CountrySetting, 'flag' | 'name_pl' | 'color'> =>
     countries[c] ?? { flag: '🌍', name_pl: c, color: null };
@@ -179,10 +162,24 @@ export default async function Home({
     if (p.pay.kind === 'offer' && p.pay.monthly && p.j.category)
       catPay.set(p.j.category, Math.max(catPay.get(p.j.category) ?? 0, p.pay.monthly));
   const catTiles = cats.filter((c) => c.category !== 'other' && c.offers > 0).slice(0, CATS);
-  const h1 =
-    best && best.pay.monthly! >= 5000
-      ? t('site.h1Pay', { pay: fmtPln(Math.floor(best.pay.monthly! / 1000) * 1000) })
-      : t('site.h1');
+  // wariant z kwotą tylko dla prawdziwej oferty: bez doświadczenia, mieszkanie w cenie, kwota brutto/netto >= próg
+  const hero = priced
+    .filter(
+      ({ j, pay }) =>
+        pay.kind === 'offer' &&
+        pay.monthly !== null &&
+        pay.monthly >= HERO_PAY_MIN &&
+        j.experience_level === 'none' &&
+        j.accommodation === 'included' &&
+        (j.salary_type === 'gross' || j.salary_type === 'net'),
+    )
+    .sort((a, b) => b.pay.monthly! - a.pay.monthly!)[0];
+  const h1 = hero
+    ? t('site.h1Pay', {
+        pay: fmtPln(Math.floor(hero.pay.monthly! / 1000) * 1000),
+        kind: hero.j.salary_type === 'net' ? 'netto' : 'brutto',
+      })
+    : t('site.h1');
   const faqA = (n: number) =>
     n === 3
       ? s && s.no_experience >= 10
@@ -190,32 +187,18 @@ export default async function Home({
         : t('site.faq.a3Fallback')
       : t(`site.faq.a${n}`);
   const bestHourly = best ? best.pay.monthly! / ((hoursOf(best.j.country) * 52) / 12) : 0;
-  const leadNames = inBase.slice(0, 3).map((c) => countries[c].name_pl);
-  const rest = (s?.countries ?? 0) - leadNames.length;
-  const lead =
-    big && leadNames.length === 3 && rest >= 2
-      ? t('site.lead', { names: leadNames.join(', '), rest })
-      : t('site.leadFallback');
-  const nums: [number, string][] = s
-    ? [
-        [s.approved, 'offers'],
-        [s.employers, 'employers'],
-        [s.countries, 'countries'],
-        [s.acc_included, 'acc'],
-        [s.no_experience, 'noexp'],
-        [s.new_week, 'week'],
-      ]
-    : [];
-  const gainP = (g: string, n: number | undefined) => {
-    const tpl = t(`site.gain.${g}.p`);
-    if (!tpl.includes('{n}')) return tpl;
-    return n && n >= 10 ? t(`site.gain.${g}.p`, { n: fmtInt(n) }) : t(`site.gain.${g}.pFallback`);
-  };
-  const gainN: Partial<Record<(typeof GAINS)[number], number>> = {
-    acc: s?.acc_included,
-    noexp: s?.no_experience,
-    daily: s?.new_week,
-  };
+  const lead = t('site.lead');
+  const proofEmployers = employersSeen && employersSeen >= PROOF_MIN_EMPLOYERS ? floorTo(employersSeen, 500) : 0;
+  const proofWeek = s && s.new_week >= PROOF_MIN_WEEK ? floorTo(s.new_week, 100) : 0;
+  const proof =
+    proofEmployers && proofWeek
+      ? t('site.proof', { employers: fmtInt(proofEmployers), week: fmtInt(proofWeek) })
+      : null;
+  const nums: [number, string][] = [
+    [proofEmployers, 'employers'],
+    [proofWeek, 'week'],
+    [s && s.no_experience >= 50 ? s.no_experience : 0, 'noexp'],
+  ];
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -313,34 +296,20 @@ export default async function Home({
           <div className="wrap s-hero__inner">
             <p className="s-pill">
               <span className="s-dot" aria-hidden="true" />
-              {s && s.new_week >= 10
-                ? t('site.pillNew', { n: fmtInt(s.new_week) })
-                : s && s.countries >= 3
-                  ? t('site.pill', { n: s.countries, countries: plural(s.countries, t('site.stat.countries')) })
-                  : t('site.pillDaily')}
+              {t('site.pill')}
             </p>
             <h1 id="hero-h">{h1}</h1>
             {big && areaTabs(true)}
             <p className="s-hero__lead">{lead}</p>
-            {big && s && (
+            {big && s && s.no_experience > 0 && (
               <dl className="s-stats">
                 <div className="s-stats__main">
-                  <dd className="s-stats__sub">
-                    {t('site.hero.split', { some: fmtInt(s.basic_some), pro: fmtInt(s.pro), total: fmtInt(offers) })}
-                  </dd>
                   <dt>{plural(s.no_experience, t('site.hero.noexp'))}</dt>
                   <dd>{fmtInt(s.no_experience)}</dd>
                 </div>
-                <div>
-                  <dt>{plural(s.employers, t('site.num.employers'))}</dt>
-                  <dd>{fmtInt(s.employers)}</dd>
-                </div>
-                <div>
-                  <dt>{plural(s.countries, t('site.num.countries'))}</dt>
-                  <dd>{s.countries}</dd>
-                </div>
               </dl>
             )}
+            {proof && <p className="s-hero__note">{proof}</p>}
             {best && (
               <p className="s-best">
                 <span>{t('site.best')}</span>
@@ -427,8 +396,7 @@ export default async function Home({
                 })}
                 {waiting > 0 && (
                   <a className="s-offer s-offer--more" href={BUY}>
-                    <span className="s-offer__count">+{waiting.toLocaleString('pl-PL')}</span>
-                    <span>{t('site.waiting', { more: plural(waiting, t('site.stat.more')) })}</span>
+                    <span>{t('site.waiting')}</span>
                     <span className="s-offer__key">{unlock}</span>
                   </a>
                 )}
@@ -517,7 +485,7 @@ export default async function Home({
           </picture>
           <div className="wrap s-band__inner">
             <h2 id="kraje-h">{t('site.band.h2')}</h2>
-            <p>{s && s.countries >= 3 ? t('site.band.p', { n: s.countries }) : t('site.band.pFallback')}</p>
+            <p>{t('site.band.p')}</p>
             {inBase.length > 0 && (
               <ul className="s-flags">
                 {inBase.map((c) => (
@@ -542,7 +510,7 @@ export default async function Home({
                   </span>
                   <span>
                     <b>{t(`site.gain.${g}`)}</b>
-                    {gainP(g, gainN[g])}
+                    {t(`site.gain.${g}.p`)}
                   </span>
                 </li>
               ))}
@@ -570,17 +538,14 @@ export default async function Home({
               <p className="s-eyebrow">{t('site.nums.eyebrow')}</p>
               <h2 id="liczby-h">{t('site.nums.h2')}</h2>
               <ul className="s-nums">
-                {AREAS.map((a) => (
-                  <li key={a} className="s-nums__area">
-                    <b>{areas[a] ? fmtInt(areas[a]) : t('site.area.soon')}</b>
-                    <span>{t(`site.nums.area.${a}`)}</span>
-                  </li>
-                ))}
                 {nums
                   .filter(([n]) => n > 0)
                   .map(([n, k]) => (
                     <li key={k}>
-                      <b>{fmtInt(n)}</b>
+                      <b>
+                        {k === 'noexp' ? '' : 'ponad '}
+                        {fmtInt(n)}
+                      </b>
                       <span>{t(`site.nums.${k}`)}</span>
                     </li>
                   ))}
@@ -613,14 +578,7 @@ export default async function Home({
         <div className="wrap">
           <h2 id="close-h">{t('site.close.h2')}</h2>
           <p className="s-close__p">
-            {big && s
-              ? t('site.close.p', {
-                  offers: `${fmtInt(offers)} ${offersWord}`,
-                  employers: `${fmtInt(s.employers)} ${plural(s.employers, t('site.num.employers'))}`,
-                  countries: `${s.countries} ${plural(s.countries, t('site.num.countries'))}`,
-                  price: PRICE_LABEL,
-                })
-              : t('site.close.pFallback', { price: PRICE_LABEL })}
+            {t('site.close.p', { price: PRICE_LABEL })}
           </p>
           <a className="btn btn--primary s-cta" href={BUY}>
             {unlock}
