@@ -135,3 +135,15 @@ def test_teamtailor_rss():
     assert [r.external_id for r in raws] == ["g1"]
     job = src.normalize(raws[0])
     assert job and job.country == "DK" and job.city == "Aarhus"
+
+
+def test_adzuna_probe_needs_keys():
+    import pytest
+
+    from app.adzuna_probe import probe
+    from app.sources.base import SourceNotConfigured
+
+    s = Settings.from_env()
+    s = s.__class__(**{**s.__dict__, "adzuna_app_id": None, "adzuna_app_key": None})
+    with pytest.raises(SourceNotConfigured):
+        probe(s)
