@@ -247,7 +247,10 @@ def test_localize_specialist_on_db(pg_conn, monkeypatch):
     with pg_conn.cursor() as cur:
         cur.execute("insert into public.sources (slug, name, type) values ('t_src', 'T', 'api')")
         ids = {"a": add(cur, "a", "pending"), "b": add(cur, "b", "pending")}
-        cur.execute("update public.jobs set segment = 'pro', published_at = now() where id = %s", (ids["a"],))
+        cur.execute(
+            "update public.jobs set segment = 'pro', category = 'trades', published_at = now() where id = %s",
+            (ids["a"],),
+        )  # fach (D21): specjalista w fachu dostaje wymagania; inny specjalista – bez AI
         # B: prosta praca; A (nowsza, ale specjalistyczna) idzie po niej
         cur.execute("update public.jobs set published_at = now() - interval '1 day' where id = %s", (ids["b"],))
     pg_conn.commit()
