@@ -514,7 +514,7 @@ PRO_CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
             r"nauczyciel|wykładowc|pedagog|lehrer|lärare|lærer|leraar|enseignant|teacher|lecturer|instruktor|trener\b"
             r"|trainer|kursleiter|lehrperson|lehrkraft|lehrerin|pädagog|sozialpäd|sozialarbeit|sosionom|barnevernspedagog"
             r"|førskolelærer|forskolelärare|rektor|studienrat|dozent|heilpädagog"
-            r"|vikariat|\bvik\b|klassenlehr|professeur|schulleit"
+            r"|\bklp\b|\bflp\b|klassenlehr|professeur|schulleit"
         ),
     ),
     (
@@ -543,10 +543,12 @@ DROP_TITLE = RX(
 # Nie praca dla dorosłego z zagranicy: nauka zawodu, praktyki, praca dyplomowa, służba cywilna (tylko obywatele CH),
 # oferta dla osób z rentą IV. Kontrola `not_adult_job` trzyma je poza stroną, a AI ich nie opisuje (audyt CH 20.12.2026).
 NOT_ADULT_JOB = RX(
-    DROP_TITLE.pattern
-    + r"|apprendistato|apprentissage|d[ée]couverte\s+professionnelle|(master|bachelor|diplom)['’]?s?\s*(thesis|arbeit)"
-    + r"|masterarbeit|bachelorarbeit|zivildienst|zivi\b|civiliste|servizio\s+civile|ausbildungsplatz|unterassistent"
-    + r"|mit\s+iv-rente|avec\s+(une\s+)?rente\s+ai|studierende"
+    r"\bintern\b|internship|praktikum|praktikant|stagiaire|\bstage\s+(de|en|d')|stagiair|apprenti\w*|lehrling|lernende"
+    r"|lehrstelle|\blehre\b|ausbildungsplatz|ausbildung\s+(zum|zur|als)|azubi|schnupper|berufserkundung|werkstudent"
+    r"|apprentice|leerling|\bbbl\b|\bmbo[\s-]?stage|duales\s+studium|apprendistato|apprentissage"
+    r"|d[ée]couverte\s+professionnelle|(master|bachelor|diplom)['’]?s?\s*(thesis|arbeit)|masterarbeit|bachelorarbeit"
+    r"|zivildienst|zivi\b|civiliste|servizio\s+civile|unterassistent|studierende[/\w]*\s*(hf|fh|pflege)"
+    r"|mit\s+iv-rente|avec\s+(une\s+)?rente\s+ai"
 )
 # kwalifikacje szwajcarskie w tytule: EFZ/CFC/HF/FH = fachowiec; EBA/AFP/CFP (2 lata) albo „Assistent” = z doświadczeniem
 _CH_FULL = re.compile(

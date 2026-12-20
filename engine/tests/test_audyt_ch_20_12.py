@@ -21,7 +21,18 @@ def test_not_adult_job(title):
     assert NOT_ADULT_JOB.search(title)
 
 
-@pytest.mark.parametrize("title", ["Verkäufer / Verkäuferin (m/w/d) 60%", "Fachperson IV-Rente 100 %", "Crew"])
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Verkäufer / Verkäuferin (m/w/d) 60%",
+        "Fachperson IV-Rente 100 %",
+        "Crew",
+        "Prosjektleder for RISE – innovasjon og studententreprenørskap",
+        "Sykepleiere, helsefagarbeidere og studenter søkes til ekstravakter",
+        "Gmina Ullensvang szuka trainee: gospodarka odpadami",
+        "Ausbildungsverantwortliche/r Pflege",
+    ],
+)
 def test_adult_job_untouched(title):
     assert not NOT_ADULT_JOB.search(title)
 
@@ -150,3 +161,10 @@ def test_have_experience_false_positives(line):
     from app.requirements import extract
 
     assert not extract("Städare", f"Vem söker vi?\n{line}\n").experience
+
+
+@pytest.mark.parametrize("title", ["Städare vikariat", "Vikariat lokalvård deltid", "Lagerarbetare vikarie"])
+def test_replacement_jobs_are_not_education(title):
+    from app.classify import classify_segment
+
+    assert classify_segment(title)[0] == "basic"
