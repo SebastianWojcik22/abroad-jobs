@@ -153,6 +153,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
       : t('site.leadFallback');
   const nums: [number, string][] = s
     ? [
+        [s.approved, 'total'],
         [s.with_salary, 'offers'],
         [s.employers, 'employers'],
         [s.countries, 'countries'],
