@@ -168,3 +168,29 @@ def test_replacement_jobs_are_not_education(title):
     from app.classify import classify_segment
 
     assert classify_segment(title)[0] == "basic"
+
+
+@pytest.mark.parametrize(
+    "desc",
+    [
+        "Wat verwachten we?\nJe hebt 1 tot 3 jaar werkervaring binnen een logistieke omgeving.\n",
+        "Vem söker vi?\nDu har tidigare arbetat i produktionsmiljö och trivs med tempo.\n",
+        "Vem söker vi?\nDu har arbetat med lager tidigare.\n",
+    ],
+)
+def test_more_experience_phrasings_are_required(desc):
+    from app.requirements import extract
+
+    assert extract("Medewerker", desc).experience
+
+
+@pytest.mark.parametrize(
+    "desc",
+    [
+        "Vem söker vi?\nDu har arbetat? Spelar ingen roll, vi lär dig.\n",
+    ],
+)
+def test_company_history_and_soft_lines_are_not_requirements(desc):
+    from app.requirements import extract
+
+    assert not extract("Medewerker", desc).experience
