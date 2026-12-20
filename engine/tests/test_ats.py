@@ -147,3 +147,12 @@ def test_adzuna_probe_needs_keys():
     s = s.__class__(**{**s.__dict__, "adzuna_app_id": None, "adzuna_app_key": None})
     with pytest.raises(SourceNotConfigured):
         probe(s)
+
+
+def test_country_from_text_outside_europe():
+    from app.sources.ats import country_from_text
+
+    assert country_from_text("Hawke's Bay, New Zealand") == "NZ"
+    assert country_from_text("Sydney NSW") == "AU"
+    assert country_from_text("Banff, Alberta") == "CA"
+    assert country_from_text("Zürich") == "CH"

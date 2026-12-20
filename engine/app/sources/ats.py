@@ -56,6 +56,10 @@ COUNTRY_NAMES = {
     "IE": r"ireland|dublin|cork|galway",
     "FR": r"france|paris|lyon|marseille|nice|bordeaux|toulouse",
     "LU": r"luxembourg|luxemburg",
+    # poza Europą (20.12.2026: zakres = cały świat)
+    "AU": r"australia|sydney|melbourne|brisbane|adelaide|perth|queensland|new\s+south\s+wales|tasmania",
+    "NZ": r"new\s+zealand|aotearoa|auckland|christchurch|queenstown|hawke'?s\s+bay|whakatu",
+    "CA": r"canada|toronto|vancouver|montreal|montréal|calgary|edmonton|ottawa|winnipeg|banff|whistler",
 }
 _COUNTRY_RX = {k: re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I) for k, v in COUNTRY_NAMES.items()}
 # Miejsca spoza naszych krajów – tylko po to, żeby rozpoznać stawkę albo ofertę dla innego kraju (np. „Paris: €51k”).
@@ -66,7 +70,6 @@ FOREIGN_NAMES = {
     "IT": r"italy|italia|milan|milano|rome|roma|turin|torino",
     "UK": r"united\s+kingdom|\buk\b|england|scotland|london|manchester|edinburgh",
     "US": r"united\s+states|\busa\b|\bu\.s\.|new\s+york|san\s+francisco|seattle|boston|austin|chicago|los\s+angeles",
-    "CA": r"canada|toronto|vancouver|montreal",
     "IN": r"india|bangalore|bengaluru|hyderabad|pune",
     "CZ": r"czech|czechia|prague|praha|brno",
     "EE": r"estonia|tallinn",

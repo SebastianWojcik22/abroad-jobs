@@ -24,7 +24,7 @@ from app.sources.ats import country_from_text
 log = logging.getLogger(__name__)
 SEED = Path(__file__).parent / "data" / "ats_seed_names.txt"
 ATS_ORDER = ("recruitee", "greenhouse", "personio", "teamtailor")
-TARGET = ["CH", "DE", "AT", "NL", "BE", "NO", "SE", "DK", "FI", "IS", "IE", "LU"]
+TARGET = ["CH", "DE", "AT", "NL", "BE", "NO", "SE", "DK", "FI", "IS", "IE", "LU", "AU", "NZ", "CA"]
 LEGAL = re.compile(
     r"\b(gmbh|ag|sa|sarl|ltd|bv|b\.v\.|as|ab|aps|oy|ehf|inc|co|kg|ug|se|nv|srl|sagl|group|gruppe)\b", re.I
 )
