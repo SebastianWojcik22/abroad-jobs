@@ -324,3 +324,343 @@ XXXLutz
 Kika
 Leiner
 Segmüller
+# --- NL / BE / LU / IE / DK / IS / CH: hotele, gastronomia, logistyka, produkcja, rolnictwo, sprzątanie, budowa ---
+Albert Heijn Distributie
+Jumbo Supermarkten
+Lidl Nederland
+Aldi Nederland
+Dirk van den Broek
+Hoogvliet
+Spar
+Boni
+Poiesz
+Deen
+Vomar Voordeelmarkt
+Kruidvat
+Hema
+Blokker
+Intratuin
+Praxis
+Gamma
+Karwei
+Hornbach Nederland
+Bol.com
+Rhenus Logistics
+Kuehne+Nagel Nederland
+DSV
+Nippon Express
+Yusen Logistics
+CEVA Logistics
+Mainfreight
+Nedcargo
+Van der Lande
+Vanderlande
+Bakker Logistiek
+Peter Appel
+Simon Loos
+Jan de Rijk
+H. Essers
+Essers
+Katoen Natie
+Sarens
+Ahold Delhaize
+Colruyt Group
+Delhaize
+Bpost Group
+Brussels Airport
+Swissport Belgium
+Aviapartner Belgium
+Alpha Industries
+Vandemoortele
+Lotus Bakeries
+Puratos
+Agristo
+Clarebout
+Lutosa
+Ardo
+Pinguin
+Greenyard Fresh
+Bel Group
+Lactalis
+Milcobel
+Inex
+Danone Belgium
+Unilin
+Etex
+Bekaert
+Umicore
+Volvo Car Gent
+Audi Brussels
+Duvel Moortgat
+AB InBev
+Heineken
+Grolsch
+Bavaria
+Vion Food
+Westfort
+Van Rooi Meat
+Plukon Food
+Ten Kate
+Kipster
+FrieslandCampina
+Royal A-ware
+Vreugdenhil
+DOC Kaas
+Aviko
+Farm Frites
+Lamb Weston
+McCain
+Bonduelle Nederland
+Royal FloraHolland
+Dümmen Orange
+Rijk Zwaan
+Enza Zaden
+Koppert
+Priva
+Lentiz
+Harvest House
+Agro Uitzendbureau
+Flexpool
+Flexwerk
+Werkzaak
+Tempo Team
+Olympia
+Unique
+Luba
+ASA Talent
+Young Capital
+Hobij
+Otto Workforce
+Covebo Uitzendgroep
+Hoogenboom
+Motrac
+Euroflex
+Leonardo Hotels Benelux
+Van der Valk Hotels
+Fletcher Hotels
+WestCord Hotels
+NH Hotels
+Inntel Hotels
+Postillion Hotels
+Mövenpick
+Hotel Okura
+Kimpton
+The Hoxton
+Generator
+Stayokay
+Hans Brinker
+Center Parcs Europe
+Efteling
+Walibi
+Duinrell
+Toverland
+Plopsa
+Pairi Daiza
+Bobbejaanland
+McDonald's Nederland
+McDonald's Belgium
+Burger King Nederland
+La Place
+Bagels & Beans
+Coffee Company
+Starbucks Nederland
+Febo
+Smullers
+New York Pizza
+Domino's Nederland
+Wok to Walk
+Loetje
+Happy Italy
+Vapiano Nederland
+Ikea Nederland
+Ikea Belgium
+Primark
+Zeeman
+Action Nederland
+Gorillas Nederland
+Flink Nederland
+Thuisbezorgd
+Just Eat Takeaway
+Deliveroo
+Uber Eats
+CSU
+Hago
+ISS Facility Services
+Asito
+Vebego
+Gom
+Atalian
+Iris
+Facilicom
+Sodexo Nederland
+Compass Group Nederland
+Eurest Belgium
+Cadans
+Dura Vermeer
+Heijmans
+BAM
+VolkerWessels
+Ballast Nedam
+Strukton
+Besix
+Jan De Nul
+DEME
+Boskalis
+Van Oord
+Cargolux Airlines
+Luxair Group
+Cactus Luxembourg
+Delhaize Luxembourg
+Auchan Luxembourg
+Cora
+Sodexo Luxembourg
+Accor Luxembourg
+Sofitel Luxembourg
+Hotel Le Royal
+Goodyear Luxembourg
+Ceratizit
+ArcelorMittal
+Ferrero Luxembourg
+Paul Wurth
+Post Luxembourg
+CFL
+Panelux
+Fischer Luxembourg
+Oberweis
+Dunnes Stores
+Tesco Ireland
+Lidl Ireland
+Aldi Ireland
+SuperValu
+Musgrave Group
+Applegreen
+Circle K Ireland
+Primark Ireland
+Penneys
+Dalata Hotel Group
+Clayton Hotels
+Maldron Hotels
+Tifco Hotels
+Irish Hotels Group
+Fitzwilton
+The Shelbourne
+Iarnród Éireann
+Dublin Bus
+DAA
+Dublin Airport
+Aer Lingus
+Ryanair
+Kerry Group Ireland
+Dawn Farms
+ABP Food Group
+Kepak
+Dawn Meats Ireland
+Larry Goodman
+Ornua
+Lakeland Dairies
+Tirlán
+Dairygold
+Carbery
+Keelings
+Country Crest
+Manor Farm
+Green Isle
+Pallas Foods
+Bidvest Noonan
+Noonan
+OCS Ireland
+Mitie
+ISS Ireland
+Sisk
+John Sisk
+Bam Ireland
+Mercury Engineering
+Kirby Group
+Salling Group
+Netto Danmark
+Rema 1000 Danmark
+Lidl Danmark
+Coop Danmark
+Dagrofa
+Danish Crown
+Tican
+Arla Foods
+Carlsberg Danmark
+Royal Greenland
+Espersen
+Lerøy Danmark
+Hilton Copenhagen
+Arp-Hansen Hotel Group
+Comwell
+Zleep Hotels
+Cabinn
+Tivoli
+Legoland Billund
+Lalandia
+Djurs Sommerland
+Bakken
+DSV Danmark
+PostNord Danmark
+GLS Danmark
+DFDS Seaways
+Scandlines Danmark
+Molslinjen
+DSB
+Movia
+Arriva Danmark
+Københavns Lufthavn
+Copenhagen Airport
+SAS Ground Handling
+Aviator
+ISS Danmark
+Forenede Service
+Elite Miljø
+Rengøring
+Jysk Danmark
+Bilka
+Føtex
+Matas
+Normal
+Flying Tiger
+Pandora
+Danfoss Danmark
+Grundfos
+Vestas Danmark
+Velux
+Rockwool
+Ecco
+Bestseller
+Icelandair Group
+Icelandair Hotels
+Iceland Hotel Collection
+Fosshotel Iceland
+Keahotels
+Center Hotels
+Hotel Rangá
+Blue Lagoon
+Sky Lagoon
+Reykjavik Excursions
+Arctic Adventures
+Gray Line Iceland
+Hertz Iceland
+Bónus
+Krónan
+Hagkaup
+Samkaup
+Nettó Iceland
+Brim
+Samherji
+HB Grandi
+Vinnslustöðin
+Ísfélag
+Arnarlax
+Arctic Fish
+Landsvirkjun
+Isavia
+Keflavik Airport
+Eimskip
+Samskip
+Elkem Iceland
+Alcoa Fjarðaál
+Rio Tinto Iceland
+Norðurál

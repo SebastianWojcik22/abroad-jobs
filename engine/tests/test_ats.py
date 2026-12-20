@@ -115,3 +115,23 @@ def test_discover_slug_guesses_and_same_company():
     assert "leonardohotels" in slug_guesses("Leonardo Hotels GmbH")
     assert same_company("Leonardo Hotels", {"Leonardo Hotels NL"})
     assert not same_company("Obi", {"Oxygen Business Intelligence"})
+
+
+@respx.mock
+def test_teamtailor_rss():
+    from app.sources.ats import TeamtailorSource
+
+    rss = """<?xml version="1.0"?><rss xmlns:tt="https://teamtailor.com/locations"><channel><title>X</title>
+    <item><title>Lagermedarbetare</title><description>&lt;p&gt;Lön 160 kr/h&lt;/p&gt;</description>
+    <pubDate>Fri, 18 Dec 2026 09:13:51 +0100</pubDate><link>https://x.teamtailor.com/jobs/1-lager</link><guid>g1</guid>
+    <tt:locations><tt:location><tt:city>Aarhus</tt:city><tt:country>Denmark</tt:country></tt:location></tt:locations>
+    </item><item><title>Engineer</title><link>https://x.teamtailor.com/jobs/2</link><guid>g2</guid>
+    <tt:locations><tt:location><tt:country>United States</tt:country></tt:location></tt:locations>
+    </item></channel></rss>"""
+    respx.get("https://x.teamtailor.com/robots.txt").mock(return_value=httpx.Response(404))
+    respx.get("https://x.teamtailor.com/jobs.rss").mock(return_value=httpx.Response(200, text=rss))
+    src = TeamtailorSource("tt_x", {"company": "x", "countries": ["DK"]}, client=client())
+    raws = src.fetch()
+    assert [r.external_id for r in raws] == ["g1"]
+    job = src.normalize(raws[0])
+    assert job and job.country == "DK" and job.city == "Aarhus"
