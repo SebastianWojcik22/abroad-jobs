@@ -286,3 +286,27 @@ def test_localize_specialist_on_db(pg_conn, monkeypatch):
     assert (rc.checked, rc.failed) == (2, 0)
     rechecks = [p for s, pl in client.calls[n:] for p in pl]
     assert {p["id"] for p in rechecks if p.get("scope") == "requirements"} == {ids["a"]}
+
+
+def test_ai_scope_spends_only_on_simple_jobs():
+    """20.12.2026: pełny opis tylko proste prace bez doświadczenia; specjalista bez sygnału prostej pracy – bez AI."""
+    from app.localize import FULL, NO_AI, REQ_ONLY, ai_scope, scope_for
+
+    basic = {"segment": "basic", "experience_level": "none", "title": "Lagerarbeiter"}
+    assert ai_scope(basic) == FULL and scope_for(basic) is None
+    assert ai_scope({**basic, "experience_level": "some"}) == REQ_ONLY
+    pro = {"segment": "pro", "category": "health", "title": "Sykepleier", "description": "Autorisasjon kreves."}
+    assert ai_scope(pro) == NO_AI and scope_for(pro) == REQ_ONLY
+    # fach i sygnały prostej pracy: zostają z wymaganiami (siatka bezpieczeństwa)
+    assert ai_scope({**pro, "category": "trades", "title": "Verkäuferin"}) == REQ_ONLY
+    assert ai_scope({**pro, "title": "Kokk - sesong 2027"}) == REQ_ONLY
+    assert ai_scope({**pro, "description": "Keine Erfahrung nötig, wir lernen dich an."}) == REQ_ONLY
+    assert ai_scope({**pro, "title": "Junior-Chauffeur / Quereinsteiger"}) == REQ_ONLY
+
+
+def test_ai_scope_switch_restores_d19(monkeypatch):
+    import app.localize as loc
+
+    monkeypatch.setattr(loc, "AI_SCOPE", False)
+    assert loc.ai_scope({"segment": "pro", "category": "health", "title": "Overlege"}) == loc.REQ_ONLY
+    assert loc.ai_scope({"segment": "basic", "experience_level": "some", "title": "Maurer"}) == loc.FULL

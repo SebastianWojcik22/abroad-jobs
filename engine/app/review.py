@@ -96,7 +96,8 @@ def load_context(cur, brand_slug: str = "pl") -> CheckContext:
 
 
 JOB_COLS = (
-    "id, title, description, country, city, region, occupation, occupation_check, category, segment, employer_name,"
+    "id, title, description, country, city, region, occupation, occupation_check, category, segment, experience_level,"
+    " employer_name,"
     " salary_min, salary_max, salary_currency,"
     " salary_period, salary_type, salary_raw_text, monthly_pln, review_status, review_manual, check_result,"
     " facts, title_tr, content_tr, job_url, apply_url, application_deadline, expires_at, published_at"

@@ -59,9 +59,43 @@ REQ_ONLY_SEGMENTS = {"pro"}
 REQ_ONLY_DROP = ("offer", "duties", "details", "summary")  # uwagi do sekcji, których w tym trybie nie ma
 
 
+# 20.12.2026 (właściciel): pieniądze na AI tylko dla ofert, które spełniają cel strony – prosta praca dla osoby
+# bez doświadczenia. Pełny opis: prosta praca bez doświadczenia. Same wymagania: prosta praca z doświadczeniem
+# oraz specjalista w fachu (kategoria trades) albo z sygnałem prostej pracy w treści (siatka bezpieczeństwa –
+# lepiej wydać grosze niż zgubić dobrą ofertę). Specjalista bez takiego sygnału: bez opisu i bez szacunku
+# płacy (karta: tytuł, stawka, link).
+# Nic nie jest usuwane. AI_SCOPE = False przywraca zasady D19 sprzed tej zmiany.
+AI_SCOPE = True
+FULL, NO_AI = "full", "none"
+TRADE_CATEGORIES = {"trades"}
+SIMPLE_SIGNS = re.compile(
+    r"(?<!\w)(?:"
+    r"bez\s+do[sś]wiadczenia|no\s+(?:prior\s+|previous\s+)?experience|experience\s+(?:is\s+)?not\s+required"
+    r"|keine\s+(?:berufs)?erfahrung|ohne\s+(?:berufs)?erfahrung|quereinsteiger\w*|aucune\s+exp[ée]rience"
+    r"|sans\s+exp[ée]rience|geen\s+(?:werk)?ervaring|zonder\s+ervaring|ingen\s+(?:krav\s+(?:til|om)\s+)?erfar\w*"
+    r"|ingen\s+erfarenhet|uden\s+erfaring|sesong\w*|s[äa]song\w*|saison\w*|seasonal|season\s+\d{4}"
+    r"|helfer\w*|hilfskraft|aushilfe|medhjelper|hjelpearbeider|assistent\s+kj[øo]kken|kitchen\s+hand"
+    r"|pomocnik\w*|picker|packer|packhouse|order\s*picker|orderpicker|productiemedewerker|magazijnmedewerker"
+    r")(?!\w)",
+    re.I,
+)
+
+
+def ai_scope(job: dict[str, Any]) -> str:
+    """'full' – pełny opis; 'requirements' – tytuł i wymagania; 'none' – bez AI (opis i szacunek płacy)."""
+    if not AI_SCOPE:
+        return REQ_ONLY if job.get("segment") in REQ_ONLY_SEGMENTS else FULL
+    if job.get("segment") not in REQ_ONLY_SEGMENTS:
+        return REQ_ONLY if job.get("experience_level") == "some" else FULL
+    if job.get("category") in TRADE_CATEGORIES:
+        return REQ_ONLY  # fach (sprzedawca, kierowca, kucharz, elektryk) – dobre dla wyjeżdżających, zostaje jak dotąd
+    text = f"{job.get('title') or ''}\n{(job.get('description') or '')[:4000]}"
+    return REQ_ONLY if SIMPLE_SIGNS.search(text) else NO_AI
+
+
 def scope_for(job: dict[str, Any]) -> str | None:
     """'requirements' – oferta dostaje tylko tytuł i wymagania; None – pełny opis."""
-    return REQ_ONLY if job.get("segment") in REQ_ONLY_SEGMENTS else None
+    return REQ_ONLY if ai_scope(job) != FULL else None
 
 
 DRAFT_SYSTEM = (
@@ -516,7 +550,7 @@ def _candidates(cur, lang: str, country: str | None = None) -> list[dict[str, An
     new, old, retry = [], [], []
     for j in rows:
         st = content_status(j, lang)
-        if st == "ok" or str(j["id"]) in dups:
+        if st == "ok" or str(j["id"]) in dups or ai_scope(j) == NO_AI:
             continue
         chk = (content_for(j, lang) or {}).get("check", {})
         if st == "failed" and (
@@ -529,6 +563,8 @@ def _candidates(cur, lang: str, country: str | None = None) -> list[dict[str, An
             if j["review_manual"] or other or "spot_salary_missing" in prev:
                 continue
         (retry if st == "failed" else new if j["review_status"] == "pending" else old).append(j)
+    skipped = sum(1 for j in rows if ai_scope(j) == NO_AI and content_status(j, lang) != "ok")
+    log.info("opisy: %d specjalistów bez opisu AI (zasada 20.12.2026: AI tylko dla prostych prac)", skipped)
     for group in (new, old, retry):  # proste prace przed specjalistycznymi (D19), dalej od najnowszych
         group.sort(key=lambda j: j.get("segment") in REQ_ONLY_SEGMENTS)
     return new + old + retry

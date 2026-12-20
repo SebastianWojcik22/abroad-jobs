@@ -30,7 +30,7 @@ Opisy są zapisywane partiami po 100 ofert, więc przerwany przebieg (np. limit 
 
    Opis firmy, ogólniki i dane osób są pomijane.
 
-   **Prace specjalistyczne („Dla fachowców”, D19, od 17.12.2026):** AI przygotowuje tylko tytuł i sekcję „Wymagania” (bez „W skrócie” i innych sekcji). Kontrola w kodzie i obie kontrole AI działają tak samo; kontroler nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie. Nocny przebieg opisuje najpierw proste prace, potem specjalistyczne.
+   **Prace specjalistyczne („Dla fachowców”, D19, od 17.12.2026):** AI przygotowuje tylko tytuł i sekcję „Wymagania” (bez „W skrócie” i innych sekcji). Kontrola w kodzie i obie kontrole AI działają tak samo; kontroler nie zgłasza braku innych sekcji, ale zgłasza pominięte ważne wymaganie. Nocny przebieg opisuje najpierw proste prace, potem specjalistyczne. **Od 20.12.2026 (D21):** pełny opis tylko proste prace bez doświadczenia; same wymagania: proste prace z doświadczeniem, specjaliści w fachu (`trades`) i specjaliści z sygnałem prostej pracy w treści; pozostali specjaliści bez opisu AI i bez szacunku płacy (kontrola nie wymaga dla nich opisu, specjalista bez stawki w ogłoszeniu nie trafia na stronę). Liczba pominiętych w logu kroku `localize`.
 2. **Kontrola w kodzie** (sztywne reguły, bez AI):
    - tytuł:
      - jest nazwą stanowiska, a nie hasłem ani pytaniem;
