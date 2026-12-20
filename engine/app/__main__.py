@@ -150,6 +150,17 @@ def cmd_occupation(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_exp_audit(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.exp_audit import run
+
+    client = _claude(settings, args.dry_run, "oferty do próby AI")
+    with connect(settings) as conn:
+        res = run(conn, client, n=args.n, max_input_tokens=args.max_input_tokens, dry_run=args.dry_run)
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
+
+
 def cmd_spotcheck(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.sources.http import PoliteClient
@@ -308,6 +319,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--country", help="tylko oferty z tego kraju (kod, np. CH)")
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty do klasyfikacji")
     p.set_defaults(func=cmd_occupation)
+
+    p = sub.add_parser("exp-audit", help="Próba AI: ocena doświadczenia na losowej próbce ofert (raport, bez zapisu)")
+    p.add_argument("--n", type=int, default=200)
+    p.add_argument("--max-input-tokens", type=int, default=600_000, help="twardy limit kosztu (tokeny wejścia)")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_exp_audit)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)
