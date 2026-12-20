@@ -146,3 +146,7 @@ Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Ho
 - **Kraj pracy (od 19.12.2026)**: import NAV bierze kraj z pola „miejsce pracy” w ogłoszeniu, a nie zakłada Norwegii. Kraj spoza listy obsługiwanych = `country_unsupported`. Kontrola sprawdza też tytuł (oryginalny i polski): nazwa innego kraju („Cyprus”, „Spain”, „på Island”, „w Hiszpanii”) = `country_mismatch`. Przymiotniki języka („Norwegian-speaking”), części kraju („Nord-Norge”) i tytuły z kilkoma krajami, w tym naszym („UK/Ireland”), nie są błędem. Testy: `engine/tests/test_country.py`.
 - **Niska stawka (od 19.12.2026, D20)**: miesięcznie w zł poniżej progu „min.” kraju z Ustawień = `pay_low`. Oferta nie jest odrzucana, czeka w panelu na Twoją decyzję. Zatwierdzona ręcznie zostaje na stronie.
 - **Część etatu**: oferta na część etatu (harmonogram „part” w faktach) nie dostaje szacunku z urzędu statystycznego, bo ten jest dla pełnego etatu. Bez stawki i bez minimum = `no_salary`, oferta schodzi ze strony.
+
+
+## Nowe źródła z `ats-discover` (2026-12-20)
+Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.

@@ -1,0 +1,326 @@
+# Nazwy firm do sondowania w publicznych ATS (hotele, gastronomia, logistyka, produkcja, handel, opieka). Slug = nazwa bez spacji.
+Leonardo Hotels
+Motel One
+Marriott
+Hilton
+Accor
+Radisson
+Steigenberger
+Novum Hospitality
+A&O Hostels
+Meininger
+Generator Hostels
+Sleepers
+Prizeotel
+Ibis
+Premier Inn
+Moxy
+citizenM
+Zoku
+Van der Valk
+Fletcher Hotels
+Bilderberg
+Postillion
+Hampshire Hotels
+Center Parcs
+Landal
+Roompot
+Dormio
+Efteling
+Europa-Park
+Phantasialand
+Hansa-Park
+Movie Park
+Tivoli
+Legoland
+Vapiano
+Peter Pane
+Hans im Glück
+Block House
+Nordsee
+Kamps
+Backwerk
+Subway
+Burger King
+KFC
+Five Guys
+Starbucks
+Pizza Hut
+Domino's
+L'Osteria
+Maredo
+Dean & David
+Enchilada
+Segafredo
+Ikea
+Lidl
+Aldi
+Rewe
+Edeka
+Kaufland
+Penny
+Netto
+Dm
+Rossmann
+Action
+Jumbo
+Albert Heijn
+Plus
+Picnic
+Gorillas
+Flink
+Zalando
+Otto
+Hermes
+GLS
+DHL
+DPD
+UPS
+FedEx
+PostNL
+Bpost
+Austrian Post
+Gebrüder Weiss
+Dachser
+Kuehne Nagel
+Rhenus
+Hellmann
+Fiege
+Arvato
+Geodis
+XPO
+Raben
+Van Gend & Loos
+Bol
+Coolblue
+Wehkamp
+Amazon Logistics
+Ceva
+Schenker
+Seacon
+Randstad
+Tempo-Team
+Adecco
+Manpower
+Hays
+Gi Group
+Persona Service
+Piening
+Orizon
+Covebo
+Otto Work Force
+Timing
+Start People
+Yacht
+Brunel
+Autobahn Tank
+Aramark
+Compass Group
+Sodexo
+Eurest
+Newrest
+Gate Gourmet
+Lufthansa Service
+Aviapartner
+Swissport
+Menzies
+WFS
+Worldwide Flight Services
+Sixt
+Europcar
+Hertz
+Avis
+Bosch
+Siemens
+Continental
+Schaeffler
+ZF
+Mahle
+Benteler
+Magna
+Webasto
+Kiekert
+Hella
+Daimler Truck
+Miele
+Vorwerk
+Stihl
+Liebherr
+Hochland
+Dr. Oetker
+Haribo
+Ferrero
+Mars
+Nestle
+Unilever
+Danone
+FrieslandCampina
+Vion
+Tönnies
+Wiesenhof
+PHW Gruppe
+Müller Group
+Bahlsen
+Lindt
+Barry Callebaut
+Hero
+Bonduelle
+Greenyard
+Agrifirm
+Plukon
+Royal Smilde
+Bakkavor
+Kerry Group
+Glanbia
+Dawn Meats
+Greencore
+Marine Harvest
+Mowi
+Cermaq
+Lerøy
+SalMar
+Grieg Seafood
+Norway Seafoods
+Nortura
+Orkla
+Tine
+Norgesgruppen
+Coop Norge
+Rema 1000
+Kiwi
+Joker
+Thon Hotels
+Scandic
+Nordic Choice
+Radisson Blu
+Strawberry
+Sodexo Norge
+Smartbox
+Bring
+Posten
+PostNord
+Schibsted
+ICA
+Axfood
+Hemköp
+Willys
+Max Burgers
+Espresso House
+Clarion
+Elite Hotels
+Best Western
+Dalecarlia
+Salling Group
+Netto Danmark
+Føtex
+Bilka
+Coop Danmark
+Dagrofa
+Arla
+Danish Crown
+Tulip
+Scandlines
+DFDS
+Maersk
+Vestas
+Danfoss
+Lego
+Novo Nordisk
+Carlsberg
+Royal Unibrew
+Kesko
+S Group
+Stockmann
+Finnair
+Fazer
+Paulig
+Valio
+Atria
+HKScan
+Lapland Hotels
+Levi
+Iceland Air
+Icelandair Hotels
+Fosshotel
+Reykjavik Excursions
+Gray Line Iceland
+Bonus
+Krónan
+Elior
+Dnata
+Hotelplan
+Kuoni
+Hotel Schweizerhof
+Bürgenstock
+Dorint
+Maritim
+Lindner Hotels
+Arcona
+Ameron
+Upstalsboom
+Dorfhotel
+Seaside Hotels
+Fleming's
+Intercityhotel
+H-Hotels
+Mercure
+Pullman
+Sofitel
+Hyatt
+Wyndham
+Holiday Inn
+Crowne Plaza
+Jurys Inn
+Dalata
+Maldron
+Clayton Hotels
+Tesco Ireland
+Supervalu
+Dunnes
+Musgrave
+Centra
+Applegreen
+Supermac's
+Abrakebabra
+Pret
+Costa
+Gourmet Burger
+Marlet
+Lux Airport
+Cargolux
+Luxair
+Cactus
+Delhaize
+Colruyt
+Carrefour
+Mestdagh
+Brico
+Makro
+Metro
+Selgros
+Transgourmet
+Bidfood
+Hanos
+Sligro
+Vomar
+Lekkerland
+Edeka Zentrale
+Rewe Group
+Globus
+Tegut
+Kaiser's
+Real
+Müller Drogerie
+Obi
+Hornbach
+Bauhaus
+Hagebau
+Toom
+Jysk
+Poco
+Roller
+Möbel Höffner
+XXXLutz
+Kika
+Leiner
+Segmüller

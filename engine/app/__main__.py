@@ -203,6 +203,19 @@ def cmd_careers(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_ats_discover(args: argparse.Namespace, settings: Settings) -> int:
+    from app.ats_discover import discover, promote
+    from app.db import connect
+
+    with connect(settings) as conn:
+        found = discover(conn, settings, limit=args.limit, workers=args.workers)
+        for f in found:
+            print(json.dumps({**f, "countries": sorted(f["countries"]), "titles": f["titles"][:3]}, ensure_ascii=False))
+        if args.apply:
+            log.info("Dodano źródeł: %d", promote(conn, found))
+    return 0
+
+
 def cmd_kraz(args: argparse.Namespace, settings: Settings) -> int:
     from app.agencies.kraz import fetch_abroad_agencies, save_agencies
     from app.sources.base import SourceNotConfigured
@@ -287,6 +300,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--country", default=None, help="np. CH")
     p.add_argument("--workers", type=int, default=8)
     p.set_defaults(func=cmd_careers)
+
+    p = sub.add_parser("ats-discover", help="Szuka firm w Recruitee/Greenhouse/Personio, dodaje źródła")
+    p.add_argument("--limit", type=int, default=5000)
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--apply", action="store_true", help="zapisz znalezione jako źródła")
+    p.set_defaults(func=cmd_ats_discover)
 
     p = sub.add_parser("osm", help="Katalog pracodawców (hotele, schroniska, restauracje) z OpenStreetMap")
     p.add_argument("--country", nargs="+", default=["CH"], help="kody krajów, np. CH AT NO")
