@@ -142,6 +142,11 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Symulacja na 7 dniach (5 183 oferty): pełny opis 1 072, same wymagania 1 723, bez AI 2 388. Próbka 80 ofert „bez AI”: same zawody specjalistyczne i kierownicze. Koszt opisów i szacunków niższy o ok. 45%.
 - Powrót: `AI_SCOPE = False` w `app/localize.py`.
 
+### D22. Teksty strony: prawdziwa skala, bez liczb na niekorzyść (20.12.2026)
+- Hero pod osobę bez doświadczenia. Nagłówek z kwotą tylko dla prawdziwej oferty: bez doświadczenia, mieszkanie w cenie, kwota brutto/netto od `HERO_PAY_MIN` (18 000 zł/mies., `web/src/app/(site)/pl/page.tsx`). Inaczej wersja bez kwoty.
+- Pokazujemy: „ponad 5 000 pracodawców” (wszyscy, od których zbieramy, `public_collect_stats`), „ponad 900 sprawdzonych ofert tygodniowo” (zatwierdzone w 7 dni), liczbę ofert bez doświadczenia. Zawsze zaokrąglone w dół. Nie pokazujemy liczby krajów, ofert „w bazie”, łącznej liczby ani specjalistycznych.
+- Źródła: „kilkadziesiąt źródeł” (dziś 57 aktywnych). „200+” dopiero, gdy będzie prawdą.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

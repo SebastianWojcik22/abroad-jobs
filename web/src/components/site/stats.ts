@@ -33,6 +33,13 @@ export async function getSiteStats(supabase: SupabaseClient): Promise<SiteStats 
   };
 }
 
+/** Pracodawcy, od których zbieramy oferty (wszystkie statusy poza odrzuconymi); null, gdy brak funkcji lub danych. */
+export async function getEmployersSeen(supabase: SupabaseClient): Promise<number | null> {
+  const { data } = await supabase.rpc('public_collect_stats');
+  const n = Number((data as { employers_seen: number | string }[] | null)?.[0]?.employers_seen);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export const fmtInt = (n: number) => n.toLocaleString('pl-PL');
 
 /** Cena z etykiety („59 zł/mies.”) – do „mniej niż 2 zł dziennie”. */
