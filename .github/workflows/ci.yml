@@ -62,6 +62,10 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v7
+      - name: Unikalne numery migracji (supabase db push myli pliki z tym samym numerem)
+        run: |
+          dup=$(ls supabase/migrations | cut -c1-14 | sort | uniq -d)
+          test -z "$dup" || { echo "::error::Ten sam numer migracji w kilku plikach: $dup"; exit 1; }
       - name: Zastosuj migracje na czystej bazie i przetestuj RLS
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/00_auth_stub.sql
