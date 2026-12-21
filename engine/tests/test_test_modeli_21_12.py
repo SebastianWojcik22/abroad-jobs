@@ -120,3 +120,31 @@ def test_polish_required_still_required():
     from app.classify import required_experience
 
     assert required_experience(["Wymagane doświadczenie na podobnym stanowisku"])
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Vi söker rutinerad och engagerad bartender för spännande uppdrag under säsongen.",
+        "Life søker nå etter en dreven og resultatorientert selger klar til å ta på seg vår viktigste rolle.",
+        "Vi söker erfaren lokalvårdare till våra kunder.",
+        "Vi søker kvalifisert og erfarende greenkeepers for 2027 season.",
+    ],
+)
+def test_seeking_experienced_adjective_is_experience(line):
+    desc = f"Om jobbet\n{line}\nArbetstid dag och kväll."
+    level, _, _ = classify_full("Bartender", desc, title_pl="Barman")
+    assert level != "none"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Vi söker dig både med och utan erfarenhet.",
+        "Vi söker både dig som har tidigare erfarenhet av lokalvård och dig som är nyfiken på att lära dig.",
+    ],
+)
+def test_seeking_with_or_without_experience_stays_none(line):
+    desc = f"Om jobbet\n{line}\nArbetstid dag och kväll."
+    level, _, _ = classify_full("Städare", desc, title_pl="Sprzątacz")
+    assert level == "none"
