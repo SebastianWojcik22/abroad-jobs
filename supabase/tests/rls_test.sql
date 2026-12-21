@@ -44,6 +44,7 @@ select 'h1', id, 'Zatwierdzona', 'Firma', 'NL', 'https://x', 'approved' from sou
 insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
 select 'h2', id, 'Do przejrzenia', 'Firma', 'NL', 'https://x', 'pending' from sources where slug = 't_src';
 insert into subscribers (email, status) values ('sub@example.com', 'active'), ('old@example.com', 'canceled');
+insert into model_verdicts (job_id, model, experience, qualification) select id, 'm', 'none', 'none' from jobs where dedup_hash = 'h1';
 grant execute on function public_teasers(int), public_stats(), public_site_stats(), public_country_counts(), public_category_counts(), public_pro_counts() to anon;
 set role authenticated;
 set request.jwt.claims = '{"email":"sub@example.com"}';
@@ -51,6 +52,7 @@ select pg_temp.assert((select count(*) from jobs) = 1, 'subskrybent widzi tylko 
 select pg_temp.assert((select count(*) from sources) = 0, 'subskrybent nie widzi źródeł');
 select pg_temp.assert((select count(*) from agencies) = 0, 'subskrybent nie widzi CRM');
 select pg_temp.assert((select count(*) from review_runs) = 0, 'subskrybent nie widzi kontroli ofert');
+select pg_temp.assert((select count(*) from model_verdicts) = 0, 'subskrybent nie widzi testu modeli');
 select pg_temp.assert((select count(*) from sector_min_wages) > 0, 'subskrybent widzi stawki minimalne');
 update sector_min_wages set amount = 1 where country = 'NO' and category = 'fish';
 select pg_temp.assert((select min(amount) from sector_min_wages) > 1, 'subskrybent nie edytuje stawek minimalnych');
@@ -64,6 +66,12 @@ set request.jwt.claims = '{"email":"stranger@example.com"}';
 select pg_temp.assert(not public.is_subscriber(), 'obcy to nie subskrybent');
 set request.jwt.claims = '{"email":"view@example.com"}';
 select pg_temp.assert(public.is_subscriber(), 'zespół widzi strefę subskrybenta');
+select pg_temp.assert((select count(*) from model_verdicts) = 1, 'viewer widzi test modeli');
+update model_verdicts set experience = 'required';
+select pg_temp.assert((select experience from model_verdicts) = 'none', 'viewer nie edytuje testu modeli');
+set request.jwt.claims = '{"email":"owner@example.com"}';
+update model_verdicts set experience = 'required';
+select pg_temp.assert((select experience from model_verdicts) = 'required', 'owner edytuje test modeli');
 reset role;
 set role anon;
 select pg_temp.assert((select count(*) from public_teasers(10)) = 1, 'anon widzi zajawki zatwierdzonych');
@@ -83,6 +91,7 @@ select pg_temp.assert((select count(*) from jobs) = 0, 'anon nie widzi tabeli of
 select pg_temp.assert((select count(*) from sector_min_wages) = 0, 'anon nie widzi tabeli stawek minimalnych');
 select pg_temp.assert((select count(*) from wage_estimates) = 0, 'anon nie widzi tabeli szacunków płac');
 select pg_temp.assert((select count(*) from review_runs) = 0, 'anon nie widzi kontroli ofert');
+select pg_temp.assert((select count(*) from model_verdicts) = 0, 'anon nie widzi testu modeli');
 reset role;
 insert into fx_rates (rate_date, from_currency, to_currency, rate) values ('2026-01-02', 'EUR', 'PLN', 4.2) on conflict do nothing;
 set role anon;

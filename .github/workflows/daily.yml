@@ -10,12 +10,16 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, ats-discover, ats-discover-apply, adzuna-probe, audit, exp-audit]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, ats-discover, ats-discover-apply, adzuna-probe, audit, exp-audit, judge-haiku, judge-compare]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers i localize-country jeden kod'
         type: string
         default: 'CH'
+      model:
+        description: 'Dla judge-compare: drugi model (np. gemma4:27b), porównywany z Haiku'
+        type: string
+        default: ''
 
 concurrency:
   group: daily
@@ -107,3 +111,10 @@ jobs:
       - name: Próba AI oceny doświadczenia (200 ofert, raport w logu, bez zapisu)
         if: inputs.step == 'exp-audit'
         run: python -m app exp-audit --n 200 --max-input-tokens 600000
+      - name: Test modeli – Haiku ocenia zestaw testowy 400 ofert (zapis w model_verdicts, ok. 0,5 zł)
+        if: inputs.step == 'judge-haiku'
+        run: python -m app judge --provider anthropic --max-input-tokens 2500000
+      - name: Test modeli – porównanie Haiku z drugim modelem (raport w logu)
+        if: inputs.step == 'judge-compare'
+        env: { MODEL_B: "${{ inputs.model }}" }
+        run: python -m app judge-compare --a claude-haiku-5-5 --b "$MODEL_B"
