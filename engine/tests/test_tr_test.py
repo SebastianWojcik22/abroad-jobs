@@ -95,3 +95,13 @@ def test_export_uses_dict_rows(tmp_path):
     n = export(Conn(), str(tmp_path / "o.jsonl"), n=20)
     assert seen["rf"] is not None
     assert n == 8  # najwyżej 4 z jednego kraju
+
+
+def test_no_think_keeps_prompt_and_disables_reasoning():
+    from app.judge import no_think
+
+    body = {"messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "U"}]}
+    no_think(body)
+    assert body["think"] is False and body["reasoning_effort"] == "none"
+    assert body["messages"][0]["content"] == "S"
+    assert body["messages"][1]["content"] == "U\n/no_think"

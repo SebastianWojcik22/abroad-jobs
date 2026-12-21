@@ -186,7 +186,8 @@ przymiotnik „rutinerad / rutinert / dreven / erfaren / erfarne” zaraz po „
 20 ofert ze strony z gotowym opisem Haiku (najwyżej 4 z kraju). `tr-run` na komputerze właściciela pisze opis
 modelem z Ollamy przez ten sam `draft_batch` (ten sam prompt `DRAFT_SYSTEM`, ten sam schemat) i puszcza wynik
 przez darmowe kontrole `draft_issues`. `tr-compare` daje Markdown: oryginał, Haiku, model lokalny. Nic nie trafia
-do bazy ani na stronę. Koszt: 0 zł (prąd).
+do bazy ani na stronę. Koszt: 0 zł (prąd). Opcja `--no-think` (judge, tr-run) wyłącza ukryte rozumowanie
+modelu przy tym samym prompcie – test, czy szybszy model trafia tak samo.
 
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
