@@ -40,7 +40,9 @@ DUTIES_START = RX(
 def _section(text: str, start: re.Pattern[str], limit: int = 2500) -> str | None:
     lines = text.splitlines()
     for i, ln in enumerate(lines):
-        if start.search(ln):
+        # nagłówek sekcji to krótka linia; „Vi ser etter deg som trives på kjøkkenet, men …” we wstępie to zdanie
+        # (test modeli 21.12.2026: sekcja wymagań brana ze wstępu, prawdziwa lista niżej była pomijana)
+        if start.search(ln) and len(ln.strip()) <= 90:
             out = []
             for nxt in lines[i + 1 :]:
                 if SECTION_END.search(nxt) and not start.search(nxt):
@@ -249,8 +251,11 @@ def _line(text: str, m: re.Match[str]) -> str:
 # „Har tidigare erfarenhet av lokalvård, gärna kontorsstädning” – „gärna” dotyczy dopisku po przecinku,
 # „(har du fagbrev som kokk er det positivt)” – atut w nawiasie; sam wymóg zostaje (test modeli 21.12.2026)
 _ASIDE = re.compile(
-    r"\((?!mile widziane\))[^()]*\)"
-    r"|,\s*(g[äa]rna|gerne|helst|idealerweise|ideally|preferably|bij voorkeur)\b(?![^;\n]*(erfar|erfahr|experien|ervaring|do[śs]wiadcz))[^,;]*",
+    # tylko dopisek warunkowy w nawiasie („(har du fagbrev … er det positivt)”); „(meriterande men inget krav)”
+    # zostaje – to on mówi, że całe zdanie jest atutem
+    r"\((?:har du|om du|if you|wenn du|hast du|dersom|heb je|als je|jeśli|je[żz]eli)[^()]*\)"
+    r"|,\s*(g[äa]rna|gerne|helst|idealerweise|ideally|preferably|bij voorkeur)\b"
+    r"(?![^;\n]*(erfar|erfahr|experien|ervaring|do[śs]wiadcz))[^,;(]*",
     re.I,
 )
 

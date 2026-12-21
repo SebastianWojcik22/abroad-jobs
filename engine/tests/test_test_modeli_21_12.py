@@ -31,6 +31,7 @@ Ansökan
 Skicka ditt CV."""
 
 KOKK = """Vi søker en engasjert kollega til barnehagens kjøkken.
+Vi ser etter deg som trives på kjøkkenet, men som også ønsker å være en synlig og positiv voksen i barnehagen.
 Arbeidsoppgaver
 • Planlegging og tilberedning av måltider for 76 barn
 Vi ser etter deg som
@@ -88,6 +89,11 @@ def test_keine_vorkenntnisse_is_no_experience():
         "Har du erfarenhet av lokalvård, gärna med kontorsstädning, är det ett plus",
         "Je hebt, bij voorkeur, al enige ervaring met magazijnwerk",
         "Erfaring fra kjøkken er en fordel (men ikke et krav)",
+        # fałszywe trafienia po pierwszej wersji poprawki (21.12): atut w nawiasie musi zostać atutem
+        "Har tidigare erfarenhet av städning, gärna flyttstädning (meriterande men inget krav).",
+        "Har erfarenhet av städning (meriterande men inget krav)",
+        "Erfarenhet från arbete i kök eller restaurang (meriterande men inget krav).",
+        "ha erfaring fra renhold (en fordel, men ikke et krav)",
     ],
 )
 def test_optional_experience_still_optional(line):

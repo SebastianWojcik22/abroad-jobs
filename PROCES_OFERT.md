@@ -171,6 +171,9 @@ ok. 2% błędów, w czekających ok. 10%; Gemma = jakość Haiku. Poprawione reg
 „søker … med erfaring”, wymóg z dopiskiem „, gärna …” albo atutem w nawiasie, sekcje „Vi ser etter deg som”
 i „What makes you the perfect candidate”, „Keine Vorkenntnisse erforderlich” = bez doświadczenia. Instrukcja
 modeli: szkoła średnia, wózek widłowy, zaświadczenia to nie wymagane kwalifikacje (fałszywe alarmy obu modeli).
+Poprawka tego samego dnia: pierwsza wersja zdejmowała każdy nawias, także „(meriterande men inget krav)”, i
+5 dobrych ofert na stronie dostało „Z doświadczeniem” – teraz pomijany jest tylko nawias warunkowy („(har du …)”),
+a nagłówek sekcji wymagań musi być krótką linią (zdanie „Vi ser etter deg som trives …” we wstępie to nie nagłówek).
 
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
