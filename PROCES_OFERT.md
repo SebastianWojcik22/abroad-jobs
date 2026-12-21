@@ -158,6 +158,13 @@ Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Ho
 - **Część etatu**: oferta na część etatu (harmonogram „part” w faktach) nie dostaje szacunku z urzędu statystycznego, bo ten jest dla pełnego etatu. Bez stawki i bez minimum = `no_salary`, oferta schodzi ze strony.
 
 
+## Test modeli AI (`app judge`, od 2026-12-21)
+
+Tylko pomiar – nie zmienia ofert ani strony. Różne modele (Haiku w chmurze, model lokalny w Ollama, inne API)
+oceniają te same oferty z sekcji „Bez doświadczenia” tą samą instrukcją co `exp-audit` (doświadczenie,
+kwalifikacje, prosta praca, cytat). Werdykt „wymagane” liczy się tylko z cytatem, który stoi w ogłoszeniu.
+`app judge-compare` pokazuje, gdzie modele się różnią; z tego wybieramy model do codziennej kontroli.
+
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
 - **Przegląd zapisu (20.12.2026)**: z 185 dodanych firm 50 wyłączono (`is_enabled=false`): inne firmy o tej samej nazwie lub same oferty biurowe (Cresta, Teneo, Tide, Skatteetaten…). Reguła w `promote`: firma wchodzi tylko, gdy choć jeden tytuł to prosta praca (`SIMPLE_TITLE`) i nie jest biurowy (`OFFICE_TITLE`); Personio bez rozpoznanego kraju dostaje DE/AT/CH zamiast wszystkich krajów; nieznany ATS jest pomijany zamiast przerywać zapis. Wyłączone źródła zostają w tabeli, więc kolejny `--apply` ich nie doda. Testy: `engine/tests/test_ats.py`. Koszt: 0 zł (sam kod).

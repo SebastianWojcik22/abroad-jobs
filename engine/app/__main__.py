@@ -7,7 +7,7 @@ import json
 import logging
 import sys
 
-from app.config import Settings
+from app.config import Settings, load_dotenv
 from app.localize import LANGS as CONTENT_LANGS
 from app.sources import registry
 
@@ -157,6 +157,41 @@ def cmd_exp_audit(args: argparse.Namespace, settings: Settings) -> int:
     client = _claude(settings, args.dry_run, "oferty do próby AI")
     with connect(settings) as conn:
         res = run(conn, client, n=args.n, max_input_tokens=args.max_input_tokens, dry_run=args.dry_run)
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_judge(args: argparse.Namespace, settings: Settings) -> int:
+    import os
+
+    from app.db import connect
+    from app.judge import AnthropicJudge, OpenAICompatJudge, run
+
+    if args.provider == "anthropic":
+        client = _claude(settings, args.dry_run, "oferty do testu modeli")
+        if client is None and not args.dry_run:
+            return 1
+        judge = AnthropicJudge(client)
+    else:
+        base = args.base_url or os.getenv("JUDGE_BASE_URL") or "http://localhost:11434/v1"
+        model = args.model or os.getenv("JUDGE_MODEL")
+        if not model:
+            log.error("Podaj --model albo JUDGE_MODEL (np. gemma4:27b)")
+            return 2
+        judge = OpenAICompatJudge(base, model, os.getenv("JUDGE_API_KEY"))
+    with connect(settings) as conn:
+        res = run(conn, judge, level=args.level, limit=args.limit, max_input_tokens=args.max_input_tokens,
+                  redo=args.redo, dry_run=args.dry_run)  # fmt: skip
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_judge_compare(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.judge import compare
+
+    with connect(settings) as conn:
+        res = compare(conn, args.a, args.b)
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0
 
@@ -326,6 +361,27 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_exp_audit)
 
+    p = sub.add_parser("judge", help="Test modeli: ocena ofert ze strony wybranym modelem (model_verdicts)")
+    p.add_argument(
+        "--provider",
+        choices=["anthropic", "openai"],
+        default="openai",
+        help="anthropic = Claude Haiku; openai = API zgodne z OpenAI (Ollama lokalnie, DeepSeek, Mistral…)",
+    )
+    p.add_argument("--model", help="nazwa modelu dla --provider openai (domyślnie JUDGE_MODEL)")
+    p.add_argument("--base-url", help="adres API (domyślnie JUDGE_BASE_URL albo Ollama http://localhost:11434/v1)")
+    p.add_argument("--level", default="none", choices=["none", "some", "specialist"])
+    p.add_argument("--limit", type=int, default=1000)
+    p.add_argument("--max-input-tokens", type=int, default=0, help="twardy limit kosztu dla płatnych API (0 = bez)")
+    p.add_argument("--redo", action="store_true", help="oceń ponownie oferty już ocenione tym modelem")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_judge)
+
+    p = sub.add_parser("judge-compare", help="Test modeli: porównanie werdyktów dwóch modeli na tych samych ofertach")
+    p.add_argument("--a", required=True, help="model A, np. claude-haiku-5-5")
+    p.add_argument("--b", required=True, help="model B, np. gemma4:27b")
+    p.set_defaults(func=cmd_judge_compare)
+
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)
     p.add_argument("--dry-run", action="store_true", help="tylko sprawdź, nic nie zapisuj")
@@ -365,6 +421,7 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    load_dotenv()
     return args.func(args, Settings.from_env())
 
 

@@ -8,6 +8,19 @@ from dataclasses import dataclass
 USER_AGENT_DEFAULT = "abroad-jobs-bot/0.1 (+kontakt w README projektu)"
 
 
+def load_dotenv(path: str = ".env") -> None:
+    """Lokalnie (komputer właściciela): KEY=VALUE z pliku .env do środowiska; nie nadpisuje istniejących."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str | None

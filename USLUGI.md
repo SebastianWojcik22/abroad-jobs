@@ -139,6 +139,15 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 | Użycie | „Zadania dzienne”, model Claude Haiku 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
 | Koszt | ok. 0,001 $ za ofertę (opis + kontrola); na start (ok. 1 400 ofert) ok. 1–2 $, potem ok. 1–3 $/mies. Zużycie tokenów: log kroku („usage”) |
 
+## 7c. Test modeli AI – model lokalny (Ollama) i inne API (od 21.12.2026)
+
+| Co | Wartość |
+|---|---|
+| Po co | ta sama ocena doświadczenia ofert różnymi modelami, porównanie jakości i kosztu (`python -m app judge`, `judge-compare`, tabela `model_verdicts`) |
+| Model lokalny | Ollama (https://ollama.com, darmowe, bez konta) na komputerze właściciela (Radeon RX 7900 XTX 24 GB); instrukcja: `engine/LOCAL_MODEL.md` |
+| Zmienne (tylko lokalnie w `engine/.env`, nigdy w repo) | `DATABASE_URL` (ten sam co w Actions), `JUDGE_BASE_URL` (domyślnie `http://localhost:11434/v1`), `JUDGE_MODEL` (np. nazwa modelu z Ollama), opcjonalnie `JUDGE_API_KEY` (tylko dla płatnych API innych firm – na razie żadnego) |
+| Koszt | lokalnie: tylko prąd (ok. 0,4 kWh na godzinę pracy karty); Haiku w Actions: krok `judge-haiku`, limit 2,5 mln tokenów wejścia (ok. 0,25 $) |
+
 ## 7b. Dane płacowe do szacunków (bez kont)
 
 | Źródło | Dostęp |

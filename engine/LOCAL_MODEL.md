@@ -1,0 +1,21 @@
+# Model lokalny do oceny ofert (Windows, Radeon RX 7900 XTX 24 GB)
+
+Cel: ten sam test co Haiku (`python -m app judge`), ale na darmowym modelu na komputerze właściciela.
+Instrukcję wykonuje Claude Code na komputerze (Remote Control); właściciel tylko zatwierdza instalacje
+i sam wkleja `DATABASE_URL` do pliku `engine/.env` (Claude nie widzi i nie zapisuje klucza).
+
+1. **Ollama**: zainstaluj z https://ollama.com/download (Windows). Radeon RX 7900 XTX jest na liście
+   obsługiwanych kart (ROCm/HIP w sterowniku AMD Adrenalin; bez tego Ollama użyje Vulkan – też działa).
+   Sprawdź: `ollama run <model> "test"` i `ollama ps` → kolumna PROCESSOR ma pokazać `100% GPU`.
+2. **Model** (mieści się w 24 GB): kandydaci z biblioteki Ollama, wybierz aktualną nazwę przez stronę
+   https://ollama.com/library – Gemma 4 26B (MoE, szybki), Qwen 27B/32B w kwantyzacji Q4. Zacznij od Gemmy.
+3. **Silnik**: Python 3.12, `git clone https://github.com/SebastianWojcik22/abroad-jobs`, potem
+   `cd abroad-jobs/engine && pip install -e .`
+4. **Klucz**: właściciel tworzy `engine/.env` z linią `DATABASE_URL=...` (Supabase → Project Settings →
+   Database → Connection string, ta sama wartość co sekret w GitHub Actions). Plik `.env` jest w `.gitignore`.
+5. **Próba**: `python -m app judge --model <nazwa> --limit 5`, potem całość:
+   `python -m app judge --model <nazwa> --limit 1000` (przerwany przebieg rusza od miejsca przerwania).
+6. **Porównanie**: Actions → Zadania dzienne → krok `judge-compare`, pole „model” = nazwa modelu lokalnego.
+
+Wieczorny przebieg (później, po teście): Harmonogram zadań Windows, codziennie o wybranej godzinie,
+`python -m app judge ...` w folderze `engine`.
