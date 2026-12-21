@@ -105,3 +105,34 @@ def test_run_file_writes_verdicts_and_resumes(tmp_path):
     assert res["to_judge"] == 1 and j.calls == 3
     got = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
     assert len(got) == 3 and all(g["quote_ok"] and g["work_country"] == "NO" for g in got)
+
+
+def test_export_all_scope_and_order(tmp_path):
+    import json as _json
+
+    from app.judge import SCOPES, export_all
+
+    seen = {}
+
+    class Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, q, p):
+            seen["q"], seen["p"] = q, p
+
+        def fetchall(self):
+            return [{"id": "a", "title": "T", "description": "x" * 300, "stratum": "strona_none"}]
+
+    class Conn:
+        def cursor(self, row_factory=None):
+            return Cur()
+
+    out = tmp_path / "all.jsonl"
+    assert export_all(Conn(), str(out), "none") == 1
+    assert SCOPES["none"] in seen["q"] and "review_status in ('approved', 'pending')" in seen["q"]
+    assert seen["q"].index("approved' then 0") < seen["q"].index("order by") + 200
+    assert _json.loads(out.read_text(encoding="utf-8"))["stratum"] == "strona_none"

@@ -195,10 +195,10 @@ def cmd_judge(args: argparse.Namespace, settings: Settings) -> int:
 
 def cmd_judge_export(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
-    from app.judge import export_test_set
+    from app.judge import export_all, export_test_set
 
     with connect(settings) as conn:
-        n = export_test_set(conn, args.output)
+        n = export_all(conn, args.output, args.scope) if args.scope else export_test_set(conn, args.output)
     print(json.dumps({"exported": n, "file": args.output}))
     return 0
 
@@ -433,6 +433,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("judge-export", help="Test modeli: zestaw testowy do pliku JSONL (dla modelu lokalnego)")
     p.add_argument("--output", default="test_set.jsonl")
+    p.add_argument(
+        "--scope",
+        choices=["none", "basic", "all"],
+        help="zamiast zestawu 400: wszystkie aktywne oferty (strona + czekające)",
+    )
     p.set_defaults(func=cmd_judge_export)
 
     p = sub.add_parser("judge-compare", help="Test modeli: porównanie werdyktów dwóch modeli na tych samych ofertach")

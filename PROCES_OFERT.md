@@ -189,6 +189,12 @@ przez darmowe kontrole `draft_issues`. `tr-compare` daje Markdown: oryginał, Ha
 do bazy ani na stronę. Koszt: 0 zł (prąd). Opcja `--no-think` (judge, tr-run) wyłącza ukryte rozumowanie
 modelu przy tym samym prompcie – test, czy szybszy model trafia tak samo.
 
+**Pełny przegląd modelem lokalnym (od 21.12.2026)**: Actions → „Test modeli AI” → `export-all` zapisuje wszystkie
+aktywne oferty (strona + oczekujące, opis do 3500 znaków) od najważniejszych: strona „bez doświadczenia”, strona
+„z doświadczeniem”, strona fachowcy, potem oczekujące w tej samej kolejności. Na komputerze `judge --input
+all_jobs.jsonl` (przerwany przebieg rusza od miejsca przerwania). Wyniki trafiają do `model_verdicts`; statusy ofert
+się nie zmieniają, raport rozbieżności z regułami idzie do właściciela.
+
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
 - **Przegląd zapisu (20.12.2026)**: z 185 dodanych firm 50 wyłączono (`is_enabled=false`): inne firmy o tej samej nazwie lub same oferty biurowe (Cresta, Teneo, Tide, Skatteetaten…). Reguła w `promote`: firma wchodzi tylko, gdy choć jeden tytuł to prosta praca (`SIMPLE_TITLE`) i nie jest biurowy (`OFFICE_TITLE`); Personio bez rozpoznanego kraju dostaje DE/AT/CH zamiast wszystkich krajów; nieznany ATS jest pomijany zamiast przerywać zapis. Wyłączone źródła zostają w tabeli, więc kolejny `--apply` ich nie doda. Testy: `engine/tests/test_ats.py`. Koszt: 0 zł (sam kod).
