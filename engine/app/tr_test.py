@@ -69,9 +69,11 @@ def _jsonable(o: Any) -> Any:
 
 def export(conn, path: str, n: int = 20) -> int:
     """Oferty ze strony z gotowym opisem Haiku (proste prace, różne kraje), zawsze te same (seed)."""
+    import psycopg.rows
+
     from app.review import JOB_COLS
 
-    with conn.cursor() as cur:
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
             f"select {JOB_COLS} from public.jobs where review_status = 'approved' and segment = 'basic'"
             " and content_tr->'pl'->'check'->>'ok' = 'true' and length(description) > 400"
