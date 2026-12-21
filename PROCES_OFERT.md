@@ -210,5 +210,5 @@ Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez sp
 2. Oferta prosta bez twardego błędu → AI-sędzia (Haiku, Batch) czyta oryginał: doświadczenie wymagane / mile widziane / brak + dosłowny cytat (kod sprawdza cytat).
 3. Polski opis (Haiku, Batch, 2 kontrole) – trzeci głos.
 4. Etykieta = większość z 3 głosów; brak większości → „Z doświadczeniem” + lista rozbieżności → nowe reguły.
-5. Limit 50 zł/mies. na Claude API; po przekroczeniu kroki AI czekają.
+5. Limit 50 zł/mies. na Claude API (`ai_budget`, koszt kroków w `ai_usage`, `engine/app/budget.py`). Dzienna pula = (limit − wydane przed dziś) / dni do końca miesiąca; oferty ponad pulę czekają do jutra, najlepsze idą pierwsze. Nowe opisy mają pierwszeństwo przed ponowną kontrolą starych.
 6. Co tydzień próbka ze strony, cel < 1% błędów.

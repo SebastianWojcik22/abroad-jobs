@@ -621,7 +621,6 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
     Przy ~100 ofertach na przebieg każdy opis na stronie jest sprawdzany ponownie co kilkanaście dni.
     Błąd -> check.ok = false (oferta wraca do przejrzenia przy kontroli ofert, opis powstaje od nowa z uwagami).
     """
-    import anthropic
     import psycopg
     from psycopg.types.json import Jsonb
 
@@ -654,12 +653,8 @@ def recheck_jobs(conn, client=None, limit: int = 100, apply: bool = True, lang: 
                 found[str(j["id"])] = code
             else:
                 to_ai.append((j, {k: loc[k] for k in ("title", "summary", "sections", "scope") if k in loc}))
-        for batch in _batches(to_ai, BATCH):
-            try:
-                found.update(check_batch(client, batch, lang, res.usage))
-            except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-                log.error("Ponowna kontrola opisów: błąd API: %s", e)
-                break
+        got, _down = _parallel(lambda b, u: check_batch(client, b, lang, u), _batches(to_ai, BATCH), res, client)
+        found.update(got)
         at = datetime.now(UTC).isoformat(timespec="seconds")
         for j in rows:
             jid = str(j["id"])
@@ -689,9 +684,14 @@ WORKERS = 4  # równoległe zapytania do API
 CHUNK = 100  # ofert na partię opisów; po każdej partii zapis do bazy
 
 
-def _parallel(fn, batches, res) -> tuple[dict, bool]:
-    """fn(batch, usage) dla paczek równolegle; zwraca (połączone wyniki, czy API przestało odpowiadać)."""
+def _parallel(fn, batches, res, client=None) -> tuple[dict, bool]:
+    """fn(batch, usage) dla paczek równolegle; zwraca (połączone wyniki, czy API przestało odpowiadać).
+
+    W trybie Batch (D23) wszystkie paczki kroku idą naraz, więc trafiają do jednej paczki Batch API.
+    """
     import anthropic
+
+    from app.llm import workers
 
     out: dict = {}
     down = False
@@ -704,7 +704,7 @@ def _parallel(fn, batches, res) -> tuple[dict, bool]:
             log.error("Claude: błąd API: %s", e)
             return {}, u, True
 
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+    with ThreadPoolExecutor(max_workers=workers(client, len(batches), WORKERS)) as ex:
         for got, u, err in ex.map(one, batches):
             out.update(got)
             down = down or err
@@ -736,7 +736,8 @@ def localize_jobs(
         conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
 
         # partiami z zapisem po każdej: przerwany przebieg (limit czasu GitHuba 6 h) nie traci gotowych opisów
-        parts = _batches(todo, CHUNK)
+        # Batch: cała porcja naraz (każda runda to jedna paczka Batch, czekanie kilka minut na rundę)
+        parts = _batches(todo, len(todo) if getattr(client, "batch", False) else CHUNK)
         for i, part in enumerate(parts):
             if _localize_part(conn, cur, client, part, lang, res):
                 res.skipped += sum(len(x) for x in parts[i + 1 :])  # API nie odpowiada – reszta w następnym przebiegu
@@ -766,7 +767,9 @@ def _localize_part(conn, cur, client, todo: list[dict[str, Any]], lang: str, res
             break
         res.rounds = max(res.rounds, rnd)
         feedback = {str(j["id"]): [x for x in issues.get(str(j["id"]), []) if x != NO_ANSWER] for j in left}
-        got, down = _parallel(lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res)
+        got, down = _parallel(
+            lambda b, u, fb=feedback: draft_batch(client, b, fb, lang, u), _batches(left, BATCH), res, client
+        )
         api_down = api_down or down
         to_check = []
         for j in left:
@@ -786,6 +789,7 @@ def _localize_part(conn, cur, client, todo: list[dict[str, Any]], lang: str, res
                 lambda b, u, second=second: check_batch(client, b, lang, u, second=second),
                 _batches(to_check, BATCH),
                 res,
+                client,
             )
             api_down = api_down or down
             for j, _ in to_check:

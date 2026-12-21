@@ -138,6 +138,8 @@ Bez własnego SMTP Supabase wysyła maile **tylko do członków zespołu** i kil
 | Klucz | sekret Actions `ANTHROPIC_API_KEY` (bez klucza kroki „Polskie tytuły” i „Opis oferty” tylko liczą oferty, a nowe oferty nie są publikowane) |
 | Użycie | „Zadania dzienne”, model Claude Haiku 5.5: `python -m app translate` (tytuły z obcych źródeł) i `python -m app localize` (opis oferty po polsku + kontrola ze źródłem przed publikacją) |
 | Koszt | ok. 0,001 $ za ofertę (opis + kontrola); na start (ok. 1 400 ofert) ok. 1–2 $, potem ok. 1–3 $/mies. Zużycie tokenów: log kroku („usage”) |
+| Batch API (od 22.12.2026, D23) | kroki `translate`, `occupation`, `localize` wysyłają zapytania paczką Batch (ten sam klucz, połowa ceny, wynik po kilku minutach – job czeka). Wyłączenie: `ai_budget.use_batch = false` w bazie |
+| Limit wydatków (D23) | 50 zł/mies. z VAT, w tabeli `ai_budget` (edytowalne). Każdy krok zapisuje koszt w `ai_usage`; ponad dzienną pulę oferty czekają do jutra. Dodatkowo w console.anthropic.com → Limits ustaw miesięczny limit ok. 10 $ (≈ 50 zł z VAT) jako drugi bezpiecznik |
 
 ## 7c. Test modeli AI – model lokalny (Ollama) i inne API (od 21.12.2026)
 

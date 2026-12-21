@@ -14,6 +14,7 @@ Później opis oferty i jego kontrola (app.localize) widzi nazwę grupy i może 
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -172,36 +173,46 @@ def classify_jobs(
         conn.commit()  # bez otwartej transakcji w czasie zapytań do Claude/stron (blokowałaby migracje bazy)
         if client is None or not apply:
             return res
-        updates = []
+        from app.llm import workers
+
+        tasks = []
         for country, groups in groups_by_country.items():
             mine = [j for j in jobs if j["country"] == country]
             for i in range(0, len(mine), BATCH):
-                part = mine[i : i + BATCH]
-                a = classify(client, part, groups, res.usage, second=False)
-                b = classify(client, part, groups, res.usage, second=True)
-                for j in part:
-                    jid = str(j["id"])
-                    if jid not in a or jid not in b:
-                        continue  # brak odpowiedzi – spróbuje w następnym przebiegu
-                    code = decide(a[jid], b[jid])
-                    if code:
-                        res.agreed += 1
-                    elif a[jid] == b[jid] == NONE:
-                        res.none += 1
-                    else:
-                        res.disagreed += 1
-                        if len(res.items) < 30:
-                            res.items.append({"id": jid, "title": (j["title"] or "")[:100], "a": a[jid], "b": b[jid]})
-                    prev = (j.get("occupation_check") or {}).get("attempts", 0)
-                    check = {
-                        "a": a[jid],
-                        "b": b[jid],
-                        "ok": bool(code),
-                        "label": groups.get(code or "", ""),
-                        "attempts": prev + 1,
-                        "at": now,
-                    }
-                    updates.append((code, Jsonb(check), j["id"]))
+                tasks.append((mine[i : i + BATCH], groups))
+
+        def one(t):
+            part, groups = t
+            return classify(client, part, groups, res.usage, False), classify(client, part, groups, res.usage, True)
+
+        # z Batch API wszystkie paczki naraz (jedna paczka Batch na obie klasyfikacje po kolei)
+        with ThreadPoolExecutor(max_workers=workers(client, len(tasks), 1)) as ex:
+            answers = list(ex.map(one, tasks))
+        updates = []
+        for (part, groups), (a, b) in zip(tasks, answers, strict=True):
+            for j in part:
+                jid = str(j["id"])
+                if jid not in a or jid not in b:
+                    continue  # brak odpowiedzi – spróbuje w następnym przebiegu
+                code = decide(a[jid], b[jid])
+                if code:
+                    res.agreed += 1
+                elif a[jid] == b[jid] == NONE:
+                    res.none += 1
+                else:
+                    res.disagreed += 1
+                    if len(res.items) < 30:
+                        res.items.append({"id": jid, "title": (j["title"] or "")[:100], "a": a[jid], "b": b[jid]})
+                prev = (j.get("occupation_check") or {}).get("attempts", 0)
+                check = {
+                    "a": a[jid],
+                    "b": b[jid],
+                    "ok": bool(code),
+                    "label": groups.get(code or "", ""),
+                    "attempts": prev + 1,
+                    "at": now,
+                }
+                updates.append((code, Jsonb(check), j["id"]))
         cur.executemany("update public.jobs set occupation = %s, occupation_check = %s where id = %s", updates)
     conn.commit()
     return res

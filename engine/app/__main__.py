@@ -8,6 +8,7 @@ import logging
 import sys
 
 from app.config import Settings, load_dotenv
+from app.llm import MODEL
 from app.localize import LANGS as CONTENT_LANGS
 from app.sources import registry
 
@@ -97,8 +98,11 @@ def cmd_review(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def _claude(settings: Settings, dry_run: bool, what: str):
-    """Klient Claude albo None (próba albo brak klucza – wtedy polecenie tylko liczy)."""
+def _claude(settings: Settings, dry_run: bool, what: str, batch: bool = False):
+    """Klient Claude albo None (próba albo brak klucza – wtedy polecenie tylko liczy).
+
+    Zawsze z licznikiem tokenów (strażnik budżetu, D23); `batch=True` – zapytania przez Batch API (−50%).
+    """
     if dry_run:
         return None
     if not settings.anthropic_api_key:
@@ -106,16 +110,31 @@ def _claude(settings: Settings, dry_run: bool, what: str):
         return None
     import anthropic
 
-    return anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    from app.llm import Client
+
+    return Client(anthropic.Anthropic(api_key=settings.anthropic_api_key), batch=batch)
+
+
+def _budgeted(conn, settings: Settings, args: argparse.Namespace, what: str):
+    """(klient, budżet) dla płatnego kroku: Batch według ai_budget.use_batch, budżet z bazy."""
+    from app import budget as bud
+
+    b = bud.load(conn)
+    batch = b.use_batch and not getattr(args, "no_batch", False)
+    return _claude(settings, args.dry_run, what, batch=batch), b
 
 
 def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
+    from app import budget as bud
     from app.db import connect
     from app.translate import translate_titles
 
-    client = _claude(settings, args.dry_run, "oferty bez polskiego tytułu")
     with connect(settings) as conn:
-        res = translate_titles(conn, client, limit=args.limit, apply=not args.dry_run)
+        client, b = _budgeted(conn, settings, args, "oferty bez polskiego tytułu")
+        limit = bud.allow(conn, b, "translate", args.limit) if client else args.limit
+        res = translate_titles(conn, client, limit=limit, apply=not args.dry_run)
+        if client:
+            bud.record(conn, b, "translate", client, res.translated + res.failed, MODEL)
     print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(),
                       "waiting_titles": res.items if args.list else res.items[:20]},
                      ensure_ascii=False, indent=1))  # fmt: skip
@@ -123,15 +142,20 @@ def cmd_translate(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
+    from app import budget as bud
     from app.db import connect
     from app.localize import localize_jobs, recheck_jobs
 
-    client = _claude(settings, args.dry_run, "oferty bez opisu w języku strony")
     with connect(settings) as conn:
-        res = localize_jobs(
-            conn, client, limit=args.limit, apply=not args.dry_run, lang=args.lang, country=args.country
-        )
-        rc = recheck_jobs(conn, client, limit=args.recheck, apply=not args.dry_run, lang=args.lang)
+        client, b = _budgeted(conn, settings, args, "oferty bez opisu w języku strony")
+        limit, recheck = args.limit, args.recheck
+        if client:  # nowe opisy mają pierwszeństwo przed ponowną kontrolą starych
+            n = bud.allow(conn, b, "localize", args.limit + args.recheck)
+            limit, recheck = min(args.limit, n), max(0, min(args.recheck, n - args.limit))
+        res = localize_jobs(conn, client, limit=limit, apply=not args.dry_run, lang=args.lang, country=args.country)
+        rc = recheck_jobs(conn, client, limit=recheck, apply=not args.dry_run, lang=args.lang)
+        if client:
+            bud.record(conn, b, "localize", client, res.passed + res.failed + rc.still_ok + rc.failed, MODEL)
     print(json.dumps({"dry_run": args.dry_run or client is None, "lang": args.lang, **res.stats(),
                       "examples": res.items, "recheck": {**rc.stats(), "examples": rc.items}},
                      ensure_ascii=False, indent=1))  # fmt: skip
@@ -139,12 +163,16 @@ def cmd_localize(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_occupation(args: argparse.Namespace, settings: Settings) -> int:
+    from app import budget as bud
     from app.db import connect
     from app.occupation import classify_jobs
 
-    client = _claude(settings, args.dry_run, "oferty bez stawki do przypisania grupy zawodu")
     with connect(settings) as conn:
-        res = classify_jobs(conn, client, limit=args.limit, apply=not args.dry_run, country=args.country)
+        client, b = _budgeted(conn, settings, args, "oferty bez stawki do przypisania grupy zawodu")
+        limit = bud.allow(conn, b, "occupation", args.limit) if client else args.limit
+        res = classify_jobs(conn, client, limit=limit, apply=not args.dry_run, country=args.country)
+        if client:
+            bud.record(conn, b, "occupation", client, res.candidates, MODEL)
     print(json.dumps({"dry_run": args.dry_run or client is None, **res.stats(), "disagreed_examples": res.items},
                      ensure_ascii=False, indent=1))  # fmt: skip
     return 0
