@@ -165,6 +165,13 @@ oceniają stały zestaw 400 ofert (150 strona bez dośw., 100 strona z dośw., 1
 kwalifikacje, prosta praca, cytat, kraj pracy, czy podano kwotę). Werdykt „wymagane” liczy się tylko z cytatem, który stoi w ogłoszeniu.
 `app judge-compare` pokazuje, gdzie modele się różnią; z tego wybieramy model do codziennej kontroli.
 
+**Wynik 21.12.2026 (400 ofert, Haiku 5.5 i Gemma 4 26B lokalnie):** reguły na stronie („Bez doświadczenia”)
+ok. 2% błędów, w czekających ok. 10%; Gemma = jakość Haiku. Poprawione reguły (test `test_test_modeli_21_12.py`):
+„Wymaga… doświadcz…”, „Minimum 1,5 roku doświadczenia”, „… warunek konieczny”, „You are an experienced…”,
+„søker … med erfaring”, wymóg z dopiskiem „, gärna …” albo atutem w nawiasie, sekcje „Vi ser etter deg som”
+i „What makes you the perfect candidate”, „Keine Vorkenntnisse erforderlich” = bez doświadczenia. Instrukcja
+modeli: szkoła średnia, wózek widłowy, zaświadczenia to nie wymagane kwalifikacje (fałszywe alarmy obu modeli).
+
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
 - **Przegląd zapisu (20.12.2026)**: z 185 dodanych firm 50 wyłączono (`is_enabled=false`): inne firmy o tej samej nazwie lub same oferty biurowe (Cresta, Teneo, Tide, Skatteetaten…). Reguła w `promote`: firma wchodzi tylko, gdy choć jeden tytuł to prosta praca (`SIMPLE_TITLE`) i nie jest biurowy (`OFFICE_TITLE`); Personio bez rozpoznanego kraju dostaje DE/AT/CH zamiast wszystkich krajów; nieznany ATS jest pomijany zamiast przerywać zapis. Wyłączone źródła zostają w tabeli, więc kolejny `--apply` ich nie doda. Testy: `engine/tests/test_ats.py`. Koszt: 0 zł (sam kod).

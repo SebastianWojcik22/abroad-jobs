@@ -18,7 +18,10 @@ REQ_START = RX(
     r"|kvalifikasjoner|kvalifikationer|krav\b|vi s[øö]ker deg som|vi s[öo]ker dig som|vi ser g[äa]rna att|[öo]nskv[äa]rd"
     r"|anforderungen|ihr profil|dein profil|das bringst du mit|was du mitbringst|wir erwarten"
     r"|wat vragen wij|wat wij vragen|profiel|functie-eisen|requirements|qualifications|your profile|who you are"
-    r"|profil recherch|votre profil|exigences)"
+    r"|profil recherch|votre profil|exigences"
+    # test modeli 21.12.2026: „Vi ser etter deg som”, „What makes you the perfect candidate”, „Hva vi ser etter”
+    r"|vi ser etter deg som|vi ser efter dig som|hva vi ser etter|vad vi s[öo]ker|what makes you|perfect candidate"
+    r"|what we.re looking for|what we are looking for)"
 )
 SECTION_END = RX(
     r"^\W*(oferujemy|co oferujemy|zapewniamy|benefity|vi tilbyr|vi erbjuder|wir bieten|unser angebot|das bieten wir"
@@ -118,7 +121,7 @@ HEAVY_LICENCE = RX(
     r"|yrkessj[åa]f[øo]rkompetanse|ykb\b|code 95|\bhgv\b|\bcpc\b"
 )
 YEARS = RX(
-    r"(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)\s*(\+\s*)?(lat|lata|rok|rocznego|letni)\w*\s*(do[śs]wiadcz|pracy|sta[żz])"
+    r"(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)(?:[.,]\d)?\s*(\+\s*)?(lat|lata|rok|roku|rocznego|letni)\w*\s*(do[śs]wiadcz|pracy|sta[żz])"
     r"|do[śs]wiadczeni\w*[^.\n]{0,40}?(min\.?|minimum|co najmniej|przynajmniej|od)\s*(\d+)\s*(lat|lata|rok)"
     r"|(\d+)\s*\+?\s*(lat|lata)\s*do[śs]wiadcz"
     r"|(\d+)\+?\s*(years?|jahre?|[åa]rs?|jaar)\w*\s*(of\s*)?(relevant\w* |einschl[äa]gig\w* |relevant |werk)?(experience|berufserfahrung|erfahrung|erfaring|erfarenhet|ervaring)"
@@ -127,6 +130,10 @@ YEARS = RX(
 EXPERIENCE = RX(
     r"do[śs]wiadczeni\w* (na (podobnym|tym|ww\.?|w/w)|w (zawodzie|bran[żz]y|pracy jako|spawaniu|budownictwie)|jako|zawodow)"
     r"|wymagane do[śs]wiadczenie|do[śs]wiadczenie wymagane|relevant erfaring|erfaring (som|fra|frå|med|innen)"
+    # test modeli 21.12.2026: „Wymagane ogólne doświadczenie wykończeniowe”, „Wymagamy doświadczenia…”,
+    # „Minimum 1,5 roku doświadczenia w obsłudze wózka – warunek konieczny”, „You are an experienced professional”
+    r"|wymaga\w*\s+(\w+\s+){0,2}do[śs]wiadcz|do[śs]wiadczeni\w*[^.\n]{0,60}warunek konieczny"
+    r"|(you are|you.re|du [äe]r|du er|je bent|sie sind)\s+(an?|en|ein\w*|een)?\s*(\w+\s+)?(experienced|erfaren|erfarn|ervaren|erfahren)\b"
     r"|erfarenhet (av|som|fr[åa]n|inom)|berufserfahrung|erfahrung (als|im|in der)|werkervaring|ervaring (als|in|met)"
     r"|proven experience|experience (as|in) a|exp[ée]rience (exig|requise|confirm)"
 )
@@ -134,6 +141,11 @@ EXPERIENCE = RX(
 EXPERIENCE_HAVE = RX(
     r"\b(du har|har du|ha|sie haben|sie bringen|you have|you.ve|je hebt|heb je|vous avez|vous disposez|posiadasz|masz|bringst du)\b"
     r"[^.\n]{0,40}(erfarenhet|erfaring|erfahrung|ervaring|experience|exp[ée]rience|do[śs]wiadczeni)"
+)
+# „Vi søker to dyktige frisører med erfaring” – szukają osoby z doświadczeniem (test modeli 21.12.2026)
+EXPERIENCE_SEEK = RX(
+    r"\b(vi )?(s[øö]ker|suchen|we are looking for|looking for|seeking|zoeken)\b[^.\n]{0,60}"
+    r"\b(med|mit|with|met)\s+(erfaring|erfarenhet|erfahrung|experience|ervaring)\b"
 )
 # „Du har arbetat i produktionsmiljö”, „je hebt gewerkt in”: doświadczenie opisane czasownikiem (próba AI 20.12, noc)
 EXPERIENCE_WORKED = RX(
@@ -156,6 +168,7 @@ NO_EXPERIENCE = RX(
     r"|do[śs]wiadczenie\s+(mile\s+widziane|b[ęe]dzie\s+atutem)|przeszkolimy|przyuczymy|szkolenie\s+na\s+miejscu"
     r"|no\s+experience|experience\s+not\s+required|training\s+provided|ingen\s+erfaring|erfaring\s+er\s+ikke\s+n[øo]dvendig"
     r"|oppl[æa]ring\s+gis|ingen\s+erfarenhet|vi\s+l[äa]r\s+upp|keine\s+erfahrung|quereinsteiger|geen\s+ervaring|sans\s+exp[ée]rience"
+    r"|(keine|ohne)\s+vorkenntnisse|vorkenntnisse\s+(sind\s+)?nicht\s+(erforderlich|n[öo]tig)"
 )
 LANGS = [
     ("niemiecki", r"niemieck|deutsch|german|tysk"),
@@ -233,6 +246,20 @@ def _line(text: str, m: re.Match[str]) -> str:
     return text[start : end if end != -1 else len(text)]
 
 
+# „Har tidigare erfarenhet av lokalvård, gärna kontorsstädning” – „gärna” dotyczy dopisku po przecinku,
+# „(har du fagbrev som kokk er det positivt)” – atut w nawiasie; sam wymóg zostaje (test modeli 21.12.2026)
+_ASIDE = re.compile(
+    r"\((?!mile widziane\))[^()]*\)"
+    r"|,\s*(g[äa]rna|gerne|helst|idealerweise|ideally|preferably|bij voorkeur)\b(?![^;\n]*(erfar|erfahr|experien|ervaring|do[śs]wiadcz))[^,;]*",
+    re.I,
+)
+
+
+def _core(ln: str) -> str:
+    """Linia bez dopisków w nawiasie i bez „, gärna …” – do sprawdzania, czy wymóg jest tylko atutem."""
+    return _ASIDE.sub("", ln)
+
+
 def _required(rx: re.Pattern[str], text: str) -> bool:
     """Czy wzorzec występuje jako wymóg (nie "mile widziane", nie zaprzeczony)."""
     return any(not NICE_OR_NOT.search(_line(text, m)) for m in rx.finditer(text))
@@ -255,8 +282,8 @@ def _have_experience(description: str) -> bool:
     """Jawne „masz doświadczenie” poza sekcją wymagań, bez „mile widziane”, pytań i łagodzących dopisków."""
     text = mark_optional_blocks(_without_offer(description))
     return any(
-        not NICE_OR_NOT.search(ln := _line(text, m)) and not EXPERIENCE_SOFT.search(ln)
-        for rx in (EXPERIENCE_HAVE, EXPERIENCE_WORKED)
+        not NICE_OR_NOT.search(ln := _core(_line(text, m))) and not EXPERIENCE_SOFT.search(ln) and rx.search(ln)
+        for rx in (EXPERIENCE_HAVE, EXPERIENCE_WORKED, EXPERIENCE_SEEK)
         for m in rx.finditer(text)
     )
 
@@ -307,7 +334,9 @@ def extract(title: str, description: str | None) -> Requirements:
         add(f"{y} {'rok' if y == 1 else 'lata' if y < 5 else 'lat'} doświadczenia", y >= 2)
         r.experience = True
     elif any(
-        not NICE_OR_NOT.search(ln := _line(req, m)) and not EXPERIENCE_SOFT.search(ln) for m in EXPERIENCE.finditer(req)
+        not NICE_OR_NOT.search(ln := _core(_line(req, m))) and not EXPERIENCE_SOFT.search(ln)
+        for m in EXPERIENCE.finditer(req)
+        if EXPERIENCE.search(_core(_line(req, m)))  # wymóg nie tylko w nawiasie / dopisku
     ) and not NO_EXPERIENCE.search(req):
         add("doświadczenie")
         r.experience = True
