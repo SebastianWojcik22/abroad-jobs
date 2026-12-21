@@ -180,8 +180,8 @@ RETAIL_PL = re.compile(r"^(sprzedawc|kasjer|pracownik\s+(sklepu|kasy|sprzedaży)
 # --- doświadczenie i kwalifikacje z polskich wymagań (opis po dwóch kontrolach AI) – audyt 14.12.2026:
 # poziom liczony z obcego opisu dawał „Bez doświadczenia” ofertom z „kilkuletnim doświadczeniem” albo uprawnieniami.
 _OPTIONAL = RX(
-    r"atut|mile\s+widzian|pożądan|nie\s+(jest\s+)?wymag|nie\s+wymóg|preferowan|dodatkow|zaletą|\bplus\b"
-    r"|zostaniesz\s+przeszkolon|przeszkolimy|zapewniamy\s+szkoleni|jeśli\s+(ich\s+)?nie\s+masz|nie\s+jest\s+konieczn"
+    r"atut|mile\s+widzian|pożądan|nie\s+((jest|są|było)\s+)?wymag|nie\s+wymóg|preferowan|dodatkow|zaletą|\bplus\b"
+    r"|zostaniesz\s+przeszkolon|przeszkolimy|zapewniamy\s+szkoleni|jeśli\s+(ich\s+)?nie\s+masz|nie\s+(jest|są)\s+konieczn"
     r"|niewymagan|niepotrzebn|nie\s+musisz|nie\s+potrzeb|bez\s+do[śs]wiadcz|możliwe\s+przeszkoleni|szkolenie\s+zapewnion"
     r"|plusem|nie\s+wymog|nie\s+wyklucza|najlepiej\s+z\s+do[śs]wiadcz|zapewnia\s+szkoleni"
     r"|nie\s+trzeba|nauczymy|nie\s+jest\s+potrzebn|^najlepiej|lub\s+chęć|albo\s+chęć|przydatn|prosi\s+o\s+(wyraźne\s+)?opisani"

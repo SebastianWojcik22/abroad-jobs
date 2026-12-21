@@ -1,13 +1,13 @@
-# Model lokalny do oceny ofert (Windows, Radeon RX 7900 XTX 24 GB)
+# Model lokalny do oceny ofert (Windows, Radeon RX 7900 XT 20 GB)
 
 Cel: ten sam test co Haiku (`python -m app judge`), ale na darmowym modelu na komputerze właściciela.
 Instrukcję wykonuje Claude Code na komputerze (Remote Control); właściciel tylko zatwierdza instalacje
 i sam wkleja `DATABASE_URL` do pliku `engine/.env` (Claude nie widzi i nie zapisuje klucza).
 
-1. **Ollama**: zainstaluj z https://ollama.com/download (Windows). Radeon RX 7900 XTX jest na liście
+1. **Ollama**: zainstaluj z https://ollama.com/download (Windows). Radeon RX 7900 XT (gfx1100) jest na liście
    obsługiwanych kart (ROCm/HIP w sterowniku AMD Adrenalin; bez tego Ollama użyje Vulkan – też działa).
    Sprawdź: `ollama run <model> "test"` i `ollama ps` → kolumna PROCESSOR ma pokazać `100% GPU`.
-2. **Model** (mieści się w 24 GB): kandydaci z biblioteki Ollama, wybierz aktualną nazwę przez stronę
+2. **Model** (mieści się w 20 GB VRAM; sprawdzone: gemma4 26B q4, qwen3.8 27B q4): kandydaci z biblioteki Ollama, wybierz aktualną nazwę przez stronę
    https://ollama.com/library – Gemma 4 26B (MoE, szybki), Qwen 27B/32B w kwantyzacji Q4. Zacznij od Gemmy.
 3. **Silnik**: Python 3.12, `git clone https://github.com/SebastianWojcik22/abroad-jobs`, potem
    `cd abroad-jobs/engine && pip install -e .`

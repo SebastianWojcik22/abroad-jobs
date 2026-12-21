@@ -100,3 +100,23 @@ def test_optional_experience_still_optional(line):
     desc = f"Vi söker dig som\n{line}\nKan arbeta självständigt"
     level, _, _ = classify_full("Lagerarbetare", desc, title_pl="Magazynier")
     assert level == "none"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Nie są wymagane wcześniejsze doświadczenie; liczy się motywacja",  # Crew 141955e2 (21.12)
+        "Nie są wymagane doświadczenie ani kwalifikacje",
+        "Doświadczenie nie jest wymagane",
+    ],
+)
+def test_polish_not_required_is_not_requirement(line):
+    from app.classify import required_experience
+
+    assert not required_experience([line])
+
+
+def test_polish_required_still_required():
+    from app.classify import required_experience
+
+    assert required_experience(["Wymagane doświadczenie na podobnym stanowisku"])
