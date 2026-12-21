@@ -32,3 +32,8 @@ Wieczorny przebieg (później, po teście): Harmonogram zadań Windows, codzienn
 1. Actions → „Test modeli AI” → krok `tr-export` → pobierz artefakt `tr_set` i rozpakuj `tr_set.jsonl` do `engine`.
 2. `python -m app tr-run --input tr_set.jsonl --model qwen3.8:27b-q4_K_M` (ten sam prompt co Haiku, bez bazy).
 3. `python -m app tr-compare --output tr_qwen3.8_27b-q4_K_M.jsonl` → plik `tr_porownanie.md` do przejrzenia.
+
+## Szybciej: bez myślenia modelu
+
+Do `judge` i `tr-run` można dodać `--no-think`: ten sam prompt i schemat, ale model nie pisze ukrytego rozumowania
+(Qwen: zwykle 2–3× szybciej). Wynik idzie do osobnego pliku z dopiskiem `_nothink`, żeby porównać trafność.

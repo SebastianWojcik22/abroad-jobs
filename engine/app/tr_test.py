@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from app.judge import no_think
 from app.localize import content_for, draft_batch, draft_issues
 
 log = logging.getLogger(__name__)
@@ -27,8 +28,10 @@ SEED = "gbj-tr-2026-12-21"
 class OpenAICompatMessages:
     """Udaje `client.messages.create` z SDK Anthropic, żeby `draft_batch` działał bez zmian (ten sam prompt)."""
 
-    def __init__(self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 900):
-        self.model = model
+    def __init__(
+        self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 900, think: bool = True
+    ):
+        self.model, self.think = model, think
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)
         self.messages = self
@@ -44,6 +47,8 @@ class OpenAICompatMessages:
             ],
             "response_format": {"type": "json_schema", "json_schema": {"name": "items", "schema": schema}},
         }
+        if not self.think:
+            no_think(body)
         r = self.http.post("/chat/completions", json=body)
         r.raise_for_status()
         data = r.json()

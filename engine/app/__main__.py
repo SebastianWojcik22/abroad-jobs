@@ -178,11 +178,12 @@ def cmd_judge(args: argparse.Namespace, settings: Settings) -> int:
         if not model:
             log.error("Podaj --model albo JUDGE_MODEL (np. gemma4:27b)")
             return 2
-        judge = OpenAICompatJudge(base, model, os.getenv("JUDGE_API_KEY"))
+        judge = OpenAICompatJudge(base, model, os.getenv("JUDGE_API_KEY"), think=not args.no_think)
     if args.input:
         from app.judge import run_file
 
-        out = args.output or f"verdicts_{judge.model.replace(':', '_').replace('/', '_')}.jsonl"
+        tag = "_nothink" if args.no_think else ""
+        out = args.output or f"verdicts_{judge.model.replace(':', '_').replace('/', '_')}{tag}.jsonl"
         print(json.dumps(run_file(judge, args.input, out, limit=args.limit), ensure_ascii=False, indent=1))
         return 0
     with connect(settings) as conn:
@@ -232,8 +233,9 @@ def cmd_tr_run(args: argparse.Namespace, settings: Settings) -> int:
     if not model:
         log.error("Podaj --model albo JUDGE_MODEL (np. qwen3.8:27b-q4_K_M)")
         return 2
-    client = OpenAICompatMessages(base, model, os.getenv("JUDGE_API_KEY"))
-    out = args.output or f"tr_{model.replace(':', '_').replace('/', '_')}.jsonl"
+    client = OpenAICompatMessages(base, model, os.getenv("JUDGE_API_KEY"), think=not args.no_think)
+    tag = "_nothink" if args.no_think else ""
+    out = args.output or f"tr_{model.replace(':', '_').replace('/', '_')}{tag}.jsonl"
     print(json.dumps(run(client, args.input, out), ensure_ascii=False, indent=1))
     return 0
 
@@ -420,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--model", help="nazwa modelu dla --provider openai (domyślnie JUDGE_MODEL)")
     p.add_argument("--base-url", help="adres API (domyślnie JUDGE_BASE_URL albo Ollama http://localhost:11434/v1)")
+    p.add_argument("--no-think", action="store_true", help="model bez ukrytego rozumowania (szybciej)")
     p.add_argument("--limit", type=int, default=0, help="tylko pierwsze N ofert zestawu (próba); 0 = całość (400)")
     p.add_argument("--max-input-tokens", type=int, default=0, help="twardy limit kosztu dla płatnych API (0 = bez)")
     p.add_argument("--redo", action="store_true", help="oceń ponownie oferty już ocenione tym modelem")
@@ -447,6 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output")
     p.add_argument("--model")
     p.add_argument("--base-url")
+    p.add_argument("--no-think", action="store_true", help="model bez ukrytego rozumowania (szybciej)")
     p.set_defaults(func=cmd_tr_run)
 
     p = sub.add_parser("tr-compare", help="Test tłumaczeń: Markdown z opisem Haiku i modelu lokalnego obok siebie")

@@ -108,13 +108,26 @@ def parse_items(text: str) -> list[dict[str, Any]]:
     return ok
 
 
+def no_think(body: dict[str, Any]) -> dict[str, Any]:
+    """Bez ukrytego rozumowania (szybciej): Ollama rozumie `think`/`reasoning_effort`, Qwen dopisek „/no_think”.
+
+    Prompt i schemat zostają te same – zmienia się tylko to, czy model „myśli” przed odpowiedzią.
+    """
+    body["think"] = False
+    body["reasoning_effort"] = "none"
+    body["messages"][-1] = {**body["messages"][-1], "content": body["messages"][-1]["content"] + "\n/no_think"}
+    return body
+
+
 class OpenAICompatJudge:
     """Każde API zgodne z OpenAI Chat Completions (Ollama, Mistral, DeepSeek, Groq…)."""
 
     batch = 1
 
-    def __init__(self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 600):
-        self.model = model
+    def __init__(
+        self, base_url: str, model: str, api_key: str | None = None, timeout_s: float = 600, think: bool = True
+    ):
+        self.model, self.think = model, think
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)
 
@@ -128,6 +141,8 @@ class OpenAICompatJudge:
             ],
             "response_format": {"type": "json_schema", "json_schema": {"name": "verdicts", "schema": SCHEMA}},
         }
+        if not self.think:
+            no_think(body)
         r = self.http.post("/chat/completions", json=body)
         r.raise_for_status()
         data = r.json()
