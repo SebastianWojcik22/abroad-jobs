@@ -204,6 +204,58 @@ def run(conn, judge, limit: int = 0, max_input_tokens: int = 0, redo: bool = Fal
     return {"model": judge.model, "to_judge": len(jobs), "stats": dict(stats), "usage": usage}
 
 
+def export_test_set(conn, path: str) -> int:
+    """Zestaw testowy do pliku JSONL (id, title, description, stratum) – dla modelu lokalnego bez dostępu do bazy."""
+    jobs = select_jobs(conn, model="", redo=True)
+    with open(path, "w", encoding="utf-8") as f:
+        for j in jobs:
+            row = {"id": str(j["id"]), "title": j["title"], "description": j["description"], "stratum": j["stratum"]}
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return len(jobs)
+
+
+def run_file(judge, in_path: str, out_path: str, limit: int = 0) -> dict[str, Any]:
+    """Ocena zestawu z pliku, wynik do pliku JSONL (bez bazy). Przerwany przebieg rusza od miejsca przerwania."""
+    import os
+
+    with open(in_path, encoding="utf-8") as f:
+        jobs = [json.loads(line) for line in f if line.strip()]
+    done: set[str] = set()
+    if os.path.exists(out_path):
+        with open(out_path, encoding="utf-8") as f:
+            done = {json.loads(line)["id"] for line in f if line.strip()}
+    jobs = [j for j in jobs if j["id"] not in done]
+    if limit:
+        jobs = jobs[:limit]
+    stats: Counter[str] = Counter()
+    usage: dict[str, int] = {}
+    with open(out_path, "a", encoding="utf-8") as out:
+        for i in range(0, len(jobs), judge.batch):
+            chunk = jobs[i : i + judge.batch]
+            try:
+                items = judge.judge(payload_for(chunk), usage)
+            except httpx.HTTPError as e:
+                log.warning("Błąd modelu %s: %s", judge.model, e)
+                stats["errors"] += 1
+                continue
+            by_id = {j["id"]: j for j in chunk}
+            for it in items:
+                j = by_id.get(str(it.get("id")))
+                if not j:
+                    continue
+                row = {"id": j["id"], "model": judge.model, "stratum": j.get("stratum", ""),
+                       "experience": it["experience"], "qualification": it["qualification"],
+                       "simple_job": bool(it.get("simple_job")), "quote": (it.get("quote") or "")[:300],
+                       "quote_ok": quote_ok(it.get("quote", ""), j["description"] or ""),
+                       "work_country": it["work_country"], "pay_stated": it["pay_stated"]}  # fmt: skip
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                out.flush()
+                stats["judged"] += 1
+            if (i // judge.batch) % 10 == 0:
+                log.info("%s: %d/%d ofert", judge.model, i + len(chunk), len(jobs))
+    return {"model": judge.model, "to_judge": len(jobs), "stats": dict(stats), "usage": usage}
+
+
 def needs_experience(v: dict[str, Any]) -> bool:
     """Werdykt „trzeba mieć doświadczenie albo kwalifikacje” liczy się tylko z prawdziwym cytatem."""
     return (v["experience"] == "required" or v["qualification"] == "required") and bool(v["quote_ok"])

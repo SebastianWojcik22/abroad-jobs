@@ -73,3 +73,35 @@ def test_load_dotenv_does_not_override(tmp_path, monkeypatch):
 
     assert os.environ["JUDGE_MODEL"] == "gemma" and os.environ["DATABASE_URL"] == "z_env"
     monkeypatch.delenv("JUDGE_MODEL")
+
+
+class _FakeJudge:
+    batch = 1
+    model = "fake:1b"
+
+    def __init__(self):
+        self.calls = 0
+
+    def judge(self, payload, usage):
+        self.calls += 1
+        jid = payload[0]["id"]
+        return [{"id": jid, "experience": "required", "qualification": "none", "simple_job": False,
+                 "quote": "Du har erfaring", "work_country": "NO", "pay_stated": True}]  # fmt: skip
+
+
+def test_run_file_writes_verdicts_and_resumes(tmp_path):
+    import json
+
+    from app.judge import run_file
+
+    inp, out = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
+    rows = [{"id": str(i), "title": "T", "description": "Krav: Du har erfaring fra lager.", "stratum": "s"}
+            for i in range(3)]  # fmt: skip
+    inp.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    j = _FakeJudge()
+    res = run_file(j, str(inp), str(out), limit=2)
+    assert res["stats"]["judged"] == 2
+    res = run_file(j, str(inp), str(out))  # wznowienie: tylko brakująca oferta
+    assert res["to_judge"] == 1 and j.calls == 3
+    got = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert len(got) == 3 and all(g["quote_ok"] and g["work_country"] == "NO" for g in got)
