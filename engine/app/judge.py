@@ -1,19 +1,22 @@
-"""Test modeli: ta sama ocena doświadczenia ofert przez różne modele AI (Haiku w chmurze, model lokalny, inne API).
+"""Test modeli: ta sama ocena ofert przez różne modele AI (Haiku w chmurze, model lokalny, inne API).
 
-Po co: porównać na tych samych ofertach, który model ocenia najlepiej i najtaniej (wątek 21.12.2026: model
-lokalny na Radeonie właściciela vs Haiku vs tańsze API konkurencji). Instrukcja i schemat odpowiedzi są te same
-co w `exp_audit` – różni się tylko model. Werdykt zapisujemy w `model_verdicts` (job_id, model), nic poza tym:
-oferty, etykiety i strona zostają bez zmian.
+Po co: na stałym zestawie testowym zmierzyć, który sposób kontroli myli się najrzadziej i najtaniej: nasze
+reguły (experience_level, country, stawka), Haiku, model lokalny na Radeonie właściciela, tańsze API
+(wątek 21.12.2026). Instrukcja jak w `exp_audit` + kraj pracy i czy ogłoszenie podaje kwotę. Werdykt zapisujemy
+w `model_verdicts` (job_id, model) – oferty, etykiety i strona zostają bez zmian.
+
+Rozstrzygnięcie (prawda): gdzie reguły i modele się różnią, ogłoszenie czyta człowiek albo najmocniejszy model
+z cytatem; dodatkowo losowa próbka ofert, w których wszyscy się zgadzają (wspólne błędy).
 
 Dostawcy:
-- `anthropic` – Claude (domyślnie Haiku 5.5), klucz ANTHROPIC_API_KEY, paczki po 8 ofert.
+- `anthropic` – Claude Haiku 5.5, klucz ANTHROPIC_API_KEY, paczki po 8 ofert.
 - `openai` – każde API zgodne z OpenAI Chat Completions: Ollama lokalnie (http://localhost:11434/v1, bez klucza),
-  DeepSeek, Mistral, Groq itd. (JUDGE_BASE_URL, JUDGE_MODEL, opcjonalnie JUDGE_API_KEY). Paczki po 1 ofercie –
-  mały model lokalny myli się rzadziej, gdy czyta jedno ogłoszenie naraz.
+  Mistral, DeepSeek, Groq itd. (JUDGE_BASE_URL, JUDGE_MODEL, opcjonalnie JUDGE_API_KEY). Po 1 ofercie naraz.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 from collections import Counter
@@ -21,29 +24,57 @@ from typing import Any
 
 import httpx
 
-from app.exp_audit import DESC_MAX, SCHEMA, SYSTEM, quote_ok
+from app.exp_audit import DESC_MAX, quote_ok
+from app.exp_audit import SCHEMA as EXP_SCHEMA
+from app.exp_audit import SYSTEM as EXP_SYSTEM
 
 log = logging.getLogger(__name__)
 
+SYSTEM = EXP_SYSTEM + (
+    "\n- work_country: kod ISO-2 kraju, w którym wykonuje się pracę (np. CH, NO, DE), według ogłoszenia – "
+    "nie kraj agencji ani portalu; pusty tekst, gdy nie da się ustalić.\n"
+    "- pay_stated: true, gdy ogłoszenie podaje kwotę wynagrodzenia (stawkę godzinową, miesięczną lub roczną); "
+    "false, gdy kwoty nie ma (same „atrakcyjne wynagrodzenie”, układ zbiorowy bez kwoty; dodatki to nie stawka)."
+)
+SCHEMA = copy.deepcopy(EXP_SCHEMA)
+_ITEM = SCHEMA["properties"]["items"]["items"]
+_ITEM["properties"]["work_country"] = {"type": "string"}
+_ITEM["properties"]["pay_stated"] = {"type": "boolean"}
+_ITEM["required"] = [*_ITEM["required"], "work_country", "pay_stated"]
 
-def select_jobs(conn, level: str, limit: int, model: str, redo: bool = False) -> list[dict[str, Any]]:
-    """Oferty widoczne na stronie (approved) z danym poziomem doświadczenia, w stałej kolejności (ten sam zestaw
-    dla każdego modelu). Bez `redo` pomija oferty, które ten model już ocenił (przerwany przebieg rusza dalej)."""
+# Zestaw testowy, stały dla każdego modelu: (grupa, warunek SQL, liczba ofert). Kolejność md5(id || SEED) jest
+# losowa, ale powtarzalna, więc każdy model ocenia dokładnie te same oferty.
+SEED = "gbj-test-2026-12-21"
+TEST_SET: list[tuple[str, str, int]] = [
+    ("strona_bez_dosw", "j.review_status = 'approved' and j.experience_level = 'none'", 150),
+    ("strona_z_dosw", "j.review_status = 'approved' and j.experience_level = 'some'", 100),
+    ("czeka_bez_dosw", "j.review_status = 'pending' and j.experience_level = 'none'", 50),
+    ("czeka_z_dosw", "j.review_status = 'pending' and j.experience_level = 'some'", 50),
+    ("czeka_specjalista", "j.review_status = 'pending' and j.experience_level = 'specialist'", 50),
+]
+LEVELS = ("required", "preferred", "none")
+
+
+def select_jobs(conn, model: str, redo: bool = False, limit: int = 0) -> list[dict[str, Any]]:
+    """Zestaw testowy (opis > 200 znaków). Bez `redo` pomija oferty, które ten model już ocenił (przerwany
+    przebieg rusza dalej). `limit` > 0 – tylko pierwsze oferty (próba)."""
     import psycopg
 
-    skip = (
-        ""
-        if redo
-        else (" and not exists (select 1 from public.model_verdicts v where v.job_id = j.id and v.model = %s)")
-    )
-    params: tuple[Any, ...] = (level, model, limit) if not redo else (level, limit)
+    out: list[dict[str, Any]] = []
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
-        cur.execute(
-            "select j.id, j.title, j.description from public.jobs j"
-            " where j.review_status = 'approved' and j.experience_level = %s" + skip + " order by j.id limit %s",
-            params,
-        )
-        return cur.fetchall()
+        for name, cond, n in TEST_SET:
+            cur.execute(
+                "select j.id, j.title, j.description, %s::text as stratum from public.jobs j"
+                f" where {cond} and length(coalesce(j.description, '')) > 200"
+                " order by md5(j.id::text || %s) limit %s",
+                (name, SEED, n),
+            )
+            out += cur.fetchall()
+        if not redo:
+            cur.execute("select job_id from public.model_verdicts where model = %s", (model,))
+            done = {str(r["job_id"]) for r in cur.fetchall()}
+            out = [j for j in out if str(j["id"]) not in done]
+    return out[:limit] if limit else out
 
 
 def payload_for(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -56,9 +87,6 @@ def parse_items(text: str) -> list[dict[str, Any]]:
     t = (text or "").strip()
     if "</think>" in t:
         t = t.split("</think>", 1)[1].strip()
-    if t.startswith("```"):
-        t = t.strip("`")
-        t = t[4:] if t.lower().startswith("json") else t
     start, end = t.find("{"), t.rfind("}")
     if start < 0 or end <= start:
         return []
@@ -71,16 +99,17 @@ def parse_items(text: str) -> list[dict[str, Any]]:
     for it in items or []:
         if not isinstance(it, dict) or not it.get("id"):
             continue
-        if it.get("experience") not in ("required", "preferred", "none"):
+        if it.get("experience") not in LEVELS or it.get("qualification") not in LEVELS:
             continue
-        if it.get("qualification") not in ("required", "preferred", "none"):
-            continue
+        wc = str(it.get("work_country") or "").strip().upper()
+        it["work_country"] = wc if len(wc) == 2 and wc.isalpha() else ""
+        it["pay_stated"] = bool(it.get("pay_stated"))
         ok.append(it)
     return ok
 
 
 class OpenAICompatJudge:
-    """Każde API zgodne z OpenAI Chat Completions (Ollama, DeepSeek, Mistral, Groq…)."""
+    """Każde API zgodne z OpenAI Chat Completions (Ollama, Mistral, DeepSeek, Groq…)."""
 
     batch = 1
 
@@ -120,31 +149,35 @@ class AnthropicJudge:
     def judge(self, payload: list[dict[str, Any]], usage: dict[str, int]) -> list[dict[str, Any]]:
         from app.llm import call_items
 
-        return call_items(self.client, SYSTEM, payload, SCHEMA, max_tokens=2500, what="Test modeli", usage=usage)
+        items = call_items(self.client, SYSTEM, payload, SCHEMA, max_tokens=3000, what="Test modeli", usage=usage)
+        return parse_items(json.dumps({"items": items}))
 
 
 def save(conn, model: str, verdicts: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
     rows = [
-        (str(j["id"]), model, it["experience"], it["qualification"], bool(it.get("simple_job")),
-         (it.get("quote") or "")[:300], quote_ok(it.get("quote", ""), j["description"] or ""))
+        (str(j["id"]), model, j.get("stratum") or "", it["experience"], it["qualification"],
+         bool(it.get("simple_job")), (it.get("quote") or "")[:300],
+         quote_ok(it.get("quote", ""), j["description"] or ""), it["work_country"], it["pay_stated"])
         for j, it in verdicts
     ]  # fmt: skip
     with conn.cursor() as cur:
         cur.executemany(
-            """insert into public.model_verdicts (job_id, model, experience, qualification, simple_job, quote, quote_ok)
-               values (%s, %s, %s, %s, %s, %s, %s)
-               on conflict (job_id, model) do update set experience = excluded.experience,
-                 qualification = excluded.qualification, simple_job = excluded.simple_job,
-                 quote = excluded.quote, quote_ok = excluded.quote_ok, created_at = now()""",
+            """insert into public.model_verdicts (job_id, model, stratum, experience, qualification, simple_job,
+                 quote, quote_ok, work_country, pay_stated)
+               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               on conflict (job_id, model) do update set stratum = excluded.stratum,
+                 experience = excluded.experience, qualification = excluded.qualification,
+                 simple_job = excluded.simple_job, quote = excluded.quote, quote_ok = excluded.quote_ok,
+                 work_country = excluded.work_country, pay_stated = excluded.pay_stated, created_at = now()""",
             rows,
         )
     conn.commit()
 
 
-def run(conn, judge, level: str = "none", limit: int = 1000, max_input_tokens: int = 0, redo: bool = False,
+def run(conn, judge, limit: int = 0, max_input_tokens: int = 0, redo: bool = False,
         dry_run: bool = False) -> dict[str, Any]:  # fmt: skip
-    """Ocena ofert jednym modelem. `max_input_tokens` > 0 – twardy limit kosztu (dla płatnych API)."""
-    jobs = select_jobs(conn, level, limit, judge.model, redo=redo)
+    """Ocena zestawu testowego jednym modelem. `max_input_tokens` > 0 – twardy limit kosztu (płatne API)."""
+    jobs = select_jobs(conn, judge.model, redo=redo, limit=limit)
     if dry_run:
         return {"dry_run": True, "model": judge.model, "to_judge": len(jobs)}
     stats: Counter[str] = Counter()

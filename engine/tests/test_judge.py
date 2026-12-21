@@ -15,6 +15,23 @@ def test_parse_think_and_fence():
     assert parse_items(t)[0]["experience"] == "required"
 
 
+def test_parse_normalizes_country_and_pay():
+    t = '{"items": [{"id": "4", "experience": "none", "qualification": "none", "simple_job": true, "quote": "",'
+    t += ' "work_country": "ch ", "pay_stated": true}, {"id": "5", "experience": "none", "qualification": "none",'
+    t += ' "simple_job": true, "quote": "", "work_country": "Schweiz"}]}'
+    a, b = parse_items(t)
+    assert (a["work_country"], a["pay_stated"]) == ("CH", True)
+    assert (b["work_country"], b["pay_stated"]) == ("", False)
+
+
+def test_schema_requires_new_fields_and_keeps_exp_audit_schema():
+    from app.exp_audit import SCHEMA as EXP
+    from app.judge import SCHEMA
+
+    assert "work_country" in SCHEMA["properties"]["items"]["items"]["required"]
+    assert "work_country" not in EXP["properties"]["items"]["items"]["properties"]
+
+
 def test_parse_rejects_bad_values_and_garbage():
     assert parse_items("nie wiem") == []
     t = '{"items": [{"id": "3", "experience": "maybe", "qualification": "none", "simple_job": true, "quote": ""}]}'

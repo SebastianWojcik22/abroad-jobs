@@ -161,8 +161,8 @@ Testy tych reguł, w tym absurdalne przypadki (1 €/mies., 2600 €/h, NOK w Ho
 ## Test modeli AI (`app judge`, od 2026-12-21)
 
 Tylko pomiar – nie zmienia ofert ani strony. Różne modele (Haiku w chmurze, model lokalny w Ollama, inne API)
-oceniają te same oferty z sekcji „Bez doświadczenia” tą samą instrukcją co `exp-audit` (doświadczenie,
-kwalifikacje, prosta praca, cytat). Werdykt „wymagane” liczy się tylko z cytatem, który stoi w ogłoszeniu.
+oceniają stały zestaw 400 ofert (150 strona bez dośw., 100 strona z dośw., 150 czekających) tą samą instrukcją co `exp-audit` (doświadczenie,
+kwalifikacje, prosta praca, cytat, kraj pracy, czy podano kwotę). Werdykt „wymagane” liczy się tylko z cytatem, który stoi w ogłoszeniu.
 `app judge-compare` pokazuje, gdzie modele się różnią; z tego wybieramy model do codziennej kontroli.
 
 ## Nowe źródła z `ats-discover` (2026-12-20)

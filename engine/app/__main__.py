@@ -180,7 +180,7 @@ def cmd_judge(args: argparse.Namespace, settings: Settings) -> int:
             return 2
         judge = OpenAICompatJudge(base, model, os.getenv("JUDGE_API_KEY"))
     with connect(settings) as conn:
-        res = run(conn, judge, level=args.level, limit=args.limit, max_input_tokens=args.max_input_tokens,
+        res = run(conn, judge, limit=args.limit, max_input_tokens=args.max_input_tokens,
                   redo=args.redo, dry_run=args.dry_run)  # fmt: skip
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0
@@ -370,8 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--model", help="nazwa modelu dla --provider openai (domyślnie JUDGE_MODEL)")
     p.add_argument("--base-url", help="adres API (domyślnie JUDGE_BASE_URL albo Ollama http://localhost:11434/v1)")
-    p.add_argument("--level", default="none", choices=["none", "some", "specialist"])
-    p.add_argument("--limit", type=int, default=1000)
+    p.add_argument("--limit", type=int, default=0, help="tylko pierwsze N ofert zestawu (próba); 0 = całość (400)")
     p.add_argument("--max-input-tokens", type=int, default=0, help="twardy limit kosztu dla płatnych API (0 = bez)")
     p.add_argument("--redo", action="store_true", help="oceń ponownie oferty już ocenione tym modelem")
     p.add_argument("--dry-run", action="store_true")

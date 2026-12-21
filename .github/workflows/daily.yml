@@ -111,9 +111,9 @@ jobs:
       - name: Próba AI oceny doświadczenia (200 ofert, raport w logu, bez zapisu)
         if: inputs.step == 'exp-audit'
         run: python -m app exp-audit --n 200 --max-input-tokens 600000
-      - name: Test modeli – Haiku ocenia oferty „Bez doświadczenia” ze strony (zapis w model_verdicts, ok. 0,5 zł)
+      - name: Test modeli – Haiku ocenia zestaw testowy 400 ofert (zapis w model_verdicts, ok. 0,5 zł)
         if: inputs.step == 'judge-haiku'
-        run: python -m app judge --provider anthropic --level none --limit 1000 --max-input-tokens 2500000
+        run: python -m app judge --provider anthropic --max-input-tokens 2500000
       - name: Test modeli – porównanie Haiku z drugim modelem (raport w logu)
         if: inputs.step == 'judge-compare'
         env: { MODEL_B: "${{ inputs.model }}" }

@@ -14,7 +14,7 @@ i sam wkleja `DATABASE_URL` do pliku `engine/.env` (Claude nie widzi i nie zapis
 4. **Klucz**: właściciel tworzy `engine/.env` z linią `DATABASE_URL=...` (Supabase → Project Settings →
    Database → Connection string, ta sama wartość co sekret w GitHub Actions). Plik `.env` jest w `.gitignore`.
 5. **Próba**: `python -m app judge --model <nazwa> --limit 5`, potem całość:
-   `python -m app judge --model <nazwa> --limit 1000` (przerwany przebieg rusza od miejsca przerwania).
+   `python -m app judge --model <nazwa>` – cały zestaw testowy 400 ofert (przerwany przebieg rusza od miejsca przerwania).
 6. **Porównanie**: Actions → Zadania dzienne → krok `judge-compare`, pole „model” = nazwa modelu lokalnego.
 
 Wieczorny przebieg (później, po teście): Harmonogram zadań Windows, codziennie o wybranej godzinie,
