@@ -10,7 +10,7 @@ on:
       step:
         description: 'Krok do uruchomienia'
         type: choice
-        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, osm, careers, ats-discover, ats-discover-apply, adzuna-probe, audit, exp-audit, judge-haiku, judge-compare]
+        options: [all, fx, ingest, enrich, score, translate, translate-list, review, review-dry, occupation, localize, localize-all, localize-country, localize-test, localize-dry, verify, osm, careers, ats-discover, ats-discover-apply, adzuna-probe, audit, exp-audit, judge-haiku, judge-compare]
         default: all
       country:
         description: 'Kraje dla kroku osm (kody, spacja), np. CH AT; dla careers i localize-country jeden kod'
@@ -76,6 +76,10 @@ jobs:
       - name: Opisy ofert – tylko liczba czekających (raport w logu)
         if: inputs.step == 'localize-dry'
         run: python -m app localize --dry-run
+      - name: AI-sędzia doświadczenia (D23) – Haiku raz na prostą ofertę, Batch, w limicie 50 zł; raport 2 z 3
+        if: inputs.step == 'all' || inputs.step == 'verify' || github.event_name == 'schedule'
+        continue-on-error: true  # krok AI nie blokuje darmowej kontroli ofert
+        run: python -m app verify --limit 2000
       - name: Kontrola ofert (zatwierdza tylko te ze stawką z ogłoszenia, cofa wadliwe)
         if: inputs.step == 'all' || inputs.step == 'review' || github.event_name == 'schedule'
         run: python -m app review

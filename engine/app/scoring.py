@@ -137,9 +137,34 @@ def verified_requirements(j: dict) -> list[str]:
     return [i for s in loc.get("sections") or [] if s.get("k") == "requirements" for i in s.get("items") or []]
 
 
-def reclassify(j: dict) -> tuple[str, str, list[str]]:
+def vote_level(j: dict) -> tuple[str | None, dict[str, str | None]]:
+    """Głosowanie D23 (21.12.2026): regex na oryginale, sprawdzony polski opis, AI-sędzia z cytatem.
+
+    Głos AI: required z cytatem, który stoi w ogłoszeniu = some; preferred/none = none; required bez
+    poprawnego cytatu = brak głosu. Większość 2 z 3 decyduje; brak większości (np. 1:1 przy dwóch głosach)
+    = „some” (ostrożnie) i oferta trafia na listę rozbieżności. Bez głosu AI zwraca None (zostaje obecna reguła).
+    """
+    ai = j.get("ai_experience")
+    if ai is None:
+        return None, {}
+    votes: dict[str, str | None] = {
+        "regex": "some" if extract(j["title"], j.get("description")).experience else "none",
+        "pl": ("some" if required_experience(verified_requirements(j)) else "none") if verified_pl(j) else None,
+        "ai": ("some" if j.get("ai_quote_ok") else None) if ai == "required" else "none",
+    }
+    given = [v for v in votes.values() if v]
+    for level in ("some", "none"):
+        if given.count(level) >= 2 or (len(given) == 1 and given[0] == level):
+            return level, votes
+    return "some", {**votes, "disputed": "1"}
+
+
+def reclassify(j: dict, apply_votes: bool = False) -> tuple[str, str, list[str]]:
     """Klasyfikacja aktywnej oferty z bazy. Źródła z własnym kodem zawodu (Le Forem/DIMECO) zachowują swoją
-    kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist)."""
+    kategorię i poziom – chyba że ogłoszenie ma twarde blokery (wtedy: specialist).
+
+    `apply_votes` (D23, po „Tak” właściciela – ai_budget.apply_votes): przy ocenie AI-sędziego etykieta prostej
+    oferty (none/some) = większość z 3 głosów (`vote_level`) zamiast samych reguł."""
     tr = j.get("title_tr") or {}
     title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
     level, cat, reqs = classify_full(
@@ -172,6 +197,12 @@ def reclassify(j: dict) -> tuple[str, str, list[str]]:
     if j.get("dimeco") and j.get("experience_level"):
         keep = "specialist" if level == "specialist" and reqs else j["experience_level"]
         return keep, j.get("category") or cat, reqs
+    if level in ("none", "some"):
+        voted, votes = vote_level(j)
+        if voted:
+            j["_votes"], j["_vote_disputed"] = votes, bool(votes.get("disputed"))
+            if apply_votes:
+                level = voted
     return level, cat, reqs
 
 
@@ -182,6 +213,27 @@ def job_facts(j: dict[str, Any]) -> dict[str, Any]:
     if quote:
         facts["salary_quote"] = quote
     return facts
+
+
+AI_JUDGE_MODEL = "claude-haiku-5-5"  # werdykty AI-sędziego w model_verdicts (D23)
+
+
+def _apply_votes(cur) -> bool:
+    """Czy etykiety mają już iść za głosowaniem 2 z 3 (ai_budget.apply_votes – włącza właściciel po raporcie)."""
+    cur.execute(
+        "select exists (select 1 from information_schema.columns where table_schema = 'public'"
+        " and table_name = 'ai_budget' and column_name = 'apply_votes')"
+    )
+    if not _first(cur.fetchone()):
+        return False
+    cur.execute("select apply_votes from public.ai_budget where id = 1")
+    return bool(_first(cur.fetchone()))
+
+
+def _first(row):
+    if row is None:
+        return None
+    return next(iter(row.values())) if isinstance(row, dict) else row[0]
 
 
 def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int:
@@ -210,11 +262,15 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
         rates["PLN"] = Decimal(1)
         cur.execute("select country, hours_per_week from public.country_settings")
         hours = {r["country"]: Decimal(r["hours_per_week"]) for r in cur.fetchall()}
+        apply_votes = _apply_votes(cur)
         cur.execute(
-            "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco"
+            "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco,"
+            " v.experience as ai_experience, v.quote_ok as ai_quote_ok"
             " from public.jobs j"
             " left join public.raw_jobs r on r.id = j.raw_job_id"
-            " where j.review_status in ('pending','approved')" + (" and j.pay_score is null" if only_unscored else "")
+            " left join public.model_verdicts v on v.job_id = j.id and v.model = %s"
+            " where j.review_status in ('pending','approved')" + (" and j.pay_score is null" if only_unscored else ""),
+            (AI_JUDGE_MODEL,),
         )
         jobs = cur.fetchall()
 
@@ -227,7 +283,7 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             j["accommodation_cost_rate"] = rates.get(j.get("accommodation_currency") or "")
             hpw = hours.get(j["country"], Decimal(40))
             val = monthly_value(j, rate, hpw, th) if rate else None
-            level, cat, reqs = reclassify(j)
+            level, cat, reqs = reclassify(j, apply_votes=apply_votes)
             tr = j.get("title_tr") or {}
             title_pl = tr.get("pl") if tr.get("src") == j["title"] else None
             langs = required_languages(verified_requirements(j)) or [

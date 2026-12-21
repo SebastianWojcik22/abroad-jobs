@@ -147,6 +147,19 @@ Service worker istnieje tylko po to, żeby panel dało się zainstalować. Nie c
 - Pokazujemy: „ponad 5 000 pracodawców” (wszyscy, od których zbieramy, `public_collect_stats`), „ponad 900 sprawdzonych ofert tygodniowo” (zatwierdzone w 7 dni), liczbę ofert bez doświadczenia. Zawsze zaokrąglone w dół. Nie pokazujemy liczby krajów, ofert „w bazie”, łącznej liczby ani specjalistycznych.
 - Źródła: „kilkadziesiąt źródeł” (dziś 57 aktywnych). „200+” dopiero, gdy będzie prawdą.
 
+### D23. Weryfikacja doświadczenia: trzech sędziów, AI raz na ofertę, Batch, limit 50 zł (21.12.2026)
+Decyzje właściciela z 21.12.2026 (wieczór), po teście 3 modeli na 400 ofertach.
+- **Dlaczego**: same reguły (regex) dawały pętlę „poprawka → nowy błąd”. Test pokazał błędy w obie strony: na stronie „bez doświadczenia” ok. 1–2% ofert wymaga doświadczenia, a ok. 13–18% ofert „z doświadczeniem” go nie wymaga (np. „doświadczenie mile widziane”) i niepotrzebnie się chowa.
+- **Trzech sędziów, decyduje większość**: (1) regex na oryginale ogłoszenia (0 zł), (2) sprawdzony polski opis (powstaje i tak dla prostych prac), (3) AI-sędzia czytający **oryginał** i podający dosłowny cytat; kod sprawdza, że cytat stoi w ogłoszeniu, inaczej werdykt „wymagane” się nie liczy. Błąd tłumaczenia nie zmienia etykiety, bo dwa głosy opierają się na oryginale.
+- **Oba kierunki**: AI ocenia wszystkie proste oferty (none i some), nie tylko „bez doświadczenia”. Gdy głosy się nie zgadzają i brak większości – bezpieczna etykieta „Z doświadczeniem” (oferta zostaje, nic nie zdejmujemy) i wpis na listę rozbieżności; z niej powstają nowe reguły z testem regresji.
+- **Raz na ofertę**: AI-sędzia ocenia ofertę jeden raz, po pobraniu, tylko gdy nie ma twardego błędu (brak stawki, duplikat, wygasła). Ponownie tylko przy zmianie treści ogłoszenia.
+- **Model**: Haiku (automatycznie w Actions, bez komputera właściciela). Lokalny Qwen (najlepszy w teście, darmowy, wymaga włączonego komputera) – możliwy później jako zamiennik albo drugi sędzia sporów.
+- **Opisy** zostają na Haiku (lokalne modele myliły więcej słów).
+- **Batch API** (−50%, ta sama jakość, wynik po kilku godzinach) dla wszystkich wywołań Haiku: opisy, kontrole opisów, tytuły, AI-sędzia.
+- **Limit**: 50 zł miesięcznie na Claude API (złotówki). Po przekroczeniu kroki AI się zatrzymują (oferty czekają), darmowe kroki działają dalej.
+- **Kontrola jakości**: cotygodniowa losowa próbka ze strony; cel < 1% błędów, każdy znaleziony błąd = reguła + test (zasada z PROCES_OFERT.md).
+- **Zmiany etykiet na stronie** po pierwszym przeglądzie całej bazy – dopiero po raporcie i „Tak” właściciela.
+
 ## Audyt istniejących repo (co bierzemy, co przepisujemy)
 
 ### `SebastianWojcik22/iceland-jobs` (Next.js 16 + Supabase + OpenAI + Playwright)

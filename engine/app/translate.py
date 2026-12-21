@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -98,26 +99,31 @@ def translate_titles(conn, client=None, limit: int = 400, apply: bool = True) ->
             return res
         import anthropic
 
-        for i in range(0, len(todo), BATCH):
-            batch = todo[i : i + BATCH]
+        from app.llm import workers
+
+        batches = [todo[i : i + BATCH] for i in range(0, len(todo), BATCH)]
+
+        def one(batch):
             try:
-                got = translate_batch(client, batch)
-            except anthropic.APIStatusError as e:  # klucz, limit, zła prośba – nie psujemy reszty przebiegu
-                log.error("Tłumaczenie: błąd API %s: %s", e.status_code, e.message)
-                res.failed += len(todo) - i
-                break
-            except anthropic.APIConnectionError:
-                log.error("Tłumaczenie: brak połączenia z API")
-                res.failed += len(todo) - i
-                break
-            at = datetime.now(UTC).isoformat(timespec="seconds")
-            for j in batch:
-                pl = got.get(str(j["id"]))
-                if not pl:
-                    res.failed += 1
+                return batch, translate_batch(client, batch), None
+            except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:  # nie psujemy reszty przebiegu
+                return batch, {}, e
+
+        # bez Batch po kolei (jak dotąd), z Batch wszystkie paczki naraz = jedna paczka Batch API
+        with ThreadPoolExecutor(max_workers=workers(client, len(batches), 1)) as ex:
+            for batch, got, err in ex.map(one, batches):
+                if err is not None:
+                    log.error("Tłumaczenie: błąd API: %s", err)
+                    res.failed += len(batch)
                     continue
-                tr = {"pl": pl, "src": j["title"], "by": MODEL, "at": at}
-                cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(tr), j["id"]))
-                res.translated += 1
-            conn.commit()
+                at = datetime.now(UTC).isoformat(timespec="seconds")
+                for j in batch:
+                    pl = got.get(str(j["id"]))
+                    if not pl:
+                        res.failed += 1
+                        continue
+                    tr = {"pl": pl, "src": j["title"], "by": MODEL, "at": at}
+                    cur.execute("update public.jobs set title_tr = %s where id = %s", (Jsonb(tr), j["id"]))
+                    res.translated += 1
+                conn.commit()
     return res
