@@ -67,3 +67,31 @@ def test_unreadable_answer(tmp_path):
     src.write_text(json.dumps(JOB) + "\n", encoding="utf-8")
     res = run(_client("to nie jest json"), str(src), str(out))
     assert res["no_answer"] == 1
+
+
+def test_export_uses_dict_rows(tmp_path):
+    from app.tr_test import export
+
+    seen = {}
+
+    class Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, q, p):
+            pass
+
+        def fetchall(self):
+            return [dict(JOB, id=f"j{i}", country="SE" if i < 6 else "NO") for i in range(10)]
+
+    class Conn:
+        def cursor(self, row_factory=None):
+            seen["rf"] = row_factory
+            return Cur()
+
+    n = export(Conn(), str(tmp_path / "o.jsonl"), n=20)
+    assert seen["rf"] is not None
+    assert n == 8  # najwyżej 4 z jednego kraju
