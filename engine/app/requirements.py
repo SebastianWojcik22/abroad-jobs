@@ -148,6 +148,9 @@ EXPERIENCE_HAVE = RX(
 EXPERIENCE_SEEK = RX(
     r"\b(vi )?(s[øö]ker|suchen|we are looking for|looking for|seeking|zoeken)\b[^.\n]{0,60}"
     r"\b(med|mit|with|met)\s+(erfaring|erfarenhet|erfahrung|experience|ervaring)\b"
+    # „söker rutinerad och engagerad bartender”, „søker nå etter en dreven selger” (test modeli 21.12, Qwen)
+    r"|\bs[øö]ker\s+(n[åa]\s+)?(etter\s+|efter\s+)?(en\s+|ett\s+|to\s+|tv[åa]\s+)?(\w+\s+(og|och)\s+)?"
+    r"(rutinerad\w*|rutinert\w*|dreven|drevne|erfaren|erfarne|erfarende)\b"
 )
 # „Du har arbetat i produktionsmiljö”, „je hebt gewerkt in”: doświadczenie opisane czasownikiem (próba AI 20.12, noc)
 EXPERIENCE_WORKED = RX(
@@ -162,7 +165,7 @@ YEARS_REQ_MARK = RX(
 )
 # łagodzące dopiski w tej samej linii: „det viktigaste är att du är arbetsvillig”, „vi lär dig”, „opplæring”
 EXPERIENCE_SOFT = RX(
-    r"viktigaste|viktigste|vi l[äa]r|l[äa]rovillig|l[æa]revillig|oppl[æa]ring|utbildning ges|inl[äa]rning|hjelper|hj[äa]lper"
+    r"det(\s+\w+)?\s+viktigaste|viktigaste\s+(är|för\s+oss)|viktigste\s+(er|for\s+oss)|b[åa]de\s+(dig\s+som|med\s+o)|vi l[äa]r|l[äa]rovillig|l[æa]revillig|oppl[æa]ring|utbildning ges|inl[äa]rning|hjelper|hj[äa]lper"
     r"|motivatie|belangrijker|inwerk|einarbeit|nicht n[öo]tig|behöver inte|beh[øo]ver ikke|det viktigste|\?"
 )
 NO_EXPERIENCE = RX(

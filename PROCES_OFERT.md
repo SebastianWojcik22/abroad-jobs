@@ -176,6 +176,11 @@ Poprawka tego samego dnia: pierwsza wersja zdejmowała każdy nawias, także „
 a nagłówek sekcji wymagań musi być krótką linią (zdanie „Vi ser etter deg som trives …” we wstępie to nie nagłówek).
 Polski opis „Nie są wymagane wcześniejsze doświadczenie” (Crew, CH) czytany był jako wymóg, bo reguła znała tylko
 „nie jest wymagane”; teraz także „nie są / nie było wymagane” i „nie są konieczne”.
+Qwen (21.12, wieczór) znalazł na stronie „Bartender – Säsongsarbete” z „söker rutinerad och engagerad bartender”:
+przymiotnik „rutinerad / rutinert / dreven / erfaren / erfarne” zaraz po „söker / søker” to wymóg doświadczenia
+(ok. 25 ofert, m.in. 20 ofert „Life søker selger” w „oczekuje”). „Både med och utan erfarenhet” i „både dig som har
+… och dig som …” zostają bez doświadczenia. Łagodzące „viktigste” działa teraz tylko jako „det viktigste” /
+„viktigste er”, bo „vår viktigste rolle” opisuje stanowisko, a nie wymóg.
 
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
