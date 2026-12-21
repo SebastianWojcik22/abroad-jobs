@@ -302,7 +302,8 @@ STRONG_NO_EXP = re.compile(
     r"bez\s+do[śs]wiadczeni|nie\s+wymagamy\s+do[śs]wiadczeni|do[śs]wiadczenie\s+nie\s+jest\s+wymagane"
     r"|brak\s+wymaganego\s+do[śs]wiadczenia|przeszkolimy|przyuczymy|szkolenie\s+na\s+miejscu"
     r"|no\s+experience|experience\s+not\s+required|training\s+provided|ingen\s+erfaring|erfaring\s+er\s+ikke\s+n[øo]dvendig"
-    r"|oppl[æa]ring\s+gis|ingen\s+erfarenhet|vi\s+l[äa]r\s+upp|keine\s+erfahrung|geen\s+ervaring|sans\s+exp[ée]rience",
+    r"|oppl[æa]ring\s+gis|ingen\s+erfarenhet|vi\s+l[äa]r\s+upp|keine\s+erfahrung|geen\s+ervaring|sans\s+exp[ée]rience"
+    r"|(keine|ohne)\s+vorkenntnisse|vorkenntnisse\s+(sind\s+)?nicht\s+(erforderlich|n[öo]tig)",  # test modeli 21.12
     re.I,
 )
 
