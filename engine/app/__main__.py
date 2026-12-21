@@ -179,10 +179,26 @@ def cmd_judge(args: argparse.Namespace, settings: Settings) -> int:
             log.error("Podaj --model albo JUDGE_MODEL (np. gemma4:27b)")
             return 2
         judge = OpenAICompatJudge(base, model, os.getenv("JUDGE_API_KEY"))
+    if args.input:
+        from app.judge import run_file
+
+        out = args.output or f"verdicts_{judge.model.replace(':', '_').replace('/', '_')}.jsonl"
+        print(json.dumps(run_file(judge, args.input, out, limit=args.limit), ensure_ascii=False, indent=1))
+        return 0
     with connect(settings) as conn:
         res = run(conn, judge, limit=args.limit, max_input_tokens=args.max_input_tokens,
                   redo=args.redo, dry_run=args.dry_run)  # fmt: skip
     print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_judge_export(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.judge import export_test_set
+
+    with connect(settings) as conn:
+        n = export_test_set(conn, args.output)
+    print(json.dumps({"exported": n, "file": args.output}))
     return 0
 
 
@@ -373,8 +389,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=0, help="tylko pierwsze N ofert zestawu (próba); 0 = całość (400)")
     p.add_argument("--max-input-tokens", type=int, default=0, help="twardy limit kosztu dla płatnych API (0 = bez)")
     p.add_argument("--redo", action="store_true", help="oceń ponownie oferty już ocenione tym modelem")
+    p.add_argument("--input", help="zestaw testowy z pliku JSONL (bez bazy, np. na komputerze z modelem lokalnym)")
+    p.add_argument("--output", help="plik JSONL z werdyktami dla --input (domyślnie verdicts_<model>.jsonl)")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_judge)
+
+    p = sub.add_parser("judge-export", help="Test modeli: zestaw testowy do pliku JSONL (dla modelu lokalnego)")
+    p.add_argument("--output", default="test_set.jsonl")
+    p.set_defaults(func=cmd_judge_export)
 
     p = sub.add_parser("judge-compare", help="Test modeli: porównanie werdyktów dwóch modeli na tych samych ofertach")
     p.add_argument("--a", required=True, help="model A, np. claude-haiku-5-5")

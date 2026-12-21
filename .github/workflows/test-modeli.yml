@@ -1,0 +1,39 @@
+name: Test modeli AI
+
+# Test modeli (21.12.2026): poza kolejką „Zadania dzienne” (ta potrafi stać godzinami).
+# export: zestaw testowy 400 ofert do pliku (artefakt 1 dzień – dla modelu lokalnego na komputerze właściciela).
+# haiku: ocena zestawu przez Claude Haiku (zapis w model_verdicts, ok. 0,5 zł).
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'Krok'
+        type: choice
+        options: [export, haiku]
+        default: export
+
+concurrency:
+  group: test-modeli
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: engine } }
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: engine/pyproject.toml }
+      - run: pip install -e .
+      - name: Zestaw testowy do pliku
+        if: inputs.step == 'export'
+        run: python -m app judge-export --output test_set.jsonl
+      - uses: actions/upload-artifact@v7
+        if: inputs.step == 'export'
+        with: { name: test_set, path: engine/test_set.jsonl, retention-days: 1 }
+      - name: Haiku ocenia zestaw testowy (limit 2,5 mln tokenów wejścia)
+        if: inputs.step == 'haiku'
+        run: python -m app judge --provider anthropic --max-input-tokens 2500000

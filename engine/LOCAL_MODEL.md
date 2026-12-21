@@ -19,3 +19,10 @@ i sam wkleja `DATABASE_URL` do pliku `engine/.env` (Claude nie widzi i nie zapis
 
 Wieczorny przebieg (później, po teście): Harmonogram zadań Windows, codziennie o wybranej godzinie,
 `python -m app judge ...` w folderze `engine`.
+
+## Bez klucza do bazy (zalecane)
+
+1. GitHub → Actions → „Test modeli AI” → Run workflow, krok `export` → pobierz artefakt `test_set` (zip z
+   `test_set.jsonl`, 400 ofert; artefakt znika po 1 dniu) i rozpakuj do `engine`.
+2. `python -m app judge --model <nazwa> --input test_set.jsonl` → plik `verdicts_<model>.jsonl`
+   (przerwany przebieg rusza od miejsca przerwania). Plik z werdyktami wgraj do wątku – porównanie robi Claude.
