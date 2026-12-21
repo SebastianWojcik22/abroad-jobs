@@ -219,6 +219,40 @@ def run(conn, judge, limit: int = 0, max_input_tokens: int = 0, redo: bool = Fal
     return {"model": judge.model, "to_judge": len(jobs), "stats": dict(stats), "usage": usage}
 
 
+# Pełny przegląd (21.12.2026): kolejność = najpierw to, co widać na stronie, i najpierw „bez doświadczenia”;
+# przerwany przebieg na komputerze rusza od miejsca przerwania, więc najważniejsze oferty są ocenione pierwsze.
+SCOPES = {
+    "none": "j.experience_level = 'none'",
+    "basic": "j.experience_level in ('none', 'some')",
+    "all": "true",
+}
+_PRIORITY = (
+    "case when j.review_status = 'approved' then 0 else 1 end,"
+    " case j.experience_level when 'none' then 0 when 'some' then 1 else 2 end"
+)
+
+
+def export_all(conn, path: str, scope: str = "all") -> int:
+    """Wszystkie aktywne oferty (strona + oczekujące) do pliku JSONL dla modelu lokalnego, od najważniejszych."""
+    import psycopg
+
+    with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+        cur.execute(
+            "select j.id, j.title, left(j.description, %s) as description,"
+            " (case when j.review_status = 'approved' then 'strona_' else 'czeka_' end || j.experience_level)"
+            " as stratum from public.jobs j where j.review_status in ('approved', 'pending')"
+            f" and {SCOPES[scope]} and length(coalesce(j.description, '')) > 200"
+            f" order by {_PRIORITY}, j.published_at desc nulls last",
+            (DESC_MAX,),
+        )
+        rows = cur.fetchall()
+    with open(path, "w", encoding="utf-8") as f:
+        for j in rows:
+            row = {"id": str(j["id"]), "title": j["title"], "description": j["description"], "stratum": j["stratum"]}
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return len(rows)
+
+
 def export_test_set(conn, path: str) -> int:
     """Zestaw testowy do pliku JSONL (id, title, description, stratum) – dla modelu lokalnego bez dostępu do bazy."""
     jobs = select_jobs(conn, model="", redo=True)

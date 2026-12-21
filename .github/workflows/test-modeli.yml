@@ -3,6 +3,7 @@ name: Test modeli AI
 # Test modeli (21.12.2026): poza kolejką „Zadania dzienne” (ta potrafi stać godzinami).
 # export: zestaw testowy 400 ofert do pliku (artefakt 1 dzień – dla modelu lokalnego na komputerze właściciela).
 # tr-export: 20 ofert z opisem Haiku do pliku – test tłumaczeń modelem lokalnym (0 zł).
+# export-all: wszystkie aktywne oferty (strona + czekające, od „bez doświadczenia” na stronie) – przegląd modelem lokalnym.
 # haiku: ocena zestawu przez Claude Haiku (zapis w model_verdicts, ok. 0,5 zł).
 on:
   workflow_dispatch:
@@ -10,7 +11,7 @@ on:
       step:
         description: 'Krok'
         type: choice
-        options: [export, haiku, tr-export]
+        options: [export, haiku, tr-export, export-all]
         default: export
 
 concurrency:
@@ -44,3 +45,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: inputs.step == 'tr-export'
         with: { name: tr_set, path: engine/tr_set.jsonl, retention-days: 1 }
+      - name: Wszystkie aktywne oferty do pliku (przegląd modelem lokalnym)
+        if: inputs.step == 'export-all'
+        run: python -m app judge-export --scope all --output all_jobs.jsonl
+      - uses: actions/upload-artifact@v7
+        if: inputs.step == 'export-all'
+        with: { name: all_jobs, path: engine/all_jobs.jsonl, retention-days: 3 }
