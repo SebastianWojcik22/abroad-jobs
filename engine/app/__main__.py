@@ -178,6 +178,23 @@ def cmd_occupation(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
+    """AI-sędzia (D23): ocena nowych prostych ofert raz na ofertę + raport głosowania 2 z 3 (bez zmian etykiet)."""
+    from app import budget as bud
+    from app.db import connect
+    from app.exp_verify import judge_jobs, vote_report
+
+    with connect(settings) as conn:
+        client, b = _budgeted(conn, settings, args, "proste oferty do oceny AI-sędziego")
+        limit = bud.allow(conn, b, "judge", args.limit) if client else 0
+        res = judge_jobs(conn, client, limit)
+        if client:
+            bud.record(conn, b, "judge", client, int(res.get("judged", 0)), MODEL)
+        report = vote_report(conn, examples=args.examples)
+    print(json.dumps({"dry_run": client is None, **res, "votes": report}, ensure_ascii=False, indent=1))
+    return 0
+
+
 def cmd_exp_audit(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.exp_audit import run
@@ -429,6 +446,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="tylko policz oferty czekające na opis")
     p.set_defaults(func=cmd_localize)
 
+    p = sub.add_parser("verify", help="AI-sędzia doświadczenia (D23): Haiku raz na prostą ofertę + raport 2 z 3")
+    p.add_argument("--limit", type=int, default=2000)
+    p.add_argument("--examples", type=int, default=40)
+    p.add_argument("--dry-run", action="store_true", help="bez AI: tylko raport głosowania")
+    p.add_argument("--no-batch", action="store_true", help="zwykłe API zamiast Batch")
+    p.set_defaults(func=cmd_verify)
     p = sub.add_parser("occupation", help="Grupa zawodu ofert bez stawki (szacunek płac), podwójna klasyfikacja")
     p.add_argument("--limit", type=int, default=500)
     p.add_argument("--country", help="tylko oferty z tego kraju (kod, np. CH)")

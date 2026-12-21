@@ -10,6 +10,7 @@ create table if not exists public.ai_budget (
   usd_per_mtok_out numeric(8, 4) not null default 0.50,
   batch_discount numeric(4, 3) not null default 0.5,     -- Batch API = połowa ceny
   use_batch boolean not null default true,
+  apply_votes boolean not null default false,          -- etykiety wg głosowania 2 z 3 (D23); włącza właściciel po raporcie
   updated_at timestamptz not null default now()
 );
 insert into public.ai_budget (id) values (1) on conflict (id) do nothing;
