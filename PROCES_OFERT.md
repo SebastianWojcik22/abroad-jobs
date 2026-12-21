@@ -174,6 +174,8 @@ modeli: szkoła średnia, wózek widłowy, zaświadczenia to nie wymagane kwalif
 Poprawka tego samego dnia: pierwsza wersja zdejmowała każdy nawias, także „(meriterande men inget krav)”, i
 5 dobrych ofert na stronie dostało „Z doświadczeniem” – teraz pomijany jest tylko nawias warunkowy („(har du …)”),
 a nagłówek sekcji wymagań musi być krótką linią (zdanie „Vi ser etter deg som trives …” we wstępie to nie nagłówek).
+Polski opis „Nie są wymagane wcześniejsze doświadczenie” (Crew, CH) czytany był jako wymóg, bo reguła znała tylko
+„nie jest wymagane”; teraz także „nie są / nie było wymagane” i „nie są konieczne”.
 
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
