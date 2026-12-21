@@ -26,3 +26,9 @@ Wieczorny przebieg (później, po teście): Harmonogram zadań Windows, codzienn
    `test_set.jsonl`, 400 ofert; artefakt znika po 1 dniu) i rozpakuj do `engine`.
 2. `python -m app judge --model <nazwa> --input test_set.jsonl` → plik `verdicts_<model>.jsonl`
    (przerwany przebieg rusza od miejsca przerwania). Plik z werdyktami wgraj do wątku – porównanie robi Claude.
+
+## Test tłumaczeń (opis oferty po polsku)
+
+1. Actions → „Test modeli AI” → krok `tr-export` → pobierz artefakt `tr_set` i rozpakuj `tr_set.jsonl` do `engine`.
+2. `python -m app tr-run --input tr_set.jsonl --model qwen3.8:27b-q4_K_M` (ten sam prompt co Haiku, bez bazy).
+3. `python -m app tr-compare --output tr_qwen3.8_27b-q4_K_M.jsonl` → plik `tr_porownanie.md` do przejrzenia.

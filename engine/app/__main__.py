@@ -212,6 +212,40 @@ def cmd_judge_compare(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_tr_export(args: argparse.Namespace, settings: Settings) -> int:
+    from app.db import connect
+    from app.tr_test import export
+
+    with connect(settings) as conn:
+        n = export(conn, args.output, n=args.n)
+    print(json.dumps({"exported": n, "file": args.output}))
+    return 0
+
+
+def cmd_tr_run(args: argparse.Namespace, settings: Settings) -> int:
+    import os
+
+    from app.tr_test import OpenAICompatMessages, run
+
+    base = args.base_url or os.getenv("JUDGE_BASE_URL") or "http://localhost:11434/v1"
+    model = args.model or os.getenv("JUDGE_MODEL")
+    if not model:
+        log.error("Podaj --model albo JUDGE_MODEL (np. qwen3.8:27b-q4_K_M)")
+        return 2
+    client = OpenAICompatMessages(base, model, os.getenv("JUDGE_API_KEY"))
+    out = args.output or f"tr_{model.replace(':', '_').replace('/', '_')}.jsonl"
+    print(json.dumps(run(client, args.input, out), ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_tr_compare(args: argparse.Namespace, settings: Settings) -> int:
+    from app.tr_test import compare
+
+    n = compare(args.input, args.output, args.md)
+    print(json.dumps({"offers": n, "file": args.md}))
+    return 0
+
+
 def cmd_spotcheck(args: argparse.Namespace, settings: Settings) -> int:
     from app.db import connect
     from app.sources.http import PoliteClient
@@ -402,6 +436,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--a", required=True, help="model A, np. claude-haiku-5-5")
     p.add_argument("--b", required=True, help="model B, np. gemma4:27b")
     p.set_defaults(func=cmd_judge_compare)
+
+    p = sub.add_parser("tr-export", help="Test tłumaczeń: oferty z opisem Haiku do pliku JSONL (model lokalny)")
+    p.add_argument("--output", default="tr_set.jsonl")
+    p.add_argument("--n", type=int, default=20)
+    p.set_defaults(func=cmd_tr_export)
+
+    p = sub.add_parser("tr-run", help="Test tłumaczeń: opisy z pliku modelem zgodnym z OpenAI (bez bazy)")
+    p.add_argument("--input", default="tr_set.jsonl")
+    p.add_argument("--output")
+    p.add_argument("--model")
+    p.add_argument("--base-url")
+    p.set_defaults(func=cmd_tr_run)
+
+    p = sub.add_parser("tr-compare", help="Test tłumaczeń: Markdown z opisem Haiku i modelu lokalnego obok siebie")
+    p.add_argument("--input", default="tr_set.jsonl")
+    p.add_argument("--output", required=True, help="plik z tr-run")
+    p.add_argument("--md", default="tr_porownanie.md")
+    p.set_defaults(func=cmd_tr_compare)
 
     p = sub.add_parser("spotcheck", help="Nocny przegląd losowych zatwierdzonych ofert na stronach źródeł")
     p.add_argument("--n", type=int, default=30)

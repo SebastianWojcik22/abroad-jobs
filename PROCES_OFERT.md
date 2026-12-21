@@ -182,6 +182,12 @@ przymiotnik „rutinerad / rutinert / dreven / erfaren / erfarne” zaraz po „
 … och dig som …” zostają bez doświadczenia. Łagodzące „viktigste” działa teraz tylko jako „det viktigste” /
 „viktigste er”, bo „vår viktigste rolle” opisuje stanowisko, a nie wymóg.
 
+**Test tłumaczeń modelem lokalnym (21.12.2026)**: `tr-export` (Actions → „Test modeli AI” → tr-export) zapisuje
+20 ofert ze strony z gotowym opisem Haiku (najwyżej 4 z kraju). `tr-run` na komputerze właściciela pisze opis
+modelem z Ollamy przez ten sam `draft_batch` (ten sam prompt `DRAFT_SYSTEM`, ten sam schemat) i puszcza wynik
+przez darmowe kontrole `draft_issues`. `tr-compare` daje Markdown: oryginał, Haiku, model lokalny. Nic nie trafia
+do bazy ani na stronę. Koszt: 0 zł (prąd).
+
 ## Nowe źródła z `ats-discover` (2026-12-20)
 Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez specjalistów) i krajami docelowymi. Slug z zgadywania jest przyjmowany tylko po zgodności nazwy firmy w ATS. Oferty przechodzą te same kontrole co reszta.
 - **Przegląd zapisu (20.12.2026)**: z 185 dodanych firm 50 wyłączono (`is_enabled=false`): inne firmy o tej samej nazwie lub same oferty biurowe (Cresta, Teneo, Tide, Skatteetaten…). Reguła w `promote`: firma wchodzi tylko, gdy choć jeden tytuł to prosta praca (`SIMPLE_TITLE`) i nie jest biurowy (`OFFICE_TITLE`); Personio bez rozpoznanego kraju dostaje DE/AT/CH zamiast wszystkich krajów; nieznany ATS jest pomijany zamiast przerywać zapis. Wyłączone źródła zostają w tabeli, więc kolejny `--apply` ich nie doda. Testy: `engine/tests/test_ats.py`. Koszt: 0 zł (sam kod).
