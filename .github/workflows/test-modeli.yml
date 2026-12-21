@@ -2,6 +2,7 @@ name: Test modeli AI
 
 # Test modeli (21.12.2026): poza kolejką „Zadania dzienne” (ta potrafi stać godzinami).
 # export: zestaw testowy 400 ofert do pliku (artefakt 1 dzień – dla modelu lokalnego na komputerze właściciela).
+# tr-export: 20 ofert z opisem Haiku do pliku – test tłumaczeń modelem lokalnym (0 zł).
 # haiku: ocena zestawu przez Claude Haiku (zapis w model_verdicts, ok. 0,5 zł).
 on:
   workflow_dispatch:
@@ -9,7 +10,7 @@ on:
       step:
         description: 'Krok'
         type: choice
-        options: [export, haiku]
+        options: [export, haiku, tr-export]
         default: export
 
 concurrency:
@@ -37,3 +38,9 @@ jobs:
       - name: Haiku ocenia zestaw testowy (limit 2,5 mln tokenów wejścia)
         if: inputs.step == 'haiku'
         run: python -m app judge --provider anthropic --max-input-tokens 2500000
+      - name: Test tłumaczeń – oferty z opisem Haiku do pliku
+        if: inputs.step == 'tr-export'
+        run: python -m app tr-export --output tr_set.jsonl
+      - uses: actions/upload-artifact@v7
+        if: inputs.step == 'tr-export'
+        with: { name: tr_set, path: engine/tr_set.jsonl, retention-days: 1 }
