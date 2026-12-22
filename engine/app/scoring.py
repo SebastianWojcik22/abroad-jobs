@@ -137,6 +137,15 @@ def verified_requirements(j: dict) -> list[str]:
     return [i for s in loc.get("sections") or [] if s.get("k") == "requirements" for i in s.get("items") or []]
 
 
+# cytaty AI, które nie są kwalifikacją zawodową mimo werdyktu „required” (raport 22.12.2026: „Har førerkort
+# klasse B”, „minimaal mbo werk- en denkniveau”, „Guide Certification (or willingness to obtain one)”)
+NOT_QUALIFICATION = re.compile(
+    r"(f[øo]rerkort|k[öo]rkort|f[üu]hrerschein|rijbewijs|driv\w*\s+licen[cs]e|prawo\s+jazdy|permis)\W+"
+    r"(\w+\W+){0,2}B\b|\bB[-\s]?(k[öo]rkort|f[øo]rerkort|rijbewijs)|denkniveau|willingness|bereitschaft|vilje\s+til",
+    re.I,
+)
+
+
 def vote_level(j: dict) -> tuple[str | None, dict[str, str | None]]:
     """Głosowanie D23 (21.12.2026): regex na oryginale, sprawdzony polski opis, AI-sędzia z cytatem.
 
@@ -152,7 +161,9 @@ def vote_level(j: dict) -> tuple[str | None, dict[str, str | None]]:
     regex_some = (rule is not None and rule != "none") or extract(j["title"], j.get("description")).experience
     # AI: wymagane doświadczenie ALBO wymagane kwalifikacje (dyplom, Abschluss, fagbrev) = nie „bez doświadczenia”
     # (próba 22.12: „Pflegehelfer/in SRK”, „Industrimekaniker / Sveiser” – experience none, ale kwalifikacja wymagana)
-    required = ai == "required" or j.get("ai_qualification") == "required"
+    required = ai == "required" or (
+        j.get("ai_qualification") == "required" and not NOT_QUALIFICATION.search(j.get("ai_quote") or "")
+    )
     votes: dict[str, str | None] = {
         "regex": "some" if regex_some else "none",
         "pl": ("some" if required_experience(verified_requirements(j)) else "none") if verified_pl(j) else None,
@@ -272,8 +283,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
         apply_votes = _apply_votes(cur)
         cur.execute(
             "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco,"
-            " v.experience as ai_experience, v.qualification as ai_qualification, v.quote_ok as ai_quote_ok"
-            " from public.jobs j"
+            " v.experience as ai_experience, v.qualification as ai_qualification, v.quote_ok as ai_quote_ok,"
+            " v.quote as ai_quote from public.jobs j"
             " left join public.raw_jobs r on r.id = j.raw_job_id"
             " left join public.model_verdicts v on v.job_id = j.id and v.model = %s"
             " where j.review_status in ('pending','approved')" + (" and j.pay_score is null" if only_unscored else ""),
