@@ -214,5 +214,10 @@ Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez sp
 6. Co tydzień próbka ze strony, cel < 1% błędów.
 7. Wdrożenie (22.12.2026): krok Actions „AI-sędzia doświadczenia” (`python -m app verify`, po opisach, przed kontrolą ofert) ocenia raz każdą prostą ofertę ze stawką lub szacunkiem, w ważnym terminie (instrukcja `judge.SYSTEM` z testu 400 ofert, bez zmian definicji D18). Werdykt w `model_verdicts`. Głosowanie: `scoring.vote_level` – głos AI liczy się tylko z cytatem sprawdzonym przez kod (dla „required”). Raport w logu: które oferty zmieniłyby etykietę, z cytatem. Etykiety zmieniają się dopiero po „Tak” właściciela: `ai_budget.apply_votes = true`.
 
+### Poprawki 22.12.2026 (raport AI-sędziego i wątek Instagrama)
+- Język: „nie muszą znać języka niemieckiego”, „bez znajomości języka” = nie wymóg (`classify._OPTIONAL`). Przesuwa 1 ofertę (giętacz stali, Worms). Test: `test_jezyk_nie_musza_22_12.py`.
+- Głosowanie D23: głos reguł bierze poziom z `classify_full` na oryginale (tytuł „Senior”, lata, fachowiec), a głos AI liczy też wymagane kwalifikacje (dyplom, Abschluss, fagbrev) z cytatem. Pierwszy raport (762 oferty) pokazał oferty „Pflegehelfer/in SRK” i „Senior Product Designer” przesuwane do „bez dośw.” – po poprawce zostają. Test: `test_d23_votes.py`.
+
+
 ## Kolejka AI: proste prace pierwsze (2026-12-22)
 Napływ nowych ofert (ok. 1000+/dzień) przekracza dzienne limity: tytuły 400, grupa zawodu 500, opisy 300. 22.12 czekało 7343 tytułów, a 428 prostych ofert z CH bez stawki nigdy nie trafiło do klasyfikacji grupy zawodu (limit zjadały nowsze oferty z innych krajów). Szacunki D17 działają (199 nowych ofert CH dostało grupę w 2 dni), ale kolejka ich nie nadąża. Zasada: tłumaczenie tytułów i grupa zawodu biorą najpierw oferty bez doświadczenia / proste (D21), potem proste z doświadczeniem i fachowców, specjalistów na końcu. Opisy już tak działały (D19). Koszt: 0 zł więcej – te same limity, inna kolejność. 79% ofert CH bez stawki to specjaliści – oni z założenia (D21) nie dostają szacunku.
