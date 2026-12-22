@@ -68,3 +68,18 @@ def test_rule_level_from_title_counts_as_regex_vote():
     j["_rule_level"] = "some"
     level, _ = vote_level(j)
     assert level == "some"  # 1:1 bez polskiego opisu -> ostrożnie „some”
+
+
+def test_driving_licence_b_and_mbo_level_are_not_qualification():
+    """Raport 22.12: „Har førerkort klasse B”, „mbo werk- en denkniveau” nie robią z oferty „z doświadczeniem”."""
+    for quote in ("Har førerkort klasse B", "Je hebt minimaal mbo werk- en denkniveau.", "B-körkort",
+                  "Guide Certification (or willingness to obtain one)."):  # fmt: skip
+        j = job(NONE_SV, None, ai="none", quote_ok=True)
+        j.update(ai_qualification="required", ai_quote=quote)
+        assert vote_level(j)[1]["ai"] == "none", quote
+
+
+def test_real_qualification_still_counts():
+    j = job(NONE_SV, None, ai="none", quote_ok=True)
+    j.update(ai_qualification="required", ai_quote="Abgeschlossener SRK-Pflegekurs mit absolviertem Praktikum")
+    assert vote_level(j)[1]["ai"] == "some"
