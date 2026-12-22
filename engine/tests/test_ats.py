@@ -196,3 +196,22 @@ def test_promote_skips_unknown_ats_and_office_only():
         {"ats": "greenhouse", "slug": "cresta", "name": "Cresta", "countries": {"DE"}, "titles": ["Data Scientist"]},
     ]
     assert promote(Conn(), found) == 0
+
+
+def test_discover_respects_robots():
+    """21.12.2026: 12 firm z Teamtailor (Maersk, Rema 1000…) dodano mimo zakazu w robots.txt."""
+    import httpx
+
+    from app.ats_discover import _probe
+
+    rss = '<?xml version="1.0"?><rss><channel><title>X</title><item><title>Cleaner</title></item></channel></rss>'
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            body = "User-agent: *\nDisallow: /jobs.rss\n" if req.url.host.startswith("blocked") else ""
+            return httpx.Response(200, text=body)
+        return httpx.Response(200, text=rss)
+
+    c = httpx.Client(transport=httpx.MockTransport(handler), headers={"User-Agent": "abroad-jobs-bot/0.1"})
+    assert _probe(c, "teamtailor", "blocked") is None
+    assert _probe(c, "teamtailor", "open")["count"] == 1
