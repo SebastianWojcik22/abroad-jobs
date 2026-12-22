@@ -85,7 +85,8 @@ def vote_report(conn, examples: int = 40) -> dict[str, Any]:
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
             "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco,"
-            " v.experience as ai_experience, v.quote_ok as ai_quote_ok, v.quote as ai_quote"
+            " v.experience as ai_experience, v.qualification as ai_qualification, v.quote_ok as ai_quote_ok,"
+            " v.quote as ai_quote"
             " from public.jobs j left join public.raw_jobs r on r.id = j.raw_job_id"
             " join public.model_verdicts v on v.job_id = j.id and v.model = %s"
             " where j.review_status in ('pending', 'approved') and j.experience_level in ('none', 'some')",

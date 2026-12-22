@@ -147,10 +147,16 @@ def vote_level(j: dict) -> tuple[str | None, dict[str, str | None]]:
     ai = j.get("ai_experience")
     if ai is None:
         return None, {}
+    # reguły na oryginale: poziom z classify_full (tytuł „Senior”, lata, fachowiec) albo jawny wymóg z extract
+    rule = j.get("_rule_level")
+    regex_some = (rule is not None and rule != "none") or extract(j["title"], j.get("description")).experience
+    # AI: wymagane doświadczenie ALBO wymagane kwalifikacje (dyplom, Abschluss, fagbrev) = nie „bez doświadczenia”
+    # (próba 22.12: „Pflegehelfer/in SRK”, „Industrimekaniker / Sveiser” – experience none, ale kwalifikacja wymagana)
+    required = ai == "required" or j.get("ai_qualification") == "required"
     votes: dict[str, str | None] = {
-        "regex": "some" if extract(j["title"], j.get("description")).experience else "none",
+        "regex": "some" if regex_some else "none",
         "pl": ("some" if required_experience(verified_requirements(j)) else "none") if verified_pl(j) else None,
-        "ai": ("some" if j.get("ai_quote_ok") else None) if ai == "required" else "none",
+        "ai": ("some" if j.get("ai_quote_ok") else None) if required else "none",
     }
     given = [v for v in votes.values() if v]
     for level in ("some", "none"):
@@ -170,6 +176,7 @@ def reclassify(j: dict, apply_votes: bool = False) -> tuple[str, str, list[str]]
     level, cat, reqs = classify_full(
         j["title"], j.get("description"), {"categoryList": j.get("styrk") or []}, title_pl=title_pl
     )
+    j["_rule_level"] = level
     verified = verified_requirements(j)
     if (
         level == "specialist"
@@ -265,7 +272,7 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
         apply_votes = _apply_votes(cur)
         cur.execute(
             "select j.*, r.payload -> 'categoryList' as styrk, r.payload ->> 'metiercodedimeco' as dimeco,"
-            " v.experience as ai_experience, v.quote_ok as ai_quote_ok"
+            " v.experience as ai_experience, v.qualification as ai_qualification, v.quote_ok as ai_quote_ok"
             " from public.jobs j"
             " left join public.raw_jobs r on r.id = j.raw_job_id"
             " left join public.model_verdicts v on v.job_id = j.id and v.model = %s"

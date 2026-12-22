@@ -213,3 +213,8 @@ Firmy znalezione w Recruitee/Greenhouse/Personio wchodzą z `only_basic` (bez sp
 5. Limit 50 zł/mies. na Claude API (`ai_budget`, koszt kroków w `ai_usage`, `engine/app/budget.py`). Dzienna pula = (limit − wydane przed dziś) / dni do końca miesiąca; oferty ponad pulę czekają do jutra, najlepsze idą pierwsze. Nowe opisy mają pierwszeństwo przed ponowną kontrolą starych.
 6. Co tydzień próbka ze strony, cel < 1% błędów.
 7. Wdrożenie (22.12.2026): krok Actions „AI-sędzia doświadczenia” (`python -m app verify`, po opisach, przed kontrolą ofert) ocenia raz każdą prostą ofertę ze stawką lub szacunkiem, w ważnym terminie (instrukcja `judge.SYSTEM` z testu 400 ofert, bez zmian definicji D18). Werdykt w `model_verdicts`. Głosowanie: `scoring.vote_level` – głos AI liczy się tylko z cytatem sprawdzonym przez kod (dla „required”). Raport w logu: które oferty zmieniłyby etykietę, z cytatem. Etykiety zmieniają się dopiero po „Tak” właściciela: `ai_budget.apply_votes = true`.
+
+### Poprawki 22.12.2026 (raport AI-sędziego i wątek Instagrama)
+- Język: „nie muszą znać języka niemieckiego”, „bez znajomości języka” = nie wymóg (`classify._OPTIONAL`). Przesuwa 1 ofertę (giętacz stali, Worms). Test: `test_jezyk_nie_musza_22_12.py`.
+- Głosowanie D23: głos reguł bierze poziom z `classify_full` na oryginale (tytuł „Senior”, lata, fachowiec), a głos AI liczy też wymagane kwalifikacje (dyplom, Abschluss, fagbrev) z cytatem. Pierwszy raport (762 oferty) pokazał oferty „Pflegehelfer/in SRK” i „Senior Product Designer” przesuwane do „bez dośw.” – po poprawce zostają. Test: `test_d23_votes.py`.
+
