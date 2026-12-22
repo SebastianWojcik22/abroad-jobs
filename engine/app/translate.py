@@ -78,6 +78,15 @@ def translate_batch(client, jobs: list[dict[str, Any]]) -> dict[str, str]:
     return out
 
 
+def _priority(j: dict[str, Any]) -> int:
+    """Limit dzienny najpierw na proste prace (cel strony, D21), specjaliści na końcu kolejki.
+    22.12.2026: czekało 7343 tytułów przy limicie 400/dzień – kolejka bez priorytetu blokowała proste prace."""
+    from app.localize import FULL, NO_AI, ai_scope
+
+    scope = ai_scope(j)
+    return 0 if scope == FULL else 2 if scope == NO_AI else 1
+
+
 def translate_titles(conn, client=None, limit: int = 400, apply: bool = True) -> TranslateResult:
     """Tłumaczy tytuły czekających i zatwierdzonych ofert (najpierw zatwierdzone, potem ze stawką)."""
     import psycopg
@@ -86,11 +95,15 @@ def translate_titles(conn, client=None, limit: int = 400, apply: bool = True) ->
     res = TranslateResult()
     with conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
         cur.execute(
-            "select id, title, description, country, title_tr from public.jobs"
+            "select id, title, description, country, title_tr, review_status, segment, experience_level, category"
+            " from public.jobs"
             " where review_status in ('pending', 'approved')"
             " order by (review_status = 'approved') desc, (salary_min is not null) desc, published_at desc nulls last"
         )
         todo = [j for j in cur.fetchall() if needs_translation(j)]
+        todo.sort(
+            key=lambda j: (j.get("review_status") != "approved", _priority(j))
+        )  # stabilnie: w obrębie grupy zostaje kolejność z zapytania
         res.waiting = len(todo)
         todo = todo[:limit]
         res.items = [{"id": str(j["id"]), "title": j["title"]} for j in todo]

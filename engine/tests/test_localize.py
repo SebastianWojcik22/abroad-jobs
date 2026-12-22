@@ -313,3 +313,19 @@ def test_ai_scope_switch_restores_d19(monkeypatch):
     monkeypatch.setattr(loc, "AI_SCOPE", False)
     assert loc.ai_scope({"segment": "pro", "category": "health", "title": "Overlege"}) == loc.REQ_ONLY
     assert loc.ai_scope({"segment": "basic", "experience_level": "some", "title": "Maurer"}) == loc.FULL
+
+
+def test_translate_priority_simple_jobs_first():
+    """22.12.2026: 7343 tytułów czekało przy limicie 400/dzień; limit najpierw na proste prace (D21)."""
+    from app.translate import _priority
+
+    simple = {"segment": "basic", "experience_level": "none", "title": "Cleaner", "description": ""}
+    trade = {
+        "segment": "pro",
+        "experience_level": "specialist",
+        "category": "trades",
+        "title": "Koch",
+        "description": "",
+    }
+    expert = {"segment": "pro", "experience_level": "specialist", "category": "it", "title": "Dev", "description": ""}
+    assert _priority(simple) < _priority(trade) < _priority(expert)
