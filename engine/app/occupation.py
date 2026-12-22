@@ -153,6 +153,9 @@ def _candidates(cur, groups_by_country: dict[str, dict[str, str]], country: str 
         other = [f for f in check_job(j, ctx) if f not in CONTENT_FAILS and f != "no_salary"]
         if not other:
             out.append(j)
+    # limit dzienny (--limit) najpierw na oferty bez doświadczenia, potem proste z doświadczeniem; dalej od
+    # najnowszych. 22.12.2026: kolejność tylko po dacie oddawała limit specjalistom i krajom z dużym napływem.
+    out.sort(key=lambda j: (j.get("experience_level") != "none", j.get("segment") != "basic"))
     return out
 
 

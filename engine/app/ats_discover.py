@@ -9,10 +9,12 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
+import urllib.robotparser
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import psycopg
@@ -67,7 +69,37 @@ def slug_guesses(name: str | None = None, website: str | None = None) -> list[st
     return [s for i, s in enumerate(out) if 3 <= len(s) <= 40 and s not in out[:i]]
 
 
+def _robots_ok(client: httpx.Client, url: str) -> bool:
+    """robots.txt hosta pozwala pobrać url (21.12.2026: 12 firm z Teamtailor zabrania /jobs.rss)."""
+    parts = urlsplit(url)
+    rp = urllib.robotparser.RobotFileParser()
+    try:
+        r = client.get(f"{parts.scheme}://{parts.netloc}/robots.txt")
+        rp.parse(r.text.splitlines() if r.status_code == 200 else [])
+    except httpx.HTTPError:
+        rp.parse([])
+    return rp.can_fetch(client.headers.get("User-Agent", "*"), url)
+
+
+PROBE_URL = {
+    "recruitee": "https://{slug}.recruitee.com/api/offers/",
+    "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{slug}/jobs",
+    "teamtailor": "https://{slug}.teamtailor.com/jobs.rss",
+    "personio": "https://{slug}.jobs.personio.de/xml",
+}
+
+
 def _probe(client: httpx.Client, ats: str, slug: str) -> dict[str, Any] | None:
+    """Jak `_probe_raw`, ale firma z ofertami, której robots.txt zabrania pobierania, daje None
+    (takiej firmy nie dodajemy jako źródła). robots.txt sprawdzamy tylko po trafieniu – mniej zapytań."""
+    p = _probe_raw(client, ats, slug)
+    if p and p["count"] and not _robots_ok(client, PROBE_URL[ats].format(slug=slug)):
+        log.info("Pomijam %s/%s: robots.txt zabrania", ats, slug)
+        return None
+    return p
+
+
+def _probe_raw(client: httpx.Client, ats: str, slug: str) -> dict[str, Any] | None:
     """Zwraca {'count': n, 'countries': {...}, 'titles': [...]} albo None, gdy firma nie ma tej zakładki."""
     try:
         if ats == "recruitee":
