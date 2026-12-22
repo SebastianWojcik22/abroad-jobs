@@ -1,6 +1,6 @@
 """Weryfikacja doświadczenia AI-sędzią (DECISIONS D23, od 22.12.2026).
 
-Każda prosta oferta (experience_level none/some) bez twardego błędu jest oceniana RAZ przez Haiku na
+Każda prosta oferta (experience_level none/some), ze strony i z kolejki, jest oceniana RAZ przez Haiku na
 oryginalnym ogłoszeniu – ta sama instrukcja co w teście modeli 21.12 (`judge.SYSTEM`, 400 ofert, 1 pomyłka).
 Werdykt + dosłowny cytat (kod sprawdza, że stoi w ogłoszeniu) idzie do `model_verdicts` (model claude-haiku-5-5).
 
@@ -19,12 +19,13 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 BATCH = 8
-# twardy błąd = oferta i tak nie wejdzie na stronę: brak stawki i szacunku, opis za krótki, termin minął
+# wszystkie proste oferty (strona i kolejka, decyzja właściciela 22.12: „całą analizą wszystko, co czeka”);
+# pomijamy tylko te, których AI nie oceni: opis za krótki albo termin minął. Dawny filtr „stawka albo grupa
+# zawodu” odcinał 829 ofert ze strony – stawka bywa w innych polach (salary_raw_text, monthly_pln).
 CANDIDATES = (
     "select j.id, j.title, j.description, 'd23'::text as stratum from public.jobs j"
     " where j.review_status in ('approved', 'pending') and j.experience_level in ('none', 'some')"
     " and length(coalesce(j.description, '')) > 200"
-    " and (j.salary_min is not null or j.occupation is not null)"
     " and (j.application_deadline is null or j.application_deadline >= current_date)"
     " and not exists (select 1 from public.model_verdicts v where v.job_id = j.id and v.model = %s)"
     " order by (j.review_status = 'approved') desc, (j.experience_level = 'none') desc, j.published_at desc nulls last"
