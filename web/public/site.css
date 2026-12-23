@@ -281,6 +281,7 @@ main > section { height: auto; min-height: 0; }
 .s-adlink { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 999px; border: 1px solid var(--s-line); background: #fff; font: 600 15px/1.2 var(--font-text); color: var(--s-dark); text-decoration: none; }
 .s-adlink:hover { border-color: var(--s-dark); }
 .s-offer__src { text-align: center; font-size: 14px; color: var(--p-muted); overflow-wrap: anywhere; }
+.s-offer__ref { text-align: center; font-size: 12px; color: var(--p-muted); opacity: .8; }
 .s-more { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 18px; border-radius: 16px; border: 1px solid var(--s-line);
   background: #fff; color: var(--s-dark); font: 600 16px/1 var(--font-text); text-decoration: none; }
 .s-gate { min-height: calc(100svh - 61px); display: grid; align-content: center; gap: 14px; padding: 32px 0 48px; max-width: 520px; }
