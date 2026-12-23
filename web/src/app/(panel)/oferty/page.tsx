@@ -8,9 +8,11 @@ import { SalaryLine } from '@/components/SalaryLine';
 import { getSessionWithRole } from '@/lib/supabase/server';
 import {
   DEFAULT_HOURS,
+  findByRef,
   getCountries,
   getFx,
   getMinWages,
+  getRefs,
   minWageFor,
   plTitle,
   REVIEW_TABS,
@@ -68,7 +70,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, ref, title, employer_name, country, city, region, occupation, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual, title_tr',
+      'id, title, employer_name, country, city, region, occupation, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual, title_tr',
       { count: 'exact' },
     )
     .order(sort === 'pay' ? 'monthly_pln' : 'published_at', {
@@ -79,8 +81,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     .limit(100);
   // numer oferty (#12345) znajduje ją w każdej zakładce i segmencie
   const ref = refFromTerm(term);
-  if (ref) {
-    q = q.eq('ref', ref);
+  const refId = ref ? await findByRef(supabase, ref) : null;
+  if (refId) {
+    q = q.eq('id', refId);
   } else {
     q = q.eq('review_status', status);
     if (onlySalary) q = q.not('salary_min', 'is', null);
@@ -98,6 +101,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     getCountries(supabase),
     getMinWages(supabase),
   ]);
+  const refs = await getRefs(
+    supabase,
+    (jobs ?? []).map((j) => j.id),
+  );
   const href = (p: Search) => {
     const s = new URLSearchParams();
     const st = p.status ?? status;
@@ -341,7 +348,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <p className="text-sm text-muted">
                       {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
                       {j.city ? ` · ${j.city}` : ''}
-                      {j.ref ? ` · #${j.ref}` : ''}
+                      {refs.get(j.id) ? ` · #${refs.get(j.id)}` : ''}
                     </p>
                     <p className="mt-0.5 text-lg leading-snug font-semibold">{plTitle(j)}</p>
                     {plTitle(j) !== j.title && <p className="text-sm text-muted">{j.title}</p>}

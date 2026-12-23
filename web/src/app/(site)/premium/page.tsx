@@ -37,6 +37,7 @@ import {
   getCountries,
   getFx,
   getMinWages,
+  getRefs,
   minWageFor,
   localContent,
   plTitle,
@@ -288,11 +289,12 @@ export default async function PremiumPage({
     ? await supabase
         .from("jobs")
         .select(
-          "id, ref, title, employer_name, country, city, region, occupation, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, content_tr",
+          "id, title, employer_name, country, city, region, occupation, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, apply_url, job_url, category, subcategory, experience_level, requirements, facts, application_deadline, segment, title_tr, content_tr",
         )
         .in("id", pageIds)
     : { data: [] };
   const byId = new Map((full ?? []).map((j) => [j.id, j]));
+  const refs = await getRefs(supabase, pageIds);
   const jobs = pageIds
     .map((id) => byId.get(id))
     .filter((j): j is NonNullable<typeof j> => Boolean(j));
@@ -824,9 +826,9 @@ export default async function PremiumPage({
                           {t("facts.source", { host })}
                         </span>
                       )}
-                      {j.ref != null && (
+                      {refs.has(j.id) && (
                         <span className="s-offer__ref">
-                          {t("facts.ref", { ref: String(j.ref) })}
+                          {t("facts.ref", { ref: String(refs.get(j.id)) })}
                         </span>
                       )}
                     </div>

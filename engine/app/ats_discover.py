@@ -189,7 +189,11 @@ def discover(conn: psycopg.Connection, settings: Settings, limit: int = 5000, wo
     seen: set[str] = set()
     cands: list[tuple[str, str]] = []
     explicit: list[tuple[str, str]] = []
-    for name, site in candidate_names(conn, limit):
+    names = candidate_names(conn, limit)
+    # 23.12.2026: otwarta transakcja z odczytu trzymała blokadę na jobs przez całe sondowanie (ponad godzinę)
+    # i blokowała migrację bazy. Zamykamy ją przed zapytaniami do ATS.
+    conn.commit()
+    for name, site in names:
         if name and re.fullmatch(r"(recruitee|greenhouse|personio|teamtailor):[a-z0-9-]+", name):
             explicit.append(tuple(name.split(":", 1)))  # type: ignore[arg-type]
             continue
