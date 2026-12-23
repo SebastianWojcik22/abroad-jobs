@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortOffers } from './filters';
+import { refFromTerm, sortOffers } from './filters';
 
 const j = (id: string, monthly: number | null, published_at: string | null = null) => ({ id, monthly, published_at });
 
@@ -41,5 +41,19 @@ describe('filtr płacy', () => {
     expect(parsePay(undefined)).toBeNull();
     expect(snapPay(999999)).toBe(40000);
     expect(snapPay(-5)).toBe(0);
+  });
+});
+
+describe('refFromTerm', () => {
+  it('rozpoznaje numer oferty w różnych zapisach', () => {
+    expect(refFromTerm('12345')).toBe(12345);
+    expect(refFromTerm('#12345')).toBe(12345);
+    expect(refFromTerm('GBJ-12345')).toBe(12345);
+    expect(refFromTerm(' gbj12 ')).toBe(12);
+  });
+  it('nie myli numeru z nazwą firmy', () => {
+    expect(refFromTerm('Lidl')).toBeNull();
+    expect(refFromTerm('7-Eleven')).toBeNull();
+    expect(refFromTerm('')).toBeNull();
   });
 });
