@@ -39,6 +39,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       <p className="text-sm text-muted">
         {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
         {j.city && j.city !== c?.name_pl ? ` · ${j.city}` : ''}
+        {j.ref ? ` · #${j.ref}` : ''}
       </p>
       <h1 className="mt-1 text-2xl leading-tight font-semibold">{plTitle(j)}</h1>
       <p className="mb-3 text-sm text-muted">{plTitle(j) !== j.title ? j.title : ''}</p>

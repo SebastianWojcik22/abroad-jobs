@@ -43,6 +43,7 @@ insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, 
 select 'h1', id, 'Zatwierdzona', 'Firma', 'NL', 'https://x', 'approved' from sources where slug = 't_src';
 insert into jobs (dedup_hash, primary_source_id, title, employer_name, country, job_url, review_status)
 select 'h2', id, 'Do przejrzenia', 'Firma', 'NL', 'https://x', 'pending' from sources where slug = 't_src';
+select pg_temp.assert((select count(distinct ref) from jobs where ref is not null) = 2, 'każda oferta ma własny numer ref');
 insert into subscribers (email, status) values ('sub@example.com', 'active'), ('old@example.com', 'canceled');
 insert into model_verdicts (job_id, model, experience, qualification) select id, 'm', 'none', 'none' from jobs where dedup_hash = 'h1';
 insert into ai_usage (step, items, cost_pln) values ('localize', 10, 0.05);

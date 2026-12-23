@@ -91,6 +91,7 @@
   "jobs.openOriginal": "Otwórz oryginał ogłoszenia",
   "jobs.description": "Opis (oryginał)",
   "jobs.back": "← Wróć do listy",
+  "jobs.search": "Szukaj: numer #12345, firma albo stanowisko…",
   "jobs.count": "{count} ofert",
   "jobs.accommodation.paidCost": "zakwaterowanie płatne: {cost} {currency}/{period}",
   "period.day": "dzień",

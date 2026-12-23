@@ -26,6 +26,7 @@ import {
   parseLevel,
   parseList,
   PRO_CATS,
+  refFromTerm,
   SEGMENTS,
   subKey,
   toggle,
@@ -67,23 +68,29 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let q = supabase
     .from('jobs')
     .select(
-      'id, title, employer_name, country, city, region, occupation, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual, title_tr',
+      'id, ref, title, employer_name, country, city, region, occupation, start_date, accommodation, accommodation_cost, accommodation_currency, accommodation_cost_period, salary_min, salary_max, salary_currency, salary_period, salary_type, review_status, pay_score, quality_score, experience_level, category, subcategory, segment, requirements, check_result, review_manual, title_tr',
       { count: 'exact' },
     )
-    .eq('review_status', status)
     .order(sort === 'pay' ? 'monthly_pln' : 'published_at', {
       ascending: false,
       nullsFirst: false,
     })
     .order('published_at', { ascending: false, nullsFirst: false })
     .limit(100);
-  if (onlySalary) q = q.not('salary_min', 'is', null);
-  q = q.eq('segment', seg);
-  if (level && seg === 'basic') q = q.eq('experience_level', level);
-  if (cats.length) q = q.in('category', cats);
-  if (subs.length) q = q.in('subcategory', subs);
-  if (country) q = q.eq('country', country);
-  if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
+  // numer oferty (#12345) znajduje ją w każdej zakładce i segmencie
+  const ref = refFromTerm(term);
+  if (ref) {
+    q = q.eq('ref', ref);
+  } else {
+    q = q.eq('review_status', status);
+    if (onlySalary) q = q.not('salary_min', 'is', null);
+    q = q.eq('segment', seg);
+    if (level && seg === 'basic') q = q.eq('experience_level', level);
+    if (cats.length) q = q.in('category', cats);
+    if (subs.length) q = q.in('subcategory', subs);
+    if (country) q = q.eq('country', country);
+    if (term) q = q.or(`employer_name.ilike.%${term}%,title.ilike.%${term}%`);
+  }
 
   const [{ data: jobs, count }, fx, countries, minWages] = await Promise.all([
     q,
@@ -128,6 +135,16 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       )}
 
       <CheckSummary supabase={supabase} />
+
+      <form action="/oferty" className="mb-3">
+        <input
+          type="search"
+          name="q"
+          defaultValue={term}
+          placeholder={t('jobs.search')}
+          className="h-12 w-full rounded-xl border border-border bg-card px-4"
+        />
+      </form>
 
       <nav className="mb-3 grid grid-cols-3 gap-1.5">
         {REVIEW_TABS.map((s) => (
@@ -324,6 +341,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <p className="text-sm text-muted">
                       {c?.flag ?? '🌍'} {c?.name_pl ?? j.country}
                       {j.city ? ` · ${j.city}` : ''}
+                      {j.ref ? ` · #${j.ref}` : ''}
                     </p>
                     <p className="mt-0.5 text-lg leading-snug font-semibold">{plTitle(j)}</p>
                     {plTitle(j) !== j.title && <p className="text-sm text-muted">{j.title}</p>}

@@ -73,3 +73,9 @@ export const parsePay = (v?: string): number | null => {
   const n = snapPay(Number(v));
   return n > 0 ? n : null;
 };
+
+/** Numer oferty z wyszukiwarki panelu: „12345”, „#12345” albo „GBJ-12345” (kolumna jobs.ref). */
+export function refFromTerm(term: string): number | null {
+  const m = /^(?:#|gbj-?)?\s*(\d{1,12})$/i.exec(term.trim());
+  return m ? Number(m[1]) : null;
+}
