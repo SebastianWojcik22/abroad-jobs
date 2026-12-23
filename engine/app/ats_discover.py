@@ -159,8 +159,12 @@ def candidate_names(conn: psycopg.Connection, limit: int) -> list[tuple[str | No
         out += [(ln.strip(), None) for ln in SEED.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
     with conn.cursor() as cur:
         cur.execute(
-            "select distinct on (website_url) name, website_url from public.employers"
-            " where website_url is not null and ats_slug is null limit %s",
+            # najpierw firmy z wykrytą zakładką kariery, potem świeżo dodane do katalogu (23.12.2026: bez kolejności
+            # limit 5000 brał firmy alfabetycznie po domenie i pomijał nowe katalogi NL/BE/DK/IS/LU)
+            "select name, website_url from (select distinct on (website_url) name, website_url, careers_url,"
+            " created_at from public.employers where website_url is not null and ats_slug is null"
+            " order by website_url, careers_url nulls last) e"
+            " order by (careers_url is null), created_at desc limit %s",
             (limit,),
         )
         out += list(cur.fetchall())
