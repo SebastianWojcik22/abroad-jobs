@@ -244,3 +244,23 @@ export function accommodationKey(j: {
   }
   return { key: `jobs.accommodation.${a}` };
 }
+
+/** Numery ofert (jobs.ref) osobnym zapytaniem: gdy kolumny jeszcze nie ma (strona przed migracją),
+ *  zwraca pustą mapę zamiast psuć całą listę (23.12.2026). */
+export async function getRefs(supabase: SupabaseClient, ids: string[]): Promise<Map<string, number>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase.from("jobs").select("id, ref").in("id", ids);
+  if (error || !data) return new Map();
+  return new Map(
+    (data as { id: string; ref: number | null }[])
+      .filter((r) => r.ref != null)
+      .map((r) => [r.id, Number(r.ref)]),
+  );
+}
+
+/** Oferta po numerze (#12345); null, gdy nie ma takiej albo kolumny. */
+export async function findByRef(supabase: SupabaseClient, ref: number): Promise<string | null> {
+  const { data, error } = await supabase.from("jobs").select("id").eq("ref", ref).limit(1);
+  if (error || !data?.length) return null;
+  return (data[0] as { id: string }).id;
+}

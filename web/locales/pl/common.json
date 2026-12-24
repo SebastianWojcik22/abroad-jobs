@@ -543,6 +543,7 @@
   "facts.openAd": "Pełne ogłoszenie",
   "facts.openAndApply": "Zobacz ogłoszenie i aplikuj",
   "facts.source": "Źródło: {host}",
+  "facts.ref": "Nr oferty: #{ref}",
   "facts.newTab": "(otwiera się w nowej karcie)",
   "facts.missing": "Brak informacji: {list}.",
   "premium.offerForms": "oferta|oferty|ofert",

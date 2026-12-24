@@ -38,6 +38,7 @@ import {
   getCountries,
   getFx,
   getMinWages,
+  getRefs,
   minWageFor,
   localContent,
   plTitle,
@@ -297,6 +298,7 @@ export default async function PremiumPage({
         .in("id", pageIds)
     : { data: [] };
   const byId = new Map((full ?? []).map((j) => [j.id, j]));
+  const refs = await getRefs(supabase, pageIds);
   const jobs = pageIds
     .map((id) => byId.get(id))
     .filter((j): j is NonNullable<typeof j> => Boolean(j));
@@ -833,6 +835,11 @@ export default async function PremiumPage({
                       {host && (
                         <span className="s-offer__src">
                           {t("facts.source", { host })}
+                        </span>
+                      )}
+                      {refs.has(j.id) && (
+                        <span className="s-offer__ref">
+                          {t("facts.ref", { ref: String(refs.get(j.id)) })}
                         </span>
                       )}
                     </div>
