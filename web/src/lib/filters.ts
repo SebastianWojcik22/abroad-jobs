@@ -79,3 +79,19 @@ export function refFromTerm(term: string): number | null {
   const m = /^(?:#|gbj-?)?\s*(\d{1,12})$/i.exec(term.trim());
   return m ? Number(m[1]) : null;
 }
+
+/**
+ * Filtr „Bez języka” (24.12.2026): oferta, w której nie ma żadnego wymaganego języka poza polskim.
+ * Liczy się każdy wpis w languages_required (też „prawdopodobnie wymagany” i „angielski lub niemiecki”)
+ * oraz etykieta języka w wymaganiach z oryginału – „mile widziany” język do żadnego z nich nie trafia.
+ */
+const LANG_LABEL =
+  /^(niemiecki|angielski|niderlandzki|norweski|szwedzki|duński|skandynawski|francuski|islandzki|fiński|włoski|hiszpański)\b/;
+export function needsLanguage(langs: unknown, reqs: readonly string[] | null | undefined): boolean {
+  const list = Array.isArray(langs) ? langs : [];
+  const fromField = list.some((x) => {
+    const lang = x && typeof x === 'object' ? String((x as { lang?: unknown }).lang ?? '') : '';
+    return lang !== '' && !lang.toLowerCase().startsWith('polsk');
+  });
+  return fromField || (reqs ?? []).some((r) => LANG_LABEL.test(r));
+}

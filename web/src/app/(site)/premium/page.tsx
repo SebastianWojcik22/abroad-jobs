@@ -21,6 +21,7 @@ import {
   parseSort,
   sortOffers,
   parsePay,
+  needsLanguage,
 } from "@/lib/filters";
 import { salaryView } from "@/lib/salary";
 import { AREAS, areaOf, parseArea, type Area } from "@/lib/area";
@@ -69,6 +70,7 @@ type SP = {
   branza?: string;
   zakw?: string;
   bezwym?: string;
+  bezjez?: string;
   placa?: string;
   ile?: string;
   welcome?: string;
@@ -217,7 +219,7 @@ export default async function PremiumPage({
     supabase
       .from("jobs")
       .select(
-        "id, country, region, occupation, experience_level, category, accommodation, requirements, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
+        "id, country, region, occupation, experience_level, category, accommodation, requirements, languages_required, segment, subcategory, salary_min, salary_max, salary_currency, salary_period, salary_type, published_at",
       )
       .eq("review_status", "approved")
       .order("pay_score", { ascending: false, nullsFirst: false })
@@ -264,6 +266,7 @@ export default async function PremiumPage({
   const area = parseArea(sp.obszar);
   const zakw = sp.zakw === "1";
   const bezwym = sp.bezwym === "1";
+  const bezjez = sp.bezjez === "1";
   const isHardFree = (r: string[] | null) =>
     !(r ?? []).some((x) => HARD.test(x));
   const match = (
@@ -278,7 +281,8 @@ export default async function PremiumPage({
     (!withSalary || j.salary_min != null) &&
     (skip === "placa" || !placa || (j.monthly ?? j.floor ?? 0) >= placa) &&
     (!zakw || j.accommodation === "included") &&
-    (!bezwym || isHardFree(j.requirements));
+    (!bezwym || isHardFree(j.requirements)) &&
+    (!bezjez || !needsLanguage(j.languages_required, j.requirements));
   const hits = all.filter((j) => match(j));
   const limit = Math.min(Math.max(Number(sp.ile) || PAGE, PAGE), 400);
   const pageIds = hits.slice(0, limit).map((j) => j.id);
@@ -327,6 +331,7 @@ export default async function PremiumPage({
     branza: cat ?? undefined,
     zakw: zakw ? "1" : undefined,
     bezwym: bezwym ? "1" : undefined,
+    bezjez: bezjez ? "1" : undefined,
     placa: placa ? String(placa) : undefined,
   };
   const payLabel = (v: number) =>
@@ -567,6 +572,12 @@ export default async function PremiumPage({
                 href={href({ bezwym: bezwym ? undefined : "1" })}
               >
                 {t("premium.f.noHard")}
+              </Check>
+              <Check
+                on={bezjez}
+                href={href({ bezjez: bezjez ? undefined : "1" })}
+              >
+                {t("premium.f.noLang")}
               </Check>
               {anyFilter && (
                 <a href={clearHref} className="s-clear">

@@ -213,6 +213,8 @@ NICE_OR_NOT = RX(
     r"|\basset\b|beneficial|desirable|\bpreferred\b|positivt|vorteilhaft|hilfreich|nicht zwingend"
     r"|kein muss|ikke n[øo]dvendig|ikke p[åa]krevd|ingen krav|inte n[öo]dv[äa]ndig|beh[öo]vs inte|not necessary"
     r"|is niet nodig|niet noodzakelijk|pas n[ée]cessaire|pas exig|pluspunkt"
+    # audyt 24.12: „Du trenger verken fagbrev eller …” dawało etykietę „papiery zawodowe” ofercie bez wymogu
+    r"|trenger\s+(ikke|verken)|kreves\s+ikke|beh[öo]ver\s+(inte|ej)|\bbrauchst\s+(du\s+)?kein"
 )
 # Nagłówek bloku „to nie wymóg”: wszystkie linie pod nim są opcjonalne (audyt 20.12 (3): „Meriterande:” + lista)
 OPTIONAL_HEAD = RX(
