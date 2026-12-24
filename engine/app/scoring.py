@@ -19,11 +19,13 @@ from app.classify import (
     SIMPLE_PL,
     classify_full,
     implied_language,
+    label_languages,
     place,
     required_degree,
     required_experience,
     required_languages,
     required_qualification,
+    required_trade_papers,
     required_years,
     styrk_code,
 )
@@ -210,6 +212,8 @@ def reclassify(j: dict, apply_votes: bool = False) -> tuple[str, str, list[str]]
         level = "some"
     if level != "specialist" and required_degree(verified) and not (title_pl and SIMPLE_PL.search(title_pl.strip())):
         level = "specialist"  # „wykształcenie wyższe na poziomie magisterskim” to nie „Bez doświadczenia” (audyt 20.12)
+    if level != "specialist" and required_trade_papers(verified, reqs):
+        level = "specialist"  # „świadectwo instalatora rur”, „dyplom zawodowy elektromechanik” (audyt 24.12)
     if level != "specialist" and required_years(verified) >= SENIOR_YEARS:
         level = "specialist"  # „co najmniej 7 lat doświadczenia” to praca dla fachowca (audyt 14.12)
     if j.get("dimeco") and j.get("experience_level"):
@@ -307,6 +311,8 @@ def score_jobs(conn, brand_slug: str = "pl", only_unscored: bool = False) -> int
             langs = required_languages(verified_requirements(j)) or [
                 x for x in (j.get("languages_required") or []) if isinstance(x, dict) and not x.get("inferred")
             ]
+            known = {x.get("lang") for x in langs}
+            langs = [*langs, *(x for x in label_languages(reqs) if x["lang"] not in known)]
             if lang := implied_language(j["country"], j["title"], title_pl, [x.get("lang", "") for x in langs]):
                 langs = [*langs, {"lang": lang, "level": "komunikatywny", "inferred": True}]
                 reqs = [*reqs, f"{lang} (prawdopodobnie wymagany – praca z klientem)"]

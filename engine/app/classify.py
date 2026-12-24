@@ -200,6 +200,39 @@ def required_skill(requirements: list[str] | None) -> bool:
     return any((_REQ_EXP.search(r) or _REQ_QUAL.search(r)) and not _OPTIONAL.search(r) for r in (requirements or []))
 
 
+# Dyplom/świadectwo zawodowe albo studia jako warunek (audyt 24.12.2026: „Odpowiednie wykształcenie zawodowe, np.
+# świadectwo instalatora rur”, „Dyplom zawodowy w zawodzie elektromechanicznym” były „Bez doświadczenia”). Bez wózka,
+# prawa jazdy i „MBO” (poziom myślenia) – to nie zawód; „albo doświadczenie może go zastąpić” – to nie twardy wymóg.
+_TRADE_PAPERS_PL = RX(
+    r"wykształceni\w*\s+(zawodow|techniczn|kierunkow|wyższ)|dyplom\w*\s+zawodow|świadectw\w*\s+(czeladnicz|zawodow)"
+    r"|certyfikat\w*\s+zawodow|\bbachelor|licencjat"
+)
+_CAN_REPLACE = RX(r"zastąp|\b(lub|albo)\s+(\w+\s+){0,3}do[śs]wiadczeni")
+# etykiety z oryginału (requirements.extract), które potwierdzają, że ogłoszenie też żąda papierów
+TRADE_LABELS = frozenset({"papiery zawodowe", "zawód z dyplomem", "studia", "uprawnienia"})
+
+
+def required_trade_papers(requirements: list[str] | None, labels: list[str] | None) -> bool:
+    """Czy sprawdzone polskie wymagania ORAZ etykiety z oryginału zgodnie żądają papierów zawodowych lub studiów."""
+    if not TRADE_LABELS.intersection(labels or []):
+        return False
+    return any(
+        _TRADE_PAPERS_PL.search(r) and not _OPTIONAL.search(r) and not _CAN_REPLACE.search(r)
+        for r in (requirements or [])
+    )
+
+
+_LABEL_LANG = re.compile(
+    r"^(niemiecki|angielski|niderlandzki|norweski|szwedzki|francuski|duński|islandzki) ([ABC][12]|komunikatywny)$"
+)
+
+
+def label_languages(labels: list[str] | None) -> list[dict[str, Any]]:
+    """Języki z etykiet wymagań liczonych z oryginału („niemiecki B1”) – żeby filtr „Bez języka” widział też wymóg,
+    który polski opis AI pominął (audyt 24.12.2026)."""
+    return [{"lang": m.group(1), "level": m.group(2)} for x in labels or [] if (m := _LABEL_LANG.match(x))]
+
+
 def required_qualification(requirements: list[str] | None) -> bool:
     """Czy wymagania (po polsku) żądają uprawnień, dyplomu albo certyfikatu jako warunku."""
     return any(_REQ_QUAL.search(r) and not _OPTIONAL.search(r) for r in (requirements or []))
@@ -665,7 +698,13 @@ _LANG_PL = [
     ("hiszpański", r"hiszpańsk"), ("polski", r"polsk\w*\s+(język|na\s+poziomie)|język\w*\s+polsk"),
 ]  # fmt: skip
 _LANG_RX = [(name, RX(rf"\b({pat})")) for name, pat in _LANG_PL]
-_LANG_CTX = RX(r"język|znajomoś|mówi|porozumiew|posługi|w\s+mowie|piśmie|\b[abc][12]\b|komunikatywn|biegł|płynn")
+# „Umiejętność wyrażania się po szwedzku”, „instrukcje po norwesku lub angielsku” – forma przysłówkowa bez słowa
+# „język” (audyt 24.12.2026: 36 ofert „Bez doświadczenia” na stronie bez wymaganego języka); „wystarczy angielski”
+_LANG_CTX = RX(
+    r"język|znajomoś|mówi|porozumiew|posługi|w\s+mowie|piśmie|\b[abc][12]\b|komunikatywn|biegł|płynn"
+    r"|\bpo\s+(niemieck|angielsk|niderlandzk|holendersk|norwesk|szwedzk|duńsk|francusk|islandzk|fińsk|włosk|hiszpańsk)u\b"
+    r"|wystarcz"
+)
 _CEFR = re.compile(r"\b([ABC][12])\b")
 _LEVELS = [
     ("biegły", RX(r"bardzo\s+dobr|biegł|płynn|ojczyst|native")),

@@ -226,3 +226,11 @@ Napływ nowych ofert (ok. 1000+/dzień) przekracza dzienne limity: tytuły 400, 
 
 ## Numer oferty (2026-12-23)
 Każda oferta ma krótki numer `jobs.ref` (np. #12345), nadawany przez bazę kolejno – istniejące oferty dostały go przy migracji, nowe dostają przy zapisie. Panel pokazuje numer na liście i w szczegółach; wyszukiwarka panelu znajduje ofertę po „12345”, „#12345” albo „GBJ-12345” w każdej zakładce. Używaj go w raportach i rozmowach zamiast uuid. Strona publiczna numeru jeszcze nie pokazuje.
+
+## Filtr „Bez języka obcego” i audyt 24.12.2026
+- **Filtr na stronie ofert** (`/premium?bezjez=1`, `web/src/lib/filters.ts` `needsLanguage`): pokazuje oferty bez żadnego wymaganego języka poza polskim. Wymóg = wpis w `languages_required` (też „prawdopodobnie wymagany” i „angielski lub norweski”) albo etykieta języka w wymaganiach z oryginału. „Mile widziany” język nie jest wymogiem, więc taka oferta zostaje w filtrze. Bez AI, koszt 0 zł.
+- **Język w formie „po szwedzku”** (`classify._LANG_CTX`): „Umiejętność wyrażania się po szwedzku”, „instrukcje po norwesku lub angielsku”, „wystarczy angielski” nie trafiały do `languages_required` (brak słowa „język”). Dotyczyło 36 ofert „Bez doświadczenia” na stronie.
+- **Język z etykiet oryginału** (`classify.label_languages`): etykieta „niemiecki B1” z ogłoszenia trafia też do `languages_required`, gdy polski opis AI wymóg pominął.
+- **„Du trenger verken fagbrev”** (`requirements.NICE_OR_NOT`: trenger ikke/verken, kreves ikke, behöver inte, brauchst kein) = nie wymóg; wcześniej etykieta „papiery zawodowe”.
+- **Papiery zawodowe jako warunek = Specjaliści** (`classify.required_trade_papers`): tylko gdy zgadzają się oba źródła – etykieta z oryginału (papiery zawodowe / zawód z dyplomem / studia / uprawnienia) i sprawdzony polski wymóg („wykształcenie zawodowe”, „dyplom zawodowy”, „świadectwo czeladnicze”, „bachelor”). Nie: wózek, prawo jazdy, MBO, „mile widziane”, „doświadczenie może zastąpić”. Przykłady: „świadectwo instalatora rur”, „dyplom zawodowy elektromechanik”.
+- Testy: `engine/tests/test_jezyk_24_12.py`, `web/src/lib/filters.test.ts`.

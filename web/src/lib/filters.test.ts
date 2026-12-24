@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refFromTerm, sortOffers } from './filters';
+import { needsLanguage, refFromTerm, sortOffers } from './filters';
 
 const j = (id: string, monthly: number | null, published_at: string | null = null) => ({ id, monthly, published_at });
 
@@ -55,5 +55,23 @@ describe('refFromTerm', () => {
     expect(refFromTerm('Lidl')).toBeNull();
     expect(refFromTerm('7-Eleven')).toBeNull();
     expect(refFromTerm('')).toBeNull();
+  });
+});
+
+describe('needsLanguage (filtr „Bez języka”)', () => {
+  it('brak języków = oferta bez języka', () => {
+    expect(needsLanguage(null, null)).toBe(false);
+    expect(needsLanguage([], ['uprawnienia na wózek'])).toBe(false);
+  });
+  it('polski nie jest językiem obcym', () => {
+    expect(needsLanguage([{ lang: 'polski', level: 'wymagany' }], [])).toBe(false);
+  });
+  it('każdy inny wymagany język, też „prawdopodobnie” i alternatywa', () => {
+    expect(needsLanguage([{ lang: 'szwedzki', level: 'komunikatywny', inferred: true }], [])).toBe(true);
+    expect(needsLanguage([{ lang: 'angielski', level: 'wymagany', alt: true }], [])).toBe(true);
+  });
+  it('etykieta języka z oryginału, gdy pole jest puste', () => {
+    expect(needsLanguage(null, ['niemiecki B1'])).toBe(true);
+    expect(needsLanguage(null, ['norweski (prawdopodobnie wymagany – praca z klientem)'])).toBe(true);
   });
 });
